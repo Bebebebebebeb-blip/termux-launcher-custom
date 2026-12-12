@@ -22,6 +22,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -1295,6 +1296,184 @@ public class TerminalPaneControllerTest {
             controller.toggleFloatActivePane());
         assertEquals(Collections.singletonList(only), controller.shellsOf(window));
         assertEquals(only, controller.getActiveSession());
+    }
+
+    // --- Free-window mode: every pane a float, the tree kept aside and rebuilt on return ---
+
+    private static List<TerminalSession> sessionsInLeaves(List<TerminalPaneController.Leaf> leaves) {
+        List<TerminalSession> sessions = new ArrayList<>();
+        for (TerminalPaneController.Leaf leaf : leaves) sessions.add(leaf.session);
+        return sessions;
+    }
+
+    private static List<TerminalSession> sessionsInTree(TerminalPaneController.Node node) {
+        List<TerminalSession> sessions = new ArrayList<>();
+        collectSessions(node, sessions);
+        return sessions;
+    }
+
+    private static void collectSessions(TerminalPaneController.Node node,
+                                        List<TerminalSession> sessions) {
+        if (node instanceof TerminalPaneController.Leaf) {
+            sessions.add(((TerminalPaneController.Leaf) node).session);
+        } else if (node instanceof TerminalPaneController.Split) {
+            TerminalPaneController.Split split = (TerminalPaneController.Split) node;
+            collectSessions(split.a, sessions);
+            collectSessions(split.b, sessions);
+        }
+    }
+
+    @Test
+    public void freeWindows_singlePaneFloatsAndTilesBackToItself() {
+        FrameLayout host = new FrameLayout(RuntimeEnvironment.getApplication());
+        TerminalPaneController controller = newSplittingController(host);
+        layoutHost(host, 600, 1000);
+        TerminalSession only = terminal();
+        TerminalPaneController.Window window = controller.newWindow(only);
+        controller.showWindow(window);
+
+        assertTrue(controller.toggleFreeWindows());
+        assertTrue(controller.isFreeWindowsEnabled());
+        assertTrue(controller.isWindowFree(window));
+        assertNull(window.root);
+        assertEquals(Collections.singletonList(only), sessionsInLeaves(window.floating));
+        assertEquals(only, controller.getActiveSession());
+        // Floating one pane at a time is meaningless while every pane floats.
+        assertEquals(TerminalPaneController.FLOAT_TOGGLE_NONE, controller.toggleFloatActivePane());
+
+        assertFalse(controller.toggleFreeWindows());
+        assertFalse(controller.isWindowFree(window));
+        assertTrue(window.root instanceof TerminalPaneController.Leaf);
+        assertTrue(window.floating.isEmpty());
+        assertEquals(only, controller.getActiveSession());
+    }
+
+    @Test
+    public void freeWindows_enterFloatsEveryPaneAndExitRestoresTheTree() {
+        FrameLayout host = new FrameLayout(RuntimeEnvironment.getApplication());
+        TerminalPaneController controller = newSplittingController(host);
+        layoutHost(host, 600, 1000);
+        PaneFixture fixture = fourPaneFixture(controller);
+        TerminalPaneController.Window window = fixture.window;
+        window.layoutPolicy = TerminalPaneController.LAYOUT_GRID;
+
+        assertTrue(controller.toggleFreeWindows());
+        assertNull(window.root);
+        assertNull(window.layoutPolicy);
+        // Tree order, with the focused pane floated last so it sits on top.
+        assertEquals(Arrays.asList(
+                fixture.sessions.get(0), fixture.sessions.get(1),
+                fixture.sessions.get(3), fixture.sessions.get(2)),
+            sessionsInLeaves(window.floating));
+        assertEquals(fixture.sessions.get(2), controller.getActiveSession());
+        assertEquals(4, controller.shellsOf(window).size());
+
+        assertFalse(controller.toggleFreeWindows());
+        assertEquals(TerminalPaneController.LAYOUT_GRID, window.layoutPolicy);
+        assertTrue(window.floating.isEmpty());
+        assertEquals(fixture.sessions, sessionsInTree(window.root));
+        TerminalPaneController.Split root = (TerminalPaneController.Split) window.root;
+        assertEquals(LinearLayout.HORIZONTAL, root.orientation);
+        assertEquals(1.3f, root.weightA, .001f);
+        assertEquals(.7f, root.weightB, .001f);
+        TerminalPaneController.Split inner = (TerminalPaneController.Split) root.b;
+        assertEquals(LinearLayout.VERTICAL, inner.orientation);
+        assertEquals(.8f, inner.weightA, .001f);
+        assertEquals(1.2f, inner.weightB, .001f);
+        TerminalPaneController.Split deepest = (TerminalPaneController.Split) inner.b;
+        assertEquals(LinearLayout.HORIZONTAL, deepest.orientation);
+        assertEquals(.6f, deepest.weightA, .001f);
+        assertEquals(1.4f, deepest.weightB, .001f);
+        assertEquals(fixture.sessions.get(2), controller.getActiveSession());
+    }
+
+    @Test
+    public void freeWindows_splittingOpensAFloatingPane() {
+        FrameLayout host = new FrameLayout(RuntimeEnvironment.getApplication());
+        TerminalPaneController controller = newSplittingController(host);
+        layoutHost(host, 600, 1000);
+        TerminalSession first = terminal();
+        TerminalPaneController.Window window = controller.newWindow(first);
+        controller.showWindow(window);
+        assertTrue(controller.toggleFreeWindows());
+
+        assertTrue(controller.split(LinearLayout.HORIZONTAL));
+        assertNull(window.root);
+        assertEquals(2, window.floating.size());
+        TerminalSession second = window.active.session;
+        assertEquals(Arrays.asList(first, second), sessionsInLeaves(window.floating));
+        assertEquals(Arrays.asList(first, second), controller.shellsOf(window));
+        assertEquals(2, controller.getVisiblePaneViews().size());
+    }
+
+    @Test
+    public void freeWindows_dyingPanesRefocusThenCloseTheWindow() {
+        FrameLayout host = new FrameLayout(RuntimeEnvironment.getApplication());
+        TerminalPaneController controller = newSplittingController(host);
+        layoutHost(host, 600, 1000);
+        TerminalSession first = terminal();
+        TerminalPaneController.Window window = controller.newWindow(first);
+        controller.showWindow(window);
+        assertTrue(controller.toggleFreeWindows());
+        assertTrue(controller.split(LinearLayout.HORIZONTAL));
+        TerminalSession second = window.active.session;
+
+        assertEquals(TerminalPaneController.FINISHED_PANE, controller.onSessionFinished(second));
+        assertEquals(1, window.floating.size());
+        assertEquals(first, controller.getActiveSession());
+
+        assertEquals(TerminalPaneController.FINISHED_WINDOW, controller.onSessionFinished(first));
+        assertNull(controller.windowOf(first));
+        assertNull(controller.activeWindow());
+    }
+
+    @Test
+    public void freeWindows_savedAndRestoredWindowStaysFreeAndExitsCleanly() {
+        FrameLayout host = new FrameLayout(RuntimeEnvironment.getApplication());
+        TerminalPaneController controller = newSplittingController(host);
+        layoutHost(host, 600, 1000);
+        PaneFixture fixture = fourPaneFixture(controller);
+        assertTrue(controller.toggleFreeWindows());
+
+        Bundle saved = controller.saveWindow(fixture.window);
+        Map<String, TerminalSession> sessions = new HashMap<>();
+        for (TerminalSession session : fixture.sessions) sessions.put(session.mHandle, session);
+
+        TerminalPaneController restoredController = newSplittingController();
+        TerminalPaneController.Window restored = restoredController.restoreWindow(saved, sessions);
+        assertTrue(restored != null);
+        assertTrue(restoredController.isWindowFree(restored));
+        assertNull(restored.root);
+        assertEquals(4, restored.floating.size());
+        assertEquals(fixture.sessions.get(2), restored.active.session);
+
+        // The restoring controller is in tiled mode, so showing the window converts it back and
+        // the snapshot tree — weights and all — comes back around the same shells.
+        restoredController.showWindow(restored);
+        assertFalse(restoredController.isWindowFree(restored));
+        assertTrue(restored.floating.isEmpty());
+        assertEquals(fixture.sessions, sessionsInTree(restored.root));
+        TerminalPaneController.Split root = (TerminalPaneController.Split) restored.root;
+        assertEquals(1.3f, root.weightA, .001f);
+        assertEquals(.7f, root.weightB, .001f);
+        assertEquals(fixture.sessions.get(2), restored.active.session);
+    }
+
+    @Test
+    public void freeWindows_windowShownAfterTheModeChangedConvertsLazily() {
+        FrameLayout host = new FrameLayout(RuntimeEnvironment.getApplication());
+        TerminalPaneController controller = newSplittingController(host);
+        layoutHost(host, 600, 1000);
+        controller.setFreeWindowsEnabled(true);
+
+        TerminalSession only = terminal();
+        TerminalPaneController.Window window = controller.newWindow(only);
+        assertTrue(window.root instanceof TerminalPaneController.Leaf);
+
+        controller.showWindow(window);
+        assertTrue(controller.isWindowFree(window));
+        assertNull(window.root);
+        assertEquals(Collections.singletonList(only), sessionsInLeaves(window.floating));
     }
 
     @Test

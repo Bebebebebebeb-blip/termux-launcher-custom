@@ -871,6 +871,22 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_FOCUSED_PANE_GROWS, value, false);
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_PANE_WINDOW_MODE}. */
+    public String getPaneWindowMode() {
+        return SharedPreferenceUtils.getString(mSharedPreferences,
+            TERMUX_APP.KEY_PANE_WINDOW_MODE, TERMUX_APP.DEFAULT_PANE_WINDOW_MODE, true);
+    }
+
+    public void setPaneWindowMode(@NonNull String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences,
+            TERMUX_APP.KEY_PANE_WINDOW_MODE, value, false);
+    }
+
+    /** Whether panes open as free windows rather than tiles; anything unstored is tiled. */
+    public boolean isFreeWindowModeEnabled() {
+        return TERMUX_APP.PANE_WINDOW_MODE_FREE.equals(getPaneWindowMode());
+    }
+
     public boolean isAgentPanesEnabled() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences,
             TERMUX_APP.KEY_AGENT_PANES_ENABLED, TERMUX_APP.DEFAULT_AGENT_PANES_ENABLED);

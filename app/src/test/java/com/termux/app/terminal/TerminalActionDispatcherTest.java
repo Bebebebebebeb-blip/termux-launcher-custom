@@ -3,16 +3,20 @@ package com.termux.app.terminal;
 import android.app.Application;
 import android.os.Build;
 import android.view.KeyEvent;
+import android.view.LayoutInflater;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
 import com.termux.app.place.PlaceLayout.KeyboardForm;
 import com.termux.terminal.TerminalSession;
+import com.termux.view.TerminalView;
 
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import java.io.IOException;
@@ -65,7 +69,7 @@ public class TerminalActionDispatcherTest {
             "app.open_settings", "app.open_look_and_feel", "app.open_apps_bar",
             "workspace.save", "workspace.load", "workspace.list", "workspace.delete",
             "pane.layout", "pane.equalize", "pane.rotate", "pane.move_to_edge",
-            "pane.next_layout", "pane.toggle_float",
+            "pane.next_layout", "pane.toggle_float", "pane.toggle_free_windows",
             "keyboard.cycle_layout", "keyboard.select_layout",
             "keyboard.cycle_form", "keyboard.set_form", "keyboard.show", "keyboard.hide",
             "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate",
@@ -115,7 +119,7 @@ public class TerminalActionDispatcherTest {
             "app.open_settings", "app.open_look_and_feel", "app.open_apps_bar",
             "workspace.save", "workspace.load", "workspace.list", "workspace.delete",
             "pane.layout", "pane.equalize", "pane.rotate", "pane.move_to_edge",
-            "pane.next_layout", "pane.toggle_float",
+            "pane.next_layout", "pane.toggle_float", "pane.toggle_free_windows",
             "keyboard.cycle_form", "keyboard.set_form", "keyboard.show", "keyboard.hide",
             "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate"};
         for (String name : tools) {
@@ -603,7 +607,8 @@ public class TerminalActionDispatcherTest {
         // test of its own for that order.
         String[] tools = {"pane.split_vertical", "pane.split_horizontal",
             "pane.layout", "pane.next_layout", "pane.equalize", "pane.rotate", "pane.move_to_edge",
-            "pane.toggle_float", "terminal.toggle_scratchpad", "window.new", "window.close",
+            "pane.toggle_float", "pane.toggle_free_windows", "terminal.toggle_scratchpad",
+            "window.new", "window.close",
             "window.select", "window.rename", "session.rename", "window.rename_prompt",
             "session.rename_prompt", "workspace.picker", "workspace.save_prompt"};
 
@@ -828,11 +833,44 @@ public class TerminalActionDispatcherTest {
     @Test
     public void toolsThatNeedAPaneControllerReportNoSessionWithoutOne() throws Exception {
         attach();
-        for (String tool : new String[]{"pane.toggle_float", "terminal.toggle_scratchpad"}) {
+        for (String tool : new String[]{"pane.toggle_float", "pane.toggle_free_windows",
+            "terminal.toggle_scratchpad"}) {
             JSONObject result = dispatcher.execute(tool, new JSONObject());
             assertEquals(tool, 409, result.getInt("_statusCode"));
             assertEquals(tool, "no_session", result.getString("error"));
         }
+    }
+
+    @Test
+    public void toggleFreeWindowsReportsTheModeItSwitchedTo() throws Exception {
+        TerminalPaneController controller = new TerminalPaneController(
+            new TerminalPaneController.Host() {
+                @Override public TerminalSession createShell(String cwd) { return null; }
+                @Override public void configurePaneView(TerminalView view) {}
+                @Override public void removeShell(TerminalSession session) {}
+                @Override public void onActivePaneChanged() {}
+                @Override public void onTreesChanged() {}
+                @Override public String defaultCwd() { return "/"; }
+            },
+            new FrameLayout(RuntimeEnvironment.getApplication()),
+            LayoutInflater.from(RuntimeEnvironment.getApplication()));
+        FakeTerminalHost host = new FakeTerminalHost() {
+            @Override public TerminalPaneController paneController() { return controller; }
+        };
+        attachedHost = host;
+        dispatcher.attach(host);
+
+        JSONObject on = dispatcher.execute("pane.toggle_free_windows", new JSONObject());
+        assertTrue(on.getBoolean("ok"));
+        assertTrue(on.getBoolean("free"));
+        assertEquals("free", on.getString("mode"));
+        assertTrue(controller.isFreeWindowsEnabled());
+
+        JSONObject off = dispatcher.execute("pane.toggle_free_windows", new JSONObject());
+        assertTrue(off.getBoolean("ok"));
+        assertFalse(off.getBoolean("free"));
+        assertEquals("tiled", off.getString("mode"));
+        assertFalse(controller.isFreeWindowsEnabled());
     }
 
     // --- Windows ---

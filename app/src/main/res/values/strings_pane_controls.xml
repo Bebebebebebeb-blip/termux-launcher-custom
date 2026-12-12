@@ -14,6 +14,10 @@
     <string name="pane_controls_auto_tiling_on_sub">New panes arrange themselves</string>
     <string name="pane_controls_auto_tiling_off_title">Automatic tiling off</string>
     <string name="pane_controls_auto_tiling_off_sub">Split and size panes yourself</string>
+    <string name="pane_controls_free_windows_on_title">Free windows on</string>
+    <string name="pane_controls_free_windows_on_sub">Drag a pane to move it, pull its corner to resize</string>
+    <string name="pane_controls_free_windows_off_title">Free windows off</string>
+    <string name="pane_controls_free_windows_off_sub">Panes are tiles again, just as you left them</string>
     <string name="pane_controls_open_settings">Open settings</string>
     <string name="pane_controls_restore_pane">Restore pane</string>
     <string name="pane_controls_turn_display_on">Turn display on</string>

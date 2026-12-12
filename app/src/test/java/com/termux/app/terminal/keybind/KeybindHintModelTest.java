@@ -311,6 +311,23 @@ public class KeybindHintModelTest {
         assertEquals("palette", chips.get(2).label);
     }
 
+    @Test
+    public void theShiftStripNamesFreeWindowsOnlyWhenBound() {
+        List<KeybindHintModel.StripChip> chips = KeybindHintModel.stripChips(
+            hints("f", "pane.toggle_free_windows"), true);
+
+        assertEquals(1, chips.size());
+        assertEquals("F", chips.get(0).caps);
+        assertEquals("free windows", chips.get(0).label);
+        assertEquals("f", chips.get(0).colorToken);
+
+        // Unbound, the chip is dropped rather than shown as a lie.
+        for (KeybindHintModel.StripChip chip : KeybindHintModel.stripChips(
+                hints("c", "session.new"), true)) {
+            assertFalse("free windows".equals(chip.label));
+        }
+    }
+
     /**
      * The strip's own tokens and nothing else — the keyboard's lighting under a held prefix is
      * built from this, so it cannot disagree with what the strip prints.

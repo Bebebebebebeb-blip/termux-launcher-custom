@@ -2154,6 +2154,7 @@
     <string name="display_touchpad_keyboard_mode_resize">Resize</string>
     <string name="tool_pane_next_layout">Next pane layout</string>
     <string name="tool_pane_toggle_float">Float / dock pane</string>
+    <string name="tool_pane_toggle_free_windows">Free windows</string>
     <string name="tool_terminal_toggle_scratchpad">Toggle scratchpad</string>
     <string name="tool_extra_keys_edit">Edit key row</string>
     <string name="tool_desc_extra_keys_edit">Open the editor for the terminal extra-keys row.</string>
@@ -2238,6 +2239,7 @@
     <string name="tool_desc_mouse_toggle">Touches become mouse clicks in the terminal, and a touchpad takes the keyboard\'s place on the display.</string>
     <string name="tool_desc_pane_next_layout">Cycle this window to the next automatic pane layout and keep it applied as panes are added or closed.</string>
     <string name="tool_desc_pane_toggle_float">Detach the focused pane into a movable floating window above the tiled panes, or dock a floating pane back into the layout.</string>
+    <string name="tool_desc_pane_toggle_free_windows">Show every pane as a movable, resizable window, or arrange them as tiles again. Your tiled layout comes back when you switch off.</string>
     <string name="tool_desc_terminal_toggle_scratchpad">Show or hide a dedicated floating terminal; its shell keeps running while hidden.</string>
     <string name="tool_desc_workspace_picker">Pick a saved workspace and load it into the current layout or in place of it.</string>
     <string name="tool_desc_workspace_save_prompt">Prompt for a name and save the current sessions, windows, and panes.</string>

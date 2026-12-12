@@ -262,7 +262,8 @@ public final class LauncherToolRegistry {
             new HashSet<>(Arrays.asList(
                 TOOL_PANE_SPLIT_VERTICAL, TOOL_PANE_SPLIT_HORIZONTAL,
                 TOOL_PANE_KILL_FOCUSED, TOOL_PANE_EQUALIZE, TOOL_PANE_ROTATE,
-                TOOL_PANE_MOVE_TO_EDGE, TOOL_PANE_TOGGLE_FLOAT, TOOL_PANE_RESIZE, TOOL_PANE_SWAP,
+                TOOL_PANE_MOVE_TO_EDGE, TOOL_PANE_TOGGLE_FLOAT, TOOL_PANE_TOGGLE_FREE_WINDOWS,
+                TOOL_PANE_RESIZE, TOOL_PANE_SWAP,
                 TOOL_WALL_GO,
                 TOOL_PANE_FOCUS_DIRECTION,
                 TOOL_WINDOW_NEW, TOOL_WINDOW_CLOSE, TOOL_WINDOW_NEXT, TOOL_WINDOW_PREVIOUS,
@@ -403,6 +404,8 @@ public final class LauncherToolRegistry {
     public static final String TOOL_WALL_DISPLAY = "wall.display";
     public static final String TOOL_MOUSE_TOGGLE = "mouse.toggle";
     public static final String TOOL_PANE_TOGGLE_FLOAT = "pane.toggle_float";
+    /** Switch every pane of the window between free windows and the tiled layout. */
+    public static final String TOOL_PANE_TOGGLE_FREE_WINDOWS = "pane.toggle_free_windows";
     public static final String TOOL_PANE_OPEN = "pane.open";
     public static final String TOOL_PANE_LIST = "pane.list";
     public static final String TOOL_PANE_FOCUS = "pane.focus";
@@ -741,6 +744,14 @@ public final class LauncherToolRegistry {
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_PANE, R.string.tool_pane_toggle_float, R.string.tool_desc_pane_toggle_float,
             Collections.singletonList(Binding.of("ctrl+alt+f", BindingCondition.SPLITS_ON)),
+            REQUIRES_SPLITS);
+        addUi(map, TOOL_PANE_TOGGLE_FREE_WINDOWS,
+            "Switch every pane of the window between free windows you can move and resize, and the tiled layout.",
+            schemaEmpty(),
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_PANE, R.string.tool_pane_toggle_free_windows,
+            R.string.tool_desc_pane_toggle_free_windows,
+            Collections.singletonList(Binding.of("ctrl+alt+shift+f", BindingCondition.SPLITS_ON)),
             REQUIRES_SPLITS);
         addUi(map, TOOL_TERMINAL_TOGGLE_SCRATCHPAD,
             "Show or hide the scratchpad: a dedicated floating terminal whose shell keeps running while hidden.",
