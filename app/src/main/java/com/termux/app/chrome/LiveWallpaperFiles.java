@@ -6,7 +6,6 @@ import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
-import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -164,9 +163,9 @@ public final class LiveWallpaperFiles {
     /**
      * The first frame of the video at {@code uri}, scaled so its longest side is at most
      * {@code maxSidePx} with the video's rotation applied — a card thumbnail, not a poster: the
-     * caller owns the returned bitmap. Where the platform can scale while decoding it is asked
-     * to; either way the frame is capped here before it is handed back, and every intermediate
-     * frame is recycled.
+     * caller owns the returned bitmap. The frame is decoded at its own size (the scaled
+     * decode-time overload is API 30 and this module compiles below it), capped here before it
+     * is handed back, and every intermediate frame is recycled.
      *
      * @return the thumbnail, or null when Android cannot read a frame from the video
      */
@@ -180,13 +179,7 @@ public final class LiveWallpaperFiles {
         Bitmap oriented = null;
         try {
             retriever.setDataSource(context.getApplicationContext(), uri);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                frame = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                    maxSide, maxSide);
-            }
-            if (frame == null) {
-                frame = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-            }
+            frame = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
             if (frame == null) return null;
             oriented = rotated(frame, rotationDegrees(retriever));
             Bitmap thumbnail = capped(oriented, maxSide);
