@@ -597,6 +597,25 @@ under twenty items; past that, the oldest are re-judged first.
   read that as the bug.)
 
 ## Developer
+### App-icon tiles on the Widgets page (12-13)
+- 2026-12-13 · feat/home-grid-icons · Add a tile: long-press an empty part of the Widgets page,
+  "Add app icon", pick an app — does it land in the first free cell of the page on screen, does
+  a full page answer "No room on this page." without placing anything, and does the tile's icon
+  arrive (quiet tile fading in) rather than popping or staying blank · pong, by hand.
+- 2026-12-13 · feat/home-grid-icons · Tap a tile: does it launch its app through the usual path
+  (work-profile and cloned-profile apps included), long-press it: does edit mode open with a
+  move drag and a remove chip but no resize handles and no settings cog, and does removing it
+  take it off the page for good · pong, by hand.
+- 2026-12-13 · feat/home-grid-icons · Restart the launcher, switch glass/plain/Material You and
+  the Look, and turn the phone: tiles stay put, keep their page and cell, and redress with the
+  page (label colour/type following the built-in widgets) · pong, by hand.
+- 2026-12-13 · feat/home-grid-icons · Uninstall a tiled app: the tile stays as a dimmed
+  placeholder under its old name, tapping it says the app isn't installed any more, and
+  reinstalling the app brings the tile back without re-adding · pong, by hand.
+- 2026-12-13 · feat/home-grid-icons · Font scale 1.3×: tile labels ellipsize to one line, no
+  clipping or overlap with the icon, and the "Add app icon" list stays readable · pong, by hand
+  (`wm font_scale 1.3`, force-stop after changing it).
+
 ### Free windows feel (12-12)
 - 2026-12-12 · feat/free-windows on feat/build-next · On pong with two and three panes: do
   freshly freed panes cascade somewhere readable, are the move handle and resize corner easy
