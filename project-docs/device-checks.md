@@ -13,6 +13,15 @@ over; an item two releases old is re-judged and dropped if nothing rides on it. 
 under twenty items; past that, the oldest are re-judged first.
 
 ## Agent
+- 2026-12-12 · branch fix/widgets-live-video · On pong: **warn the developer before taking
+  any screenshot** (he complained about unannounced screenshots). With the rain-loop video
+  set on Home · passes when the moving rain shows on the Widgets screen behind the widgets
+  (readable, dimmed by the page's shipped dim), still shows in the gaps when the Widgets
+  page stands pinned as the free windows' desktop (no page dim there; the floating panes
+  at Pane dim 0 stay clear over the widgets), a foreground/background cycle, a page slide
+  to and from Widgets and the keyboard up and down keep it moving, and a still photo
+  brings back the frosted widgets screen exactly as it was · pong over adb, with the
+  developer's go-ahead and a warning before any screenshot.
 - 2026-12-12 · branch fix/live-visible-through-panes · On pong: **warn the developer before
   taking any screenshot** (he complained about unannounced screenshots). With the rain-loop
   video set on Home (Appearance › Wallpaper › Live video, or `launcherctl wallpaper set`) at

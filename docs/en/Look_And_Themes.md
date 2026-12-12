@@ -34,9 +34,12 @@ The Wallpaper tab has a **Lock screen** card and a **Home screen** card.
   wallpaper at once, with no preview to confirm. The line under it says whether one is set.
   If the phone cannot play the video, a still frame from it stands in its place as the
   picture. Setting a photo replaces the video again. While a video plays, the terminal
-  panes show the moving picture itself rather than the frosted still frame — dimmed by the
-  pane's own tint and **Pane dim** (see [Glass](#glass)) — while around the panes the
-  wallpaper's **Dim** darkens it just as it darkens a still picture. The theme picker's **Live video** card
+  panes and the Widgets screen show the moving picture itself rather than the frosted still
+  frame, each dimmed by its own tint and dim (see [Glass](#glass)): on the Widgets screen
+  that is the page's shipped dim while it is a place of its own, and none while it stands
+  as the desktop behind the free windows, so the widgets stay readable over the motion in
+  both states. Around the panes and the page, the wallpaper's **Dim** darkens the video
+  just as it darkens a still picture. The theme picker's **Live video** card
   does the same thing without opening Appearance: it stands second, after **random**, its
   line underneath says whether a video is already set on Home, and choosing it opens the
   same video chooser (searching the picker for "live" or "video" finds it). Closing that
