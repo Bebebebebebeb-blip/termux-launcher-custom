@@ -44,6 +44,7 @@ import com.termux.app.chrome.CornerHold;
 import com.termux.app.chrome.CornerTabGeometry;
 import com.termux.app.chrome.CornerTabGlyphs;
 import com.termux.app.chrome.CornerZones;
+import com.termux.app.chrome.GlassAnchor;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.wall.PaneControlsView;
 import com.termux.terminal.TerminalSession;
@@ -233,6 +234,14 @@ public class TerminalPaneController {
         default boolean shouldTerminalTakeFocus() {
             return true;
         }
+        /**
+         * A pane wearing a live-video passthrough slab moved or resized (a split, a divider
+         * drag, the keyboard, a wall page's slide): the host re-dresses the wallpaper
+         * backdrop, whose dim-only layer leaves those panes' rects undimmed while the video
+         * plays (see {@link TerminalPaneController#liveVideoPaneRects()}). Fires only while
+         * the passthrough stands.
+         */
+        default void onLiveVideoPaneLayoutChanged() {}
     }
 
     /** Supplies durable metadata for a pane while its tree is being snapshotted. */
@@ -348,6 +357,14 @@ public class TerminalPaneController {
      * a pane created or re-dressed while the video runs comes up in the same mode.
      */
     private boolean mLiveVideoPassthrough;
+    /**
+     * Scratch for {@link #liveVideoPaneRects()}: rect objects reused across calls, the list
+     * trimmed to the live count each time. Returned by reference — a caller that retains the
+     * rects must copy them (the backdrop view does).
+     */
+    private final List<Rect> mLiveVideoPaneRects = new ArrayList<>();
+    private final int[] mLiveRectLocation = new int[2];
+    private final int[] mLiveRectRoot = new int[2];
     /**
      * The Home desktop stands pinned behind the free windows on screen: every slab then lets
      * the desktop itself show through instead of its frosted wallpaper frame (see
@@ -4098,6 +4115,42 @@ public class TerminalPaneController {
     }
 
     /**
+     * The screen rects of the panes the live video shows through: every slab in video
+     * passthrough that is showing (visible, laid out, and its frame standing in a tree — a
+     * cached frame of a window that is not up has no place on screen to leave undimmed).
+     * Recomputed per call into reused rects; empty while no passthrough stands, and while the
+     * panes wear no slab (then the backdrop's dim, which folds the terminal tint in, is the
+     * only dim over the video and must stand everywhere).
+     *
+     * <p>Rects are asked for the way the slabs ask for their veil — the laid-out origin, with
+     * the wall page's slide folded back in — so they live in the same screen space as the
+     * backdrop's frame rect, editor scale and all.
+     */
+    @NonNull
+    public List<Rect> liveVideoPaneRects() {
+        int count = 0;
+        if (mLiveVideoPassthrough) {
+            for (PaneGlassBackdropView glass : mPaneGlassViews.values()) {
+                if (glass == null || glass.getVisibility() != View.VISIBLE
+                        || glass.getWidth() <= 0 || glass.getHeight() <= 0
+                        || !glass.videoPassthrough()) continue;
+                View frame = glass.getParent() instanceof View ? (View) glass.getParent() : null;
+                if (frame == null || frame.getParent() == null) continue;
+                float slideX = GlassAnchor.layoutOriginOnScreen(glass, mLiveRectLocation,
+                    mLiveRectRoot);
+                while (mLiveVideoPaneRects.size() <= count) mLiveVideoPaneRects.add(new Rect());
+                Rect rect = mLiveVideoPaneRects.get(count++);
+                int left = Math.round(mLiveRectLocation[0] + slideX);
+                int top = mLiveRectLocation[1];
+                rect.set(left, top, left + glass.getWidth(), top + glass.getHeight());
+            }
+        }
+        while (mLiveVideoPaneRects.size() > count)
+            mLiveVideoPaneRects.remove(mLiveVideoPaneRects.size() - 1);
+        return mLiveVideoPaneRects;
+    }
+
+    /**
      * The Home desktop was pinned behind the free windows, or taken away again: every slab
      * flips between drawing its frosted wallpaper frame over whatever stands behind it and
      * letting the desktop itself show through, dimmed only by the Pane dim's veil (see
@@ -4139,6 +4192,9 @@ public class TerminalPaneController {
             if (backdrop != null && backdrop.getVisibility() == View.VISIBLE)
                 backdrop.invalidateGlassPosition();
         }
+        // The wall slide carries the panes across the screen without laying them out again:
+        // the backdrop's undimmed holes ride with them or the dim lands on the wrong video.
+        if (mLiveVideoPassthrough) mHost.onLiveVideoPaneLayoutChanged();
         if (mInteractionOverlay != null) {
             PaneControlsView tab = mInteractionOverlay.controlsView();
             if (tab != null && tab.hasPaneGlass()) tab.invalidate();
@@ -4177,6 +4233,9 @@ public class TerminalPaneController {
             backdrop.setDesktopBehindPassthrough(mDesktopBehindPassthrough);
             backdrop.setPaneDimAlpha(mPaneDimAlpha);
         }
+        // A dress can show or hide a slab without laying it out, which moves a hole as surely
+        // as a resize does; the host re-dresses the backdrop's dim-only layer to match.
+        if (mLiveVideoPassthrough) mHost.onLiveVideoPaneLayoutChanged();
         // The corner tab is cut from the same glass as the pane it grows out of, and re-dressed
         // in the same pass, so a new frost frame reaches the tab as it reaches the slabs.
         if (mInteractionOverlay != null)
@@ -4321,6 +4380,16 @@ public class TerminalPaneController {
             }
             (view).setTouchMouseMode(mTouchMouseMode);
             PaneGlass.followLayout(glass);
+            // A split, a divider drag and the keyboard all move this slab by laying it out
+            // again; while the video plays through it, the backdrop's undimmed hole moves
+            // with it (the wall slide, which only translates, is caught in
+            // invalidatePaneGlassPositions).
+            if (glass != null) {
+                glass.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                    if ((l != ol || t != ot || r != or || b != ob) && mLiveVideoPassthrough)
+                        mHost.onLiveVideoPaneLayoutChanged();
+                });
+            }
             applyPaneGlass();
         } else {
             // A cached frame may still carry a half-finished entry animation's alpha/scale.

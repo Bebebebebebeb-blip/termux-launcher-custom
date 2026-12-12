@@ -2298,6 +2298,76 @@ public class TerminalPaneControllerTest {
         assertFalse("until the desktop goes away again", glass.desktopBehindPassthrough());
     }
 
+    /**
+     * While the live video plays through the slabs, their rects are what the backdrop's dim
+     * leaves undimmed: one per showing passthrough slab, none while the video is away, and
+     * none when the panes wear no slab at all (then the backdrop's dim, tint folded in, is
+     * the only dim over the video).
+     */
+    @Test
+    public void liveVideoPaneRectsCoverTheShowingPassthroughSlabs() {
+        FrameLayout hostView = new FrameLayout(RuntimeEnvironment.getApplication());
+        TerminalPaneController controller = newSplittingController(hostView);
+        fourPaneFixture(controller);
+        controller.setSurfaceStyle(new FakePaneSurfaceStyle(12f, 88));
+        layoutHost(hostView, 400, 400);
+
+        assertTrue("no video, no holes", controller.liveVideoPaneRects().isEmpty());
+
+        controller.setLiveVideoPassthrough(true);
+        List<android.graphics.Rect> rects = controller.liveVideoPaneRects();
+        assertEquals("one undimmed hole per pane", 4, rects.size());
+        for (android.graphics.Rect rect : rects) {
+            assertTrue("each hole has the pane's bounds",
+                rect.width() > 0 && rect.height() > 0
+                    && rect.left >= 0 && rect.top >= 0
+                    && rect.right <= 400 && rect.bottom <= 400);
+        }
+
+        controller.setLiveVideoPassthrough(false);
+        assertTrue("the video gone, the dim covers the panes again",
+            controller.liveVideoPaneRects().isEmpty());
+    }
+
+    /**
+     * A passthrough pane that moves tells the host, so the backdrop's holes follow it: a
+     * wall slide (which only translates the panes) and a fresh layout at a new size both
+     * fire, and neither fires once the passthrough stands down.
+     */
+    @Test
+    public void aMovingPassthroughPaneTellsTheHost() {
+        FrameLayout hostView = new FrameLayout(RuntimeEnvironment.getApplication());
+        int[] moves = {0};
+        Context context = RuntimeEnvironment.getApplication();
+        TerminalPaneController controller = new TerminalPaneController(
+            new TerminalPaneController.Host() {
+                @Override public TerminalSession createShell(String cwd) { return terminal(); }
+                @Override public void configurePaneView(TerminalView view) {}
+                @Override public void removeShell(TerminalSession session) {}
+                @Override public void onActivePaneChanged() {}
+                @Override public void onTreesChanged() {}
+                @Override public String defaultCwd() { return "/"; }
+                @Override public void onLiveVideoPaneLayoutChanged() { moves[0]++; }
+            }, hostView, LayoutInflater.from(context));
+        fourPaneFixture(controller);
+        controller.setSurfaceStyle(new FakePaneSurfaceStyle(12f, 88));
+        layoutHost(hostView, 400, 400);
+
+        controller.invalidatePaneGlassPositions();
+        assertEquals("silent while no video stands", 0, moves[0]);
+        controller.setLiveVideoPassthrough(true);
+        controller.invalidatePaneGlassPositions();
+        assertEquals("a wall slide over the video tells the host", 1, moves[0]);
+
+        layoutHost(hostView, 500, 400);
+        assertTrue("laying the panes out at a new size tells the host", moves[0] > 1);
+
+        int settled = moves[0];
+        controller.setLiveVideoPassthrough(false);
+        controller.invalidatePaneGlassPositions();
+        assertEquals("and telling stops with the passthrough", settled, moves[0]);
+    }
+
     /** Glass on, with tunables: the radius, which is the pane's shape, and the Pane dim. */
     private static final class FakePaneSurfaceStyle implements PaneSurfaceStyle {
         private final float radiusPx;

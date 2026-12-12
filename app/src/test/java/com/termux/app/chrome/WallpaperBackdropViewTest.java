@@ -19,6 +19,11 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /** When the self-drawn wallpaper shows, what it keeps, and when it gets out of the way. */
 @RunWith(RobolectricTestRunner.class)
@@ -111,6 +116,56 @@ public class WallpaperBackdropViewTest {
         backdrop.showFrame(poster, PORTRAIT, DIM);
         assertSame(poster, backdrop.heldFrame());
         assertTrue(backdrop.isOpaque());
+    }
+
+    /**
+     * While a live video plays, the panes showing it through their own slab are left out of
+     * the backdrop's dim: the slab's tint and veil are the dim there, exactly as a still
+     * slab's frame substitutes its own picture. The dim still covers everything else, an
+     * overlap of two holes stays undimmed, and the poster coming back (or the backdrop
+     * hiding) takes the holes with it. Native graphics: the assertions are on drawn pixels
+     * over a stand-in video frame.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void dimOnlyLeavesExcludedPanesUndimmedOverTheVideo() {
+        List<Rect> holes = new ArrayList<>(Arrays.asList(new Rect(25, 50, 75, 150)));
+        backdrop.showDimOnly(PORTRAIT, 0xDE000000, holes);   // the wall dim at 87%
+        holes.get(0).setEmpty();   // the caller's scratch may move on; the backdrop copied it
+        assertEquals(1, backdrop.dimOnlyExclusionCount());
+
+        Bitmap video = frame(PORTRAIT);
+        android.graphics.Paint paint = new android.graphics.Paint();
+        paint.setColor(0xFF2A1E32);   // a dark frame's stand-in: (42, 30, 50)
+        new android.graphics.Canvas(video).drawRect(0, 0, PORTRAIT.width(), PORTRAIT.height(), paint);
+        backdrop.draw(new android.graphics.Canvas(video));
+
+        int inside = video.getPixel(50, 100);
+        assertEquals("inside the pane the video is undimmed by the backdrop",
+            0xFF2A1E32, inside);
+        int outside = video.getPixel(10, 10);
+        assertEquals("outside the pane the wall dim still stands at full strength",
+            255, Color.alpha(outside));
+        assertTrue("outside is dimmed to a thirteenth of itself",
+            Math.abs(Color.red(outside) - 42 * 33 / 255) <= 2
+                && Math.abs(Color.green(outside) - 30 * 33 / 255) <= 2
+                && Math.abs(Color.blue(outside) - 50 * 33 / 255) <= 2);
+
+        // Two holes overlapping (stacked free panes) stay undimmed in the overlap too.
+        backdrop.showDimOnly(PORTRAIT, 0xDE000000,
+            Arrays.asList(new Rect(0, 50, 60, 150), new Rect(40, 50, 100, 150)));
+        Bitmap again = frame(PORTRAIT);
+        new android.graphics.Canvas(again).drawRect(0, 0, PORTRAIT.width(), PORTRAIT.height(), paint);
+        backdrop.draw(new android.graphics.Canvas(again));
+        assertEquals("the overlap of two holes is undimmed as well", 0xFF2A1E32,
+            again.getPixel(50, 100));
+
+        // The poster back: its dim covers the whole frame again, holes gone.
+        backdrop.showFrame(frame(PORTRAIT), PORTRAIT, DIM);
+        assertEquals("a poster frame carries no holes", 0, backdrop.dimOnlyExclusionCount());
+        backdrop.showDimOnly(PORTRAIT, DIM, Arrays.asList(new Rect(25, 50, 75, 150)));
+        backdrop.hide();
+        assertEquals("hiding takes the holes with it", 0, backdrop.dimOnlyExclusionCount());
     }
 
     @Test
