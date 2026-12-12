@@ -45,6 +45,14 @@ public final class LauncherWidgetRepository {
      * downgrade keeps the wall rather than half of it.
      */
     private static final int BUILTIN_VERSION = 5;
+    /**
+     * Written instead of {@link #BUILTIN_VERSION} while the wall holds an app-icon tile: the same
+     * payload with {@code apptile} records in it, which a build without tiles would refuse record
+     * by record (their negative keys are not app-widget IDs it knows). Naming it a newer version
+     * makes that build go read-only as a whole, so a downgrade keeps the wall rather than
+     * half of it — the same reasoning as {@link #BUILTIN_VERSION}.
+     */
+    private static final int APP_TILE_VERSION = 6;
     /** v3 is read as v4 with no orientation named and no shelf: identical bytes, nothing moves. */
     private static final int LEGACY_PAGED_VERSION = 3;
     private static final String PREFS = "launcher_widget_repository";
@@ -92,6 +100,12 @@ public final class LauncherWidgetRepository {
     @Nullable public synchronized LauncherWidgetRecord get(int appWidgetId) {
         return records.get(appWidgetId);
     }
+    /**
+     * The next free key for an app-icon tile. Tiles share the built-ins' negative key space —
+     * neither has a platform ID — so this is {@link #allocateBuiltinId()} under its other name.
+     */
+    public synchronized int allocateTileId() { return allocateBuiltinId(); }
+
     /**
      * The next free key for a built-in widget: negative, below every built-in the wall holds on
      * any page or in any shelved orientation, so a key is never reused while a layout still
@@ -665,7 +679,7 @@ public final class LauncherWidgetRepository {
             // shelves no layout, so it is adopted as it stands and rewritten as v4 on the next
             // commit. Nothing moves for a user who never turns the screen.
             if (version != SCHEMA_VERSION && version != LEGACY_PAGED_VERSION
-                && version != BUILTIN_VERSION) {
+                && version != BUILTIN_VERSION && version != APP_TILE_VERSION) {
                 readOnlyUnknownVersion = true;
                 return;
             }
@@ -778,7 +792,8 @@ public final class LauncherWidgetRepository {
                                  @NonNull Map<String, OrientationLayout> layouts, long revision) {
         try {
             JSONObject root = new JSONObject();
-            root.put("version", holdsBuiltin(values.values()) ? BUILTIN_VERSION : SCHEMA_VERSION);
+            root.put("version", holdsAppTile(values.values()) ? APP_TILE_VERSION
+                : holdsBuiltin(values.values()) ? BUILTIN_VERSION : SCHEMA_VERSION);
             root.put("revision", revision);
             root.put("grid", encodeGrid(definition));
             root.put("pages", Math.max(1, pages));
@@ -879,11 +894,17 @@ public final class LauncherWidgetRepository {
         return false;
     }
 
+    private static boolean holdsAppTile(@NonNull Collection<LauncherWidgetRecord> values) {
+        for (LauncherWidgetRecord record : values) if (record.isAppTile()) return true;
+        return false;
+    }
+
     private static JSONObject encodeRecord(LauncherWidgetRecord record) throws JSONException {
         JSONObject value = new JSONObject();
         value.put("id", record.appWidgetId);
         value.put("provider", record.provider.flattenToString());
         if (record.builtinKind != null) value.put("builtin", record.builtinKind);
+        if (record.appTileRef != null) value.put("apptile", record.appTileRef);
         value.put("profile", record.profileSerial);
         value.put("state", record.state.name());
         value.put("cell", encodeCell(record.cell));
@@ -904,6 +925,13 @@ public final class LauncherWidgetRepository {
         if (builtin != null && !builtin.isEmpty()) {
             return LauncherWidgetRecord.builtin(value.getInt("id"), builtin, cell,
                 Math.max(0, value.optInt("page", 0)), decodeBundle(value.optJSONObject("options")));
+        }
+        String appTile = value.optString("apptile", null);
+        if (appTile != null && !appTile.isEmpty()) {
+            Bundle options = decodeBundle(value.optJSONObject("options"));
+            return LauncherWidgetRecord.appTile(value.getInt("id"), appTile,
+                options.getString(LauncherWidgetRecord.TILE_LABEL_KEY), cell,
+                Math.max(0, value.optInt("page", 0)));
         }
         return new LauncherWidgetRecord(value.getInt("id"), provider, value.getLong("profile"),
             LauncherWidgetRecord.State.valueOf(value.getString("state")), cell,
