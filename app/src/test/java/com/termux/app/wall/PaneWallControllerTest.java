@@ -364,6 +364,46 @@ public class PaneWallControllerTest {
         assertEquals("and telling stops with the passthrough", settled, host.livePageMoves);
     }
 
+    /**
+     * The look-switch regression: dressing the Widgets page while a live video plays through
+     * its slab (glass coming back over the video) must tell the host, so the backdrop's
+     * dim-only hole is re-cut around the slab as dressed — the backdrop pass that ran before
+     * the dress cut its holes around the slab as it stood then. The page's own slab keeps the
+     * video through the dress, and a backdrop pass with the flag unmoved restates the
+     * passthrough to the slab again. Silent while no video stands.
+     */
+    @Test public void dressingTheWidgetsPageOverALiveVideoRetellsTheHostAndRestatesTheVideo() {
+        controller.attachWidgetsPage(LayoutInflater.from(activity));
+        WidgetPaneFrame page = controller.widgetsPage();
+        controller.goTo(PaneWallPage.WIDGETS, false);
+        relayoutWall(1080, 1800);
+
+        controller.applyStyle(new GlassStyle());
+        int settled = host.livePageMoves;
+        assertEquals("silent while no video stands", 0, settled);
+
+        controller.setLiveVideoPassthrough(true);
+        assertTrue(page.videoPassthrough());
+
+        int before = host.livePageMoves;
+        controller.applyStyle(new GlassStyle());
+        assertTrue("dressing over the video retells the host, so the hole follows the dress",
+            host.livePageMoves > before);
+        assertTrue("and the slab still lets the video through", page.videoPassthrough());
+
+        // A slab re-fed since the flag was pushed (a fresh backdrop, a re-dress) is re-told
+        // by the next backdrop pass even though the flag never moved.
+        page.setVideoPassthrough(false);
+        controller.setLiveVideoPassthrough(true);
+        assertTrue("a backdrop pass restates the passthrough unconditionally",
+            page.videoPassthrough());
+
+        controller.setLiveVideoPassthrough(false);
+        before = host.livePageMoves;
+        controller.applyStyle(new GlassStyle());
+        assertEquals("and telling stops with the passthrough", before, host.livePageMoves);
+    }
+
     private void relayoutWall(int width, int height) {
         wall.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
