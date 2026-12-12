@@ -9,6 +9,9 @@ import androidx.core.graphics.ColorUtils;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
+import com.termux.app.chrome.MaterialYouSurface;
+import com.termux.app.material.M3;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
  * The material every hint that hangs off the terminal is drawn in.
@@ -116,6 +119,20 @@ public final class TerminalHintSurface {
     private static GradientDrawable shape(@NonNull Context context, int surfaceAlpha,
                                           @NonNull float[] radii) {
         float density = context.getResources().getDisplayMetrics().density;
+        // Material You mode: the same opaque container role the hint already read, at full
+        // alpha with the mode's hairline — the radii are the caller's terminal geometry in
+        // both modes, so only the material changes. Glass mode keeps its translucent dress
+        // exactly.
+        if (MaterialYouSurface.isMaterialYou(
+                TermuxAppSharedPreferences.build(context.getApplicationContext()))) {
+            GradientDrawable shape = new GradientDrawable();
+            shape.setColor(M3.surfaceContainerHigh(context));
+            shape.setStroke(Math.max(1, Math.round(density)),
+                ColorUtils.setAlphaComponent(M3.outlineVariant(context), 128));
+            shape.setCornerRadii(radii);
+            shape.setDither(true);
+            return shape;
+        }
         int surface = MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorSurfaceContainerHigh,
             MaterialColors.getColor(context, com.termux.shared.R.attr.termuxColorSurfacePanelHigh,

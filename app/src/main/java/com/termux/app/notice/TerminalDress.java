@@ -11,6 +11,8 @@ import androidx.core.graphics.ColorUtils;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
+import com.termux.app.chrome.MaterialYouSurface;
+import com.termux.app.material.M3;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
@@ -87,11 +89,14 @@ public final class TerminalDress {
     public final float strokeWidthPx;
     public final int textColor;
     public final int subTextColor;
+    /** Whether Material You mode dressed this pill; glass keeps the terminal's dress exactly. */
+    public final boolean materialYou;
 
     private final float mDensity;
 
     private TerminalDress(float terminalRadiusPx, int fillColor, int strokeColor,
-                          float strokeWidthPx, int textColor, int subTextColor, float density) {
+                          float strokeWidthPx, int textColor, int subTextColor, float density,
+                          boolean materialYou) {
         this.terminalRadiusPx = terminalRadiusPx;
         this.fillColor = fillColor;
         this.strokeColor = strokeColor;
@@ -99,6 +104,7 @@ public final class TerminalDress {
         this.textColor = textColor;
         this.subTextColor = subTextColor;
         this.mDensity = density;
+        this.materialYou = materialYou;
     }
 
     /** The dress as the terminal is wearing it, or as preferences remember it when there is none. */
@@ -119,6 +125,21 @@ public final class TerminalDress {
     private static TerminalDress build(@NonNull Context context, float terminalRadiusPx,
                                        int terminalFillColor) {
         float density = context.getResources().getDisplayMetrics().density;
+        // Material You mode: the pill takes the container roles instead of borrowing the
+        // terminal's fill — opaque surfaceContainerHigh (the capsule step on the role ladder),
+        // its on-colours, and the emphasized capsule corner in {@link #cornerRadiusPx(int)}.
+        // The terminal's own fill, radius and hairline alpha below are glass mode's dress,
+        // unchanged bit-for-bit there.
+        if (MaterialYouSurface.isMaterialYou(storedPreferences(context))) {
+            int onSurface = M3.onSurface(context);
+            return new TerminalDress(Math.max(0f, terminalRadiusPx),
+                M3.surfaceContainerHigh(context),
+                ColorUtils.setAlphaComponent(M3.outlineVariant(context), 128),
+                Math.max(1f, Math.round(density)),
+                onSurface,
+                ColorUtils.setAlphaComponent(M3.onSurfaceVariant(context), SUB_TEXT_ALPHA),
+                density, true);
+        }
         int base = MaterialColors.getColor(context,
             com.termux.shared.R.attr.termuxColorSurfaceBase,
             ContextCompat.getColor(context, R.color.termux_surface_base));
@@ -133,7 +154,7 @@ public final class TerminalDress {
             ColorUtils.setAlphaComponent(outline, STROKE_ALPHA),
             Math.max(1f, Math.round(density)),
             onSurface, ColorUtils.setAlphaComponent(onSurface, SUB_TEXT_ALPHA),
-            density);
+            density, false);
     }
 
     /**
@@ -167,6 +188,17 @@ public final class TerminalDress {
 
     /** {@link #cornerRadiusPx(float, int, float)} for this dress. */
     public float cornerRadiusPx(int heightPx) {
+        if (materialYou) {
+            // The emphasized capsule: the extra-large corner as a floor, half the height as
+            // the cap — a capsule at any height worth measuring. Before the first measure
+            // there is no cap to apply, so the pill waits at the floored radius and
+            // onSizeChanged re-cuts it the moment a height exists.
+            if (heightPx <= 0)
+                return Math.max(terminalRadiusPx,
+                    MaterialYouSurface.SHAPE_EXTRA_LARGE_DP * mDensity);
+            return MaterialYouSurface.expressiveCapsuleRadiusPx(
+                terminalRadiusPx, heightPx, mDensity, true);
+        }
         return cornerRadiusPx(terminalRadiusPx, heightPx, mDensity);
     }
 
