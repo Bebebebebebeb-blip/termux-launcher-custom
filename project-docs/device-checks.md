@@ -13,6 +13,14 @@ over; an item two releases old is re-judged and dropped if nothing rides on it. 
 under twenty items; past that, the oldest are re-judged first.
 
 ## Agent
+- 2026-12-12 · branch feat/livewall-icons (live video wallpaper, pane-glass passthrough, themed
+  icons) · On pong with a short H.264 video set on Home: the video plays behind the panes and
+  shows through their glass (poster frost and grain skipped) while text stays readable at the
+  floored veil, one pane and split, keyboard up and down, Docked and Floating; leaving to
+  another app freezes the poster, returning resumes the video; setting a still picture swaps
+  the video out and the frosted glass is back; Themed icons on over the playing video retints
+  dock and drawer icons in the current palette in both dock styles, off restores the stock
+  artwork at once · pong over adb, with the developer's go-ahead.
 - 2026-12-12 · commits "feat(icons): tint rendered icons from the theme primary" and "feat(icons):
   themed icons follow the current colours" · On pong (Android 16, so monochrome layers exist):
   Settings › Icon appearance › Themed icons on: dock and drawer icons take the current palette's
