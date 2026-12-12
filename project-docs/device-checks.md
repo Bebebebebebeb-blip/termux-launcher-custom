@@ -13,6 +13,14 @@ over; an item two releases old is re-judged and dropped if nothing rides on it. 
 under twenty items; past that, the oldest are re-judged first.
 
 ## Agent
+- 2026-12-12 · branch feat/build-next (feat/build-all + feat/free-windows combined) · On the
+  emulator or pong: `Ctrl+Alt+Shift+F` (and the palette's Free windows) switches every pane of
+  the window between movable free windows and the tiled layout it had, the mode survives a
+  restart, a pane opened while free floats in, and closing panes while free refocuses then
+  closes the window cleanly with no shell lost; in free mode `Ctrl+Shift+Arrow`, the two-finger
+  flick and the corner tab swap nothing (and a maximised or lone tiled pane still offers no
+  swap), with the keyboard up and down · emulator or pong over adb, with the developer's
+  go-ahead.
 - 2026-12-12 · branch feat/build-tiles (feat/livewall-icons + feat/pane-swap combined) · On pong
   with a short H.264 video set on Home and Themed icons on: the video shows through the pane
   glass with text readable at the floored veil, one pane and split, keyboard up and down,
@@ -464,6 +472,12 @@ under twenty items; past that, the oldest are re-judged first.
   read that as the bug.)
 
 ## Developer
+### Free windows feel (12-12)
+- 2026-12-12 · feat/free-windows on feat/build-next · On pong with two and three panes: do
+  freshly freed panes cascade somewhere readable, are the move handle and resize corner easy
+  thumb targets with the keyboard up and down, and does the corner tab behave sensibly on a
+  free pane · pong, by hand.
+
 ### Themed icons taste (12-12)
 - 2026-12-12 · commit "feat(icons): themed icons follow the current colours" · Taste on pong with
   Themed icons on: apps without a monochrome layer are their screened artwork mapped into the
