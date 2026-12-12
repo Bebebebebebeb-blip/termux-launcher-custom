@@ -111,6 +111,20 @@ public class ThemePickerDialogTest {
         }
     }
 
+    /**
+     * Off the launcher activity there is no shared wallpaper frame to frost the panel from,
+     * so it keeps its opaque fill and no outline clip — the fallback the Liquid Glass panel
+     * seam answers everywhere it cannot build (Material You included).
+     */
+    @Test
+    public void thePanelKeepsItsOpaqueFillWhenNoGlassFrameIsOffered() {
+        Fixture fixture = new Fixture();
+        View panel = (View) fixture.grid.getParent().getParent();
+        assertTrue("the panel stands on its plain fill",
+            panel.getBackground() instanceof android.graphics.drawable.GradientDrawable);
+        assertFalse("and nothing clips it to an outline", panel.getClipToOutline());
+    }
+
     @Test
     public void theGridHoldsALiveVideoCard() {
         Fixture fixture = new Fixture();

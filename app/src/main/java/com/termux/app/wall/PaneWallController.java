@@ -198,9 +198,14 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * the page is a place, none while it stands pinned as the free windows' desktop.
      * The pin changes only that veil; the frost stands down here for the video alone,
      * so a still wallpaper's pinned desktop keeps its frosted slab exactly as it did.
+     *
+     * <p>Restated unconditionally, never short-circuited on the remembered flag: this runs at
+     * the head of every backdrop pass, and a slab re-dressed or re-shown since the last one
+     * (a look switch dressing the page, a slab coming back from {@code GONE}) must agree with
+     * the video even when the flag itself never moved. The slab's own setter is a cheap compare,
+     * so a repeat costs nothing and a still wallpaper is untouched.
      */
     public void setLiveVideoPassthrough(boolean passthrough) {
-        if (mLiveVideoPassthrough == passthrough) return;
         mLiveVideoPassthrough = passthrough;
         if (mWidgetsPage != null) mWidgetsPage.setVideoPassthrough(passthrough);
     }
@@ -295,6 +300,14 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * Dress every non-terminal page from the surface style. The terminal pages dress themselves
      * through {@code TerminalPaneController}; this is the same pass for the rest of the wall, and
      * it runs on the same triggers — a wallpaper change, a blur change, an editor slider tick.
+     *
+     * <p>A dress can show or hide the Widgets slab without laying the page out — a look switch
+     * bringing glass back over a playing video is the standing example — so while the
+     * passthrough stands the host is told afterwards, exactly as
+     * {@code TerminalPaneController.applyPaneGlass} tells it, and the backdrop's dim-only hole
+     * is re-cut around the slab as dressed now. The backdrop pass that ran before this dress
+     * cut its holes around the slab as it stood then; without this the hole lags the dress.
+     * Silent while no video stands, so a still wallpaper pays nothing for the hook.
      */
     public void applyStyle(@Nullable PaneSurfaceStyle style) {
         mStyle = style;
@@ -302,6 +315,8 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         mWall.refreshGrabberColor();
         if (mWidgetsPage != null) mWidgetsPage.applyStyle(style);
         if (mDisplayPage != null) mDisplayPage.applyStyle(style);
+        if (mLiveVideoPassthrough && mWidgetsPage != null)
+            mHost.onLiveVideoPageLayoutChanged();
     }
 
     /** The places this install has, in spatial order. */

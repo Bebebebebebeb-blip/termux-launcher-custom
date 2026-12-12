@@ -60,6 +60,20 @@ public final class MaterialYouSurface {
     }
 
     /**
+     * Whether a plain panel surface (one with no frost of its own — the theme picker, a notice
+     * pill) takes the Liquid Glass panel background in {@code TermuxActivity}: glass mode over
+     * the wallpaper, with a blur radius to frost it from. Material You never takes it — those
+     * surfaces keep the dress they always wore there, now and when the mode's own restyling
+     * reaches them — and neither does a still, opaque window or a blur radius of 0, where there
+     * is no wallpaper frame to sample. Pure mode policy: the frame itself is asked for at build
+     * time by the one seam that owns the blur cache.
+     */
+    public static boolean glassPanelApplies(boolean materialYou, boolean wallpaperPassthrough,
+                                            int blurRadiusDp) {
+        return !materialYou && wallpaperPassthrough && blurRadiusDp > 0;
+    }
+
+    /**
      * The container role a surface takes in Material You mode: one tonal step up from the
      * ground it stands on. The dock stands on the wallpaper ({@code surfaceContainer}); the
      * keyboard capsule stands on the dock ({@code surfaceContainerHigh}); the status strip

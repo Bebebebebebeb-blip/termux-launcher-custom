@@ -2330,6 +2330,45 @@ public class TerminalPaneControllerTest {
     }
 
     /**
+     * The look-switch regression: a backdrop pass with the live video already standing
+     * restates the passthrough to every slab unconditionally, so a slab re-fed or re-shown
+     * since the flag was pushed (glass activating over the playing video) lets the video
+     * through again instead of drawing its frosted poster — the video's first frame,
+     * blurred. The panes' holes follow in the same pass: every showing passthrough slab
+     * still contributes its rect.
+     */
+    @Test
+    public void aBackdropPassRestatesTheVideoToSlabsRefedSinceTheFlagMoved() {
+        FrameLayout hostView = new FrameLayout(RuntimeEnvironment.getApplication());
+        TerminalPaneController controller = newSplittingController(hostView);
+        PaneFixture fixture = fourPaneFixture(controller);
+        controller.setSurfaceStyle(new FakePaneSurfaceStyle(12f, 88));
+        layoutHost(hostView, 400, 400);
+        controller.setLiveVideoPassthrough(true);
+        assertEquals(4, controller.liveVideoPaneRects().size());
+
+        // One slab as a re-dress left it: dressed, showing, but no longer in passthrough.
+        Map<TerminalSession, PaneContentFrame> frames =
+            ReflectionHelpers.getField(controller, "mPaneFrames");
+        PaneGlassBackdropView glass = frames.get(fixture.sessions.get(0))
+            .findViewById(com.termux.R.id.terminal_pane_glass);
+        assertNotNull(glass);
+        glass.setVideoPassthrough(false);
+        assertFalse(glass.videoPassthrough());
+        assertEquals("the stale slab holes nothing", 3, controller.liveVideoPaneRects().size());
+
+        // The next backdrop pass, flag unmoved — the look switch's own push.
+        controller.setLiveVideoPassthrough(true);
+        assertTrue("the slab lets the video through again", glass.videoPassthrough());
+        assertEquals("and every hole is back", 4, controller.liveVideoPaneRects().size());
+
+        // A full re-dress with the video standing keeps both, as it must on glass activation.
+        controller.setSurfaceStyle(new FakePaneSurfaceStyle(12f, 88));
+        assertTrue(glass.videoPassthrough());
+        assertEquals(4, controller.liveVideoPaneRects().size());
+    }
+
+    /**
      * A passthrough pane that moves tells the host, so the backdrop's holes follow it: a
      * wall slide (which only translates the panes) and a fresh layout at a new size both
      * fire, and neither fires once the passthrough stands down.

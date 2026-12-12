@@ -4105,9 +4105,16 @@ public class TerminalPaneController {
      * The live wallpaper started or stopped: every slab flips between its frosted poster and
      * letting the video through ({@link PaneGlassBackdropView#setVideoPassthrough}). Panes made
      * later read the remembered flag in {@link #applyPaneGlass}.
+     *
+     * <p>Restated unconditionally, never short-circuited on the remembered flag: this runs at
+     * the head of every backdrop pass, and a slab re-dressed or re-shown since the last one
+     * (a look switch activating glass over a playing video is the standing example) must agree
+     * with the video even when the flag itself never moved — otherwise the slab draws its
+     * frosted poster frame, the video's first frame blurred, over the playing video. The
+     * slab's own setter is a cheap compare, so a repeat costs nothing and a still wallpaper
+     * is untouched.
      */
     public void setLiveVideoPassthrough(boolean passthrough) {
-        if (mLiveVideoPassthrough == passthrough) return;
         mLiveVideoPassthrough = passthrough;
         for (PaneGlassBackdropView backdrop : mPaneGlassViews.values()) {
             if (backdrop != null) backdrop.setVideoPassthrough(passthrough);

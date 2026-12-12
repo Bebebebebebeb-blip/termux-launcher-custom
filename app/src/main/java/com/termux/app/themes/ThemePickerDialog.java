@@ -101,10 +101,31 @@ public final class ThemePickerDialog {
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(density, 14), dp(density, 14), dp(density, 14), dp(density, 14));
-        GradientDrawable panelBackground = new GradientDrawable();
-        panelBackground.setColor(0xF2101216);
-        panelBackground.setCornerRadius(dp(density, 12));
-        panel.setBackground(panelBackground);
+        // Liquid Glass: the panel is the shared blurred wallpaper frame under a translucent
+        // tint, clipped to its own rounded rect — the dialog window behind it is already
+        // transparent, so the blur is the wallpaper the launcher is showing, not a flat fill.
+        // The seam answers null in Material You mode, off wallpaper passthrough, and while no
+        // frame is resident; every one of those keeps the opaque panel exactly as it drew.
+        android.graphics.drawable.Drawable glassBackground = activity instanceof com.termux.app.TermuxActivity
+            ? ((com.termux.app.TermuxActivity) activity).liquidGlassPanelBackground(
+                panel, 0xC8121216, dp(density, 12), 0, 0)
+            : null;
+        if (glassBackground != null) {
+            panel.setBackground(glassBackground);
+            final float panelRadius = dp(density, 12);
+            panel.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                        panelRadius);
+                }
+            });
+            panel.setClipToOutline(true);
+        } else {
+            GradientDrawable panelBackground = new GradientDrawable();
+            panelBackground.setColor(0xF2101216);
+            panelBackground.setCornerRadius(dp(density, 12));
+            panel.setBackground(panelBackground);
+        }
 
         if (themes.isEmpty()) {
             // No themes to pick from, but Live video below needs none: it stays reachable

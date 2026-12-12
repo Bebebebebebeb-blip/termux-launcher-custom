@@ -3,7 +3,9 @@ package com.termux.app.notice;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -235,7 +237,26 @@ public final class AppNoticeHostView extends LinearLayout {
         mDress = TerminalDress.resolve(getContext(), mDressSource);
         mTitle.setTextColor(mDress.textColor);
         mSub.setTextColor(mDress.subTextColor);
-        setBackground(mDress.background(getHeight() > 0 ? getHeight() : mNaturalHeightPx));
+        int heightPx = getHeight() > 0 ? getHeight() : mNaturalHeightPx;
+        Drawable glass = liquidGlassBackground(heightPx);
+        setBackground(glass != null ? glass : mDress.background(heightPx));
+    }
+
+    /**
+     * Liquid Glass for the pill, on the home screen only: the shared blurred wallpaper frame
+     * under this dress's own fill at a translucent alpha, so the pill reads as the terminal's
+     * glass carried onto the notice instead of a flat card over it. The seam answers null in
+     * Material You mode, off wallpaper passthrough, on any other screen (Settings has no
+     * terminal and no shared frame to sample), and while no frame is resident — every one of
+     * those keeps the flat {@link TerminalDress} background exactly as it drew.
+     */
+    @Nullable
+    private Drawable liquidGlassBackground(int heightPx) {
+        if (!(getContext() instanceof com.termux.app.TermuxActivity)) return null;
+        int tint = ColorUtils.setAlphaComponent(mDress.fillColor, 0xC8);
+        return ((com.termux.app.TermuxActivity) getContext()).liquidGlassPanelBackground(this,
+            tint, mDress.cornerRadiusPx(heightPx), Math.round(mDress.strokeWidthPx),
+            mDress.strokeColor);
     }
 
     @Override
@@ -243,9 +264,25 @@ public final class AppNoticeHostView extends LinearLayout {
         super.onSizeChanged(width, height, oldWidth, oldHeight);
         // The radius alone, mutated in place: this runs inside a layout pass, and handing the view
         // a whole new background there is how "requestLayout() improperly called during layout"
-        // happens.
-        if (mDress != null && getBackground() instanceof GradientDrawable)
-            ((GradientDrawable) getBackground()).setCornerRadius(mDress.cornerRadiusPx(height));
+        // happens. The flat dress is the background itself; the Liquid Glass background carries
+        // the same shape as its tint layer (layer 1, over the frost), re-cut the same way.
+        if (mDress != null) {
+            GradientDrawable shape = tintShape();
+            if (shape != null) shape.setCornerRadius(mDress.cornerRadiusPx(height));
+        }
+    }
+
+    /** The shape that carries the pill's radius now, or null while it wears no shape. */
+    @Nullable
+    private GradientDrawable tintShape() {
+        Drawable background = getBackground();
+        if (background instanceof GradientDrawable) return (GradientDrawable) background;
+        if (background instanceof LayerDrawable
+                && ((LayerDrawable) background).getNumberOfLayers() > 1) {
+            Drawable tint = ((LayerDrawable) background).getDrawable(1);
+            if (tint instanceof GradientDrawable) return (GradientDrawable) tint;
+        }
+        return null;
     }
 
     /**
