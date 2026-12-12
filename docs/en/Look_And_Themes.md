@@ -33,7 +33,10 @@ The Wallpaper tab has a **Lock screen** card and a **Home screen** card.
 - **Live video** is on the Home card: tap it, pick a video, and it becomes Home's moving
   wallpaper at once, with no preview to confirm. The line under it says whether one is set.
   If the phone cannot play the video, a still frame from it stands in its place as the
-  picture. Setting a photo replaces the video again. The theme picker's **Live video** card
+  picture. Setting a photo replaces the video again. While a video plays, the terminal
+  panes show the moving picture itself rather than the frosted still frame — dimmed by the
+  pane's own tint and **Pane dim** (see [Glass](#glass)) — while around the panes the
+  wallpaper's **Dim** darkens it just as it darkens a still picture. The theme picker's **Live video** card
   does the same thing without opening Appearance: it stands second, after **random**, its
   line underneath says whether a video is already set on Home, and choosing it opens the
   same video chooser (searching the picker for "live" or "video" finds it). Closing that
@@ -91,12 +94,12 @@ over a busy picture. It starts at the level panes have always carried, and bring
 restores that look. Lower it for a clearer view of the wallpaper, raise it for a quieter pane; the
 panes darken as you move it. Over a still picture it never trades your text's measured contrast for
 a lighter pane — there it only darkens beyond the starting level, and even at 0 that measured
-contrast still stands. Over a live video wallpaper it is the dim itself, so it can go all the way
-down: at 0 there is no dimming at all over the video, which shows undimmed through the pane — text
-can be hard to read over a bright picture, and that is your choice. Any amount above 0 brings
-back the dimmed look. **Pane dim** is only that veil, though: it never removes the pane's own
-tint, which is the Terminal **Opacity** setting, a separate choice — so a tiled pane at 0 is as
-clear over the picture as its tint and its measured contrast allow, not pure transparency.
+contrast still stands. Over a live video wallpaper **Pane dim** is the dim you see through the
+pane: at 0 the pane adds no veil of its own, though the pane's tint from the Terminal **Opacity**
+setting still stands, and any amount above 0 brings the veil back. The wallpaper **Dim** setting
+darkens the video around the panes, not through them — through a pane over live video you get
+only the tint and **Pane dim**, never the two stacked. Text can be hard to read over a bright
+picture at 0, and that is your choice.
 With panes as movable windows (**Free windows**) the dim darkens only the windows themselves:
 the wallpaper showing between and around them is left exactly as it is, however strong the
 setting, and in the Docked style the joined frame sheet behind the whole screen steps aside

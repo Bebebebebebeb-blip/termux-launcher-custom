@@ -13,6 +13,16 @@ over; an item two releases old is re-judged and dropped if nothing rides on it. 
 under twenty items; past that, the oldest are re-judged first.
 
 ## Agent
+- 2026-12-12 · branch fix/live-visible-through-panes · On pong: **warn the developer before
+  taking any screenshot** (he complained about unannounced screenshots). With the rain-loop
+  video set on Home (Appearance › Wallpaper › Live video, or `launcherctl wallpaper set`) at
+  Pane dim 44, Terminal Opacity 57 and wallpaper Dim 87 · passes when the moving rain is
+  clearly visible through the tiled panes (not a dark wash), the wallpaper Dim still darkens
+  the video around the panes, a foreground/background cycle and a CLI re-set keep it visible,
+  Pane dim 0 leaves only the pane tint, free windows still show the Home desktop through the
+  windows at Pane dim 0 with frost/grain down, a still photo looks as it did (dim 88 look,
+  frosted glass), and the same holds with the keyboard up and down · pong over adb, with the
+  developer's go-ahead and a warning before any screenshot.
 - 2026-12-12 · branch feat/live-library · On pong: open the theme picker (`theme.pick`, e.g.
   Ctrl+Alt+T) · passes when the newest videos from the media library stand as cards under the
   **Live video** chooser card, each with a still from its first frame and its file name —
