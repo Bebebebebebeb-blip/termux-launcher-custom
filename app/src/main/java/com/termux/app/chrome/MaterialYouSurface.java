@@ -3,12 +3,16 @@ package com.termux.app.chrome;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.view.animation.Interpolator;
+import android.view.animation.PathInterpolator;
 
 import androidx.annotation.AttrRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.material.M3;
+import com.termux.app.terminal.Motion;
 import com.termux.app.theme.SchemeTone;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceSlot;
@@ -35,7 +39,8 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
  * icon tint ({@link #iconTintApplies} / {@link #iconTintAttr}), which the dock's rendered-icon
  * cache consumes, and the M3 Expressive shape and motion tokens ({@link
  * #expressiveCornerRadiusDp}, the {@code EMPHASIZED_*} / {@code DURATION_*} constants), which
- * are named and tested but not yet consumed — see their javadoc for why no seam takes them yet.</p>
+ * Phase 1b now consumes at the capsule and editor-motion seams named in their javadoc — and
+ * only there, so glass keeps its shipped geometry and curves everywhere else.</p>
  */
 public final class MaterialYouSurface {
 
@@ -138,13 +143,20 @@ public final class MaterialYouSurface {
      * slab takes the large corner. Chips and pills take the full shape instead — a dp token
      * cannot say that, and their existing half-height capsule cap already does.
      *
-     * <p><strong>Named, not yet consumed (Phase 1b).</strong> No seam takes these yet, honestly:
-     * the dock's clip is its host's outline, not this fill's, and Layout owns the shipped radii
-     * (the stored {@code -1} follow-the-style sentinel and {@code PaneShape}'s clamps), so
-     * wiring a token in today would either do nothing visible or silently override a corner
-     * the user set — both bugs the design doc (§4) already names. Consumption is a Phase-1b
-     * decision (floor under the user's radius, or replacement where the user followed Style),
-     * owed with a device check; until then the tokens are the tested statement of intent.</p>
+     * <p><strong>Consumed (Phase 1b) at the capsule seams only.</strong> The dock's clip is its
+     * host's outline, not this fill's, so the token reaches the visible radius through the
+     * host's existing resolvers ({@code TermuxActivity}'s capsule radius, the status capsule
+     * and the keyboard host's clip), each calling {@link #expressiveCapsuleRadiusPx}: in
+     * Material You mode the resolved Floating radius gains the extra-large token as a floor —
+     * a larger radius the user dialled in still wins, a smaller one is raised to the token —
+     * and the half-height cap still applies on top, so a short card stays a capsule and never
+     * a circle. Docked never reaches a capsule resolver, so its rest geometry is untouched by
+     * construction. The canvas token is deliberately not consumed: pane radii run through
+     * {@code PaneShape} and {@code layoutCornersPx()}, whose clearance inset is paid for in
+     * terminal columns and rows, and flooring them at 28dp would apply the wrong token (the
+     * canvas slab's is the large corner) to the terminal's own corners. Shipped Layout
+     * defaults are not edited: the floor lives in the mode branch only, and flipping back to
+     * glass restores the resolved radius bit-for-bit.</p>
      */
     public static int expressiveCornerRadiusDp(@NonNull SurfaceSlot slot, boolean floatingDock) {
         switch (slot) {
@@ -160,16 +172,34 @@ public final class MaterialYouSurface {
         }
     }
 
+    /**
+     * The radius a Floating capsule actually draws with, in Material You mode: the resolved
+     * radius with the extra-large token as a floor, capped at half the surface height exactly
+     * as the glass resolvers cap it. In glass mode this is the resolver's own arithmetic
+     * ({@code min(max(0, resolved), height / 2)}), so the return trip restores the shipped
+     * radius bit-for-bit; a radius the user dialled in past the token is kept in both modes.
+     * Pure arithmetic, read at build time by the consuming host — never per frame.
+     */
+    public static float expressiveCapsuleRadiusPx(float resolvedRadiusPx, int surfaceHeightPx,
+                                                  float density, boolean materialYou) {
+        float resolved = Math.max(0f, resolvedRadiusPx);
+        if (materialYou)
+            resolved = Math.max(resolved, SHAPE_EXTRA_LARGE_DP * Math.max(0f, density));
+        return Math.min(resolved, Math.max(0, surfaceHeightPx) / 2f);
+    }
+
     // ------------------------------------------------------------- Expressive motion tokens
-    // Named, not yet consumed (Phase 1b): Material You mode has no animation of its own
-    // today — switching modes is an instant repaint, and the motion that exists (pane
-    // travel, fold, arrivals) is the shared glass vocabulary in Motion, which this mode
-    // must not silently re-curve. Inventing a transition here would be decoration without
-    // a seam. When a Material You transition earns one (a mode-switch crossfade, a
-    // migrating surface's first entrance), it takes these tokens; until then they are the
-    // tested statement of which curve and durations it will use. Note M3's expressive
-    // update now points at a spring physics system; the easing/duration system below
-    // remains the transition vocabulary and is what these tokens record.
+    // Consumed (Phase 1b) at existing editor animators only: the Appearance editor's frame,
+    // panel and overlay reveals call motionInterpolator/motionDurationMs at animator start, so
+    // Material You mode re-curves and re-times those reveals with the emphasized curves and
+    // role durations below while glass keeps the shared Motion vocabulary exactly — the
+    // helpers return Motion.settle() and the caller's own duration in glass mode, and null
+    // preferences are glass. Nothing here animates on its own: no new animator, no looping
+    // motion, no per-frame work is added, and sites whose motion is physics or geometry, not
+    // an interpolator (the keyboard reveal gate, dock lift, finger-driven page settles), are
+    // left alone — their curves are not ours to swap. Note M3's expressive update now points
+    // at a spring physics system; the easing/duration system below remains the transition
+    // vocabulary and is what these tokens record.
 
     /**
      * {@code md.sys.motion.easing.emphasized} — cubic-bezier(0.2, 0, 0, 1), the on-screen
@@ -196,4 +226,48 @@ public final class MaterialYouSurface {
     public static final int DURATION_MEDIUM4_MS = 400;
     /** {@code md.sys.motion.duration.long2}: a large expressive transition. */
     public static final int DURATION_LONG2_MS = 500;
+
+    /**
+     * The interpolator an existing animator plays in the mode in force when it starts.
+     * Material You takes the emphasized travel curve; glass (and null preferences) takes the
+     * shared {@link Motion#settle()} curve, so a site that swaps in this call keeps its glass
+     * motion bit-for-bit. Below API 21 there is no {@code PathInterpolator} and both modes
+     * share {@code Motion}'s decelerate fallback, exactly as glass always has.
+     */
+    @NonNull
+    public static Interpolator motionInterpolator(@Nullable TermuxAppSharedPreferences preferences) {
+        if (!isMaterialYou(preferences) || Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP)
+            return Motion.settle();
+        return new PathInterpolator(EMPHASIZED_X1, EMPHASIZED_Y1, EMPHASIZED_X2, EMPHASIZED_Y2);
+    }
+
+    /**
+     * {@link #motionInterpolator(TermuxAppSharedPreferences)} for a one-way reveal: entering
+     * takes the emphasized decelerate curve, leaving for good the emphasized accelerate one.
+     * Reversible travel (a sheet growing and shrinking on one clock) uses the general
+     * emphasized curve above instead.
+     */
+    @NonNull
+    public static Interpolator motionInterpolator(@Nullable TermuxAppSharedPreferences preferences,
+                                                  boolean entering) {
+        if (!isMaterialYou(preferences) || Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP)
+            return Motion.settle();
+        return entering
+            ? new PathInterpolator(EMPHASIZED_DECELERATE_X1, EMPHASIZED_DECELERATE_Y1,
+                EMPHASIZED_DECELERATE_X2, EMPHASIZED_DECELERATE_Y2)
+            : new PathInterpolator(EMPHASIZED_ACCELERATE_X1, EMPHASIZED_ACCELERATE_Y1,
+                EMPHASIZED_ACCELERATE_X2, EMPHASIZED_ACCELERATE_Y2);
+    }
+
+    /**
+     * The duration an existing animator runs in the mode in force when it starts: the caller's
+     * own glass duration in glass mode, the caller's Material You role duration in Material
+     * You mode. The caller names both, so each site keeps the exact times it always ran in
+     * glass — including a glass-motion profile's arrival times — and this mode only ever
+     * swaps in its own.
+     */
+    public static long motionDurationMs(@Nullable TermuxAppSharedPreferences preferences,
+                                        long glassMs, long materialYouMs) {
+        return isMaterialYou(preferences) ? materialYouMs : glassMs;
+    }
 }

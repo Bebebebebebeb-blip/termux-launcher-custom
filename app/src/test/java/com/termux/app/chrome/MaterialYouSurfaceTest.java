@@ -6,8 +6,10 @@ import android.content.SharedPreferences;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
+import android.view.animation.Interpolator;
 
 import com.termux.app.material.M3;
+import com.termux.app.terminal.Motion;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceSlot;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -18,6 +20,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -157,5 +160,107 @@ public class MaterialYouSurfaceTest {
             MaterialYouSurface.roleAttrFor(SurfaceSlot.STATUS));
         assertEquals(com.google.android.material.R.attr.colorSurfaceContainerLowest,
             MaterialYouSurface.roleAttrFor(SurfaceSlot.CANVAS));
+    }
+
+    // ------------------------------------------------------- Phase 1b consumption: shapes
+
+    /**
+     * The capsule floor in Material You mode: the extra-large token under the resolved radius,
+     * never over a larger one the user dialled in, and the half-height cap still on top — so a
+     * stock Floating card rounds to 28dp while a short one stays a capsule, not a circle.
+     */
+    @Test
+    public void materialYouFloorsTheFloatingCapsuleAtTheExtraLargeCorner() {
+        float density = 2f;
+        float extraLargePx = MaterialYouSurface.SHAPE_EXTRA_LARGE_DP * density;
+
+        // A stock resolved radius (24dp) rises to the token; a smaller one does too.
+        assertEquals(extraLargePx, MaterialYouSurface.expressiveCapsuleRadiusPx(
+            24f * density, 400, density, true), 0f);
+        assertEquals(extraLargePx, MaterialYouSurface.expressiveCapsuleRadiusPx(
+            10f * density, 400, density, true), 0f);
+        // A radius past the token is the user's and stays.
+        assertEquals(40f * density, MaterialYouSurface.expressiveCapsuleRadiusPx(
+            40f * density, 400, density, true), 0f);
+        // The cap answers last: a 40px-tall card never rounds past half its height.
+        assertEquals(20f, MaterialYouSurface.expressiveCapsuleRadiusPx(
+            24f * density, 40, density, true), 0f);
+        // No floor without a density to scale it by, and nothing rounds at zero height.
+        assertEquals(48f, MaterialYouSurface.expressiveCapsuleRadiusPx(
+            48f, 400, 0f, true), 0f);
+        assertEquals(0f, MaterialYouSurface.expressiveCapsuleRadiusPx(
+            24f * density, 0, density, true), 0f);
+    }
+
+    /**
+     * The reverse state, exact: in glass mode the helper is the resolvers' own arithmetic,
+     * {@code min(max(0, resolved), height / 2)}, for every combination — flipping back to
+     * Liquid glass restores the shipped radius bit-for-bit, floor included.
+     */
+    @Test
+    public void glassKeepsTheResolvedCapsuleRadiusExactly() {
+        float[] resolved = {-5f, 0f, 20f, 48f, 96f};
+        int[] heights = {0, 40, 400, Integer.MAX_VALUE};
+        for (float radius : resolved)
+            for (int height : heights) {
+                float expected = Math.min(Math.max(0f, radius), Math.max(0, height) / 2f);
+                assertEquals("resolved " + radius + " at height " + height, expected,
+                    MaterialYouSurface.expressiveCapsuleRadiusPx(radius, height, 2f, false), 0f);
+            }
+        // Docked never reaches a capsule resolver; its token staying 0 is the guard that the
+        // floor cannot leak onto a flush plank (pinned with the tokens above).
+        assertEquals(0, MaterialYouSurface.expressiveCornerRadiusDp(SurfaceSlot.DOCK, false));
+        assertEquals(0, MaterialYouSurface.expressiveCornerRadiusDp(SurfaceSlot.STATUS, false));
+    }
+
+    // ------------------------------------------------------- Phase 1b consumption: motion
+
+    /** Glass keeps the caller's duration; Material You takes the caller's role duration. */
+    @Test
+    public void motionDurationsFollowTheMode_glassKeepsTheCallersExactly() {
+        assertEquals(240L, MaterialYouSurface.motionDurationMs(preferences, 240L, 300L));
+        assertEquals(240L, MaterialYouSurface.motionDurationMs(null, 240L, 300L));
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
+        assertEquals(300L, MaterialYouSurface.motionDurationMs(preferences, 240L, 300L));
+        assertEquals(400L, MaterialYouSurface.motionDurationMs(preferences, 260L,
+            MaterialYouSurface.DURATION_MEDIUM4_MS));
+    }
+
+    /**
+     * The interpolator selection: glass (and null preferences) play the shared settle curve
+     * sample-for-sample, both directions; Material You plays the emphasized curves, entering
+     * fast off the line and leaving fast off the end. Sampled under native graphics, where
+     * {@code PathInterpolator}'s path measure has real metrics.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void motionInterpolatorsFollowTheMode_glassPlaysSettleExactly() {
+        float[] samples = {0.25f, 0.5f, 0.75f};
+        Interpolator settle = Motion.settle();
+        for (boolean entering : new boolean[] {true, false}) {
+            Interpolator glass = MaterialYouSurface.motionInterpolator(preferences, entering);
+            for (float t : samples)
+                assertEquals("glass entering=" + entering + " at " + t,
+                    settle.getInterpolation(t), glass.getInterpolation(t), 1e-4f);
+        }
+        assertEquals(settle.getInterpolation(0.5f),
+            MaterialYouSurface.motionInterpolator(preferences).getInterpolation(0.5f), 1e-4f);
+        assertEquals(settle.getInterpolation(0.5f),
+            MaterialYouSurface.motionInterpolator(null, true).getInterpolation(0.5f), 1e-4f);
+
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
+        Interpolator emphasized = MaterialYouSurface.motionInterpolator(preferences);
+        Interpolator decelerate = MaterialYouSurface.motionInterpolator(preferences, true);
+        Interpolator accelerate = MaterialYouSurface.motionInterpolator(preferences, false);
+        for (Interpolator curve : new Interpolator[] {emphasized, decelerate, accelerate}) {
+            assertEquals(0f, curve.getInterpolation(0f), 0f);
+            assertEquals(1f, curve.getInterpolation(1f), 0f);
+        }
+        assertTrue("entering leaves fastest", decelerate.getInterpolation(0.5f)
+            > settle.getInterpolation(0.5f) + 0.02f);
+        assertTrue("leaving holds back longest", accelerate.getInterpolation(0.5f)
+            < settle.getInterpolation(0.5f) - 0.02f);
+        assertTrue("emphasized travel is its own curve", Math.abs(
+            emphasized.getInterpolation(0.25f) - settle.getInterpolation(0.25f)) > 0.02f);
     }
 }

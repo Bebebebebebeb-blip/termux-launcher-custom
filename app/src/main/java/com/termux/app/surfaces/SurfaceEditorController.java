@@ -50,7 +50,6 @@ import com.termux.app.statusbar.TopPaneClockForm;
 import com.termux.app.surfaces.AppearanceLooks.Control;
 import com.termux.app.surfaces.AppearanceLooks.Door;
 import com.termux.app.surfaces.AppearanceLooks.Target;
-import com.termux.app.terminal.Motion;
 import com.termux.app.terminal.PaneRetroEffect;
 import com.termux.app.terminal.TerminalClockWidget;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
@@ -923,8 +922,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         }
         android.animation.ValueAnimator animator =
             android.animation.ValueAnimator.ofFloat(mModelProgress, to);
-        animator.setDuration(MODEL_MS);
-        animator.setInterpolator(Motion.settle());
+        animator.setDuration(MaterialYouSurface.motionDurationMs(prefs(), MODEL_MS,
+            MaterialYouSurface.DURATION_MEDIUM2_MS));
+        animator.setInterpolator(MaterialYouSurface.motionInterpolator(prefs()));
         animator.addUpdateListener(a -> setModelProgress((Float) a.getAnimatedValue()));
         animator.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator a) {
@@ -959,7 +959,10 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             // The model itself morphs in: the new outline fades up as the old one leaves.
             canvas.animate().cancel();
             canvas.setAlpha(0f);
-            canvas.animate().alpha(1f).setDuration(MODEL_MS).setInterpolator(Motion.settle())
+            canvas.animate().alpha(1f)
+                .setDuration(MaterialYouSurface.motionDurationMs(prefs(), MODEL_MS,
+                    MaterialYouSurface.DURATION_MEDIUM2_MS))
+                .setInterpolator(MaterialYouSurface.motionInterpolator(prefs(), true))
                 .start();
         }
     }
@@ -1097,7 +1100,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         applyPanelHeight(animate);
         if (iconsSwitch)
             panel.fadeInRows(animate && mFramed && !ReducedMotion.isEnabled(mHost.context())
-                ? PANEL_MS : 0L);
+                ? MaterialYouSurface.motionDurationMs(prefs(), PANEL_MS,
+                    MaterialYouSurface.DURATION_MEDIUM2_MS) : 0L);
         LayoutEditorController editor = mHost.layoutEditor();
         if (layout) {
             dismissClockDropdown();
@@ -1134,8 +1138,10 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 return;
             }
             if (!wasShown) frame.setAlpha(0f);
-            frame.animate().alpha(1f).setStartDelay(delayMs).setDuration(LAYOUT_FADE_MS)
-                .setInterpolator(Motion.settle()).start();
+            frame.animate().alpha(1f).setStartDelay(delayMs)
+                .setDuration(MaterialYouSurface.motionDurationMs(prefs(), LAYOUT_FADE_MS,
+                    MaterialYouSurface.DURATION_MEDIUM2_MS))
+                .setInterpolator(MaterialYouSurface.motionInterpolator(prefs(), true)).start();
             return;
         }
         if (instant || frame.getVisibility() != View.VISIBLE) {
@@ -1143,8 +1149,10 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             frame.setVisibility(View.GONE);
             return;
         }
-        frame.animate().alpha(0f).setStartDelay(0L).setDuration(LAYOUT_FADE_MS)
-            .setInterpolator(Motion.settle())
+        frame.animate().alpha(0f).setStartDelay(0L)
+            .setDuration(MaterialYouSurface.motionDurationMs(prefs(), LAYOUT_FADE_MS,
+                MaterialYouSurface.DURATION_MEDIUM2_MS))
+            .setInterpolator(MaterialYouSurface.motionInterpolator(prefs(), false))
             .withEndAction(() -> {
                 if (mLayoutMode && mOpen)
                     return;
@@ -1734,8 +1742,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         final float toTx = tx;
         final float toTy = ty;
         android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(PANEL_MS);
-        animator.setInterpolator(Motion.settle());
+        animator.setDuration(MaterialYouSurface.motionDurationMs(prefs(), PANEL_MS,
+            MaterialYouSurface.DURATION_MEDIUM2_MS));
+        animator.setInterpolator(MaterialYouSurface.motionInterpolator(prefs()));
         animator.addUpdateListener(a -> {
             float f = (Float) a.getAnimatedValue();
             float s = fromScale + (toScale - fromScale) * f;
@@ -1818,8 +1827,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         }
         view.setTranslationY(startY);
         android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(PANEL_MS);
-        animator.setInterpolator(Motion.settle());
+        animator.setDuration(MaterialYouSurface.motionDurationMs(prefs(), PANEL_MS,
+            MaterialYouSurface.DURATION_MEDIUM2_MS));
+        animator.setInterpolator(MaterialYouSurface.motionInterpolator(prefs(), grow));
         animator.addUpdateListener(a ->
             view.setTranslationY(startY + (endY - startY) * (Float) a.getAnimatedValue()));
         animator.addListener(new android.animation.AnimatorListenerAdapter() {
@@ -1874,8 +1884,10 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             ? view.getLayoutParams().height : mRestHeightPx;
         view.setTranslationY(height);
         mPanelRevealing = true;
-        view.animate().translationY(0f).setDuration(PANEL_MS)
-            .setInterpolator(Motion.settle())
+        view.animate().translationY(0f)
+            .setDuration(MaterialYouSurface.motionDurationMs(prefs(), PANEL_MS,
+                MaterialYouSurface.DURATION_MEDIUM2_MS))
+            .setInterpolator(MaterialYouSurface.motionInterpolator(prefs(), true))
             .withEndAction(() -> mPanelRevealing = false).start();
     }
 
@@ -3068,8 +3080,10 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             return;
         }
         overlay.animate().alpha(0f)
-            .setDuration(SurfaceEditorMotion.overlayFadeMs(GlassMotion.of(prefs()), false))
-            .setInterpolator(Motion.settle())
+            .setDuration(MaterialYouSurface.motionDurationMs(prefs(),
+                SurfaceEditorMotion.overlayFadeMs(GlassMotion.of(prefs()), false),
+                MaterialYouSurface.DURATION_MEDIUM2_MS))
+            .setInterpolator(MaterialYouSurface.motionInterpolator(prefs(), false))
             .withEndAction(() -> {
                 overlay.setVisibility(View.GONE);
                 overlay.setAlpha(1f);
@@ -3772,7 +3786,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             if (mPanelAnimator != null)
                 finishPanelAnimation(view);
             view.animate().translationY(Math.max(view.getHeight(), mRestHeightPx))
-                .setDuration(AppearanceEditorFrame.EXIT_MS).setInterpolator(Motion.settle())
+                .setDuration(MaterialYouSurface.motionDurationMs(prefs(),
+                    AppearanceEditorFrame.EXIT_MS, MaterialYouSurface.DURATION_MEDIUM2_MS))
+                .setInterpolator(MaterialYouSurface.motionInterpolator(prefs(), false))
                 .withEndAction(() -> {
                     if (mOpen)
                         return;

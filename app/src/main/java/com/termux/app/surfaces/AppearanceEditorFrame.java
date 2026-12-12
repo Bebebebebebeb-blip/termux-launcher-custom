@@ -15,7 +15,8 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.terminal.Motion;
+import com.termux.app.chrome.MaterialYouSurface;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
  * The editor's frame (appearance-layout-editor SPEC §3.1): {@code terminal_root_container} — which
@@ -184,9 +185,12 @@ final class AppearanceEditorFrame {
             mRoot.setTranslationY(translationYPx);
             return;
         }
+        TermuxAppSharedPreferences preferences = preferences();
         mRoot.animate().scaleX(scale).scaleY(scale).translationX(translationXPx)
             .translationY(translationYPx)
-            .setDuration(ENTER_MS).setInterpolator(Motion.settle()).start();
+            .setDuration(MaterialYouSurface.motionDurationMs(preferences, ENTER_MS,
+                MaterialYouSurface.DURATION_MEDIUM4_MS))
+            .setInterpolator(MaterialYouSurface.motionInterpolator(preferences, true)).start();
     }
 
     /**
@@ -219,8 +223,11 @@ final class AppearanceEditorFrame {
             return;
         }
         // The Home card is centred across the page: the side column's offset goes on the way.
+        TermuxAppSharedPreferences preferences = preferences();
         mRoot.animate().scaleX(scale).scaleY(scale).translationX(0f).translationY(translationYPx)
-            .setDuration(EXIT_MS).setInterpolator(Motion.settle())
+            .setDuration(MaterialYouSurface.motionDurationMs(preferences, EXIT_MS,
+                MaterialYouSurface.DURATION_MEDIUM2_MS))
+            .setInterpolator(MaterialYouSurface.motionInterpolator(preferences, false))
             .withEndAction(() -> {
                 if (onEnd != null) onEnd.run();
             }).start();
@@ -269,8 +276,11 @@ final class AppearanceEditorFrame {
             finish.run();
             return;
         }
+        TermuxAppSharedPreferences preferences = preferences();
         mRoot.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
-            .setDuration(EXIT_MS).setInterpolator(Motion.settle())
+            .setDuration(MaterialYouSurface.motionDurationMs(preferences, EXIT_MS,
+                MaterialYouSurface.DURATION_MEDIUM2_MS))
+            .setInterpolator(MaterialYouSurface.motionInterpolator(preferences, false))
             .withEndAction(finish).start();
     }
 
@@ -397,6 +407,16 @@ final class AppearanceEditorFrame {
     boolean isScaled() {
         return mRoot.getScaleX() != 1f || mRoot.getScaleY() != 1f
             || mRoot.getTranslationX() != 0f || mRoot.getTranslationY() != 0f;
+    }
+
+    /**
+     * The preferences as they stand when an animation starts, so the mode is read then and
+     * only then; null (glass motion) while no package context resolves, e.g. in tests.
+     */
+    @Nullable
+    private TermuxAppSharedPreferences preferences() {
+        Context context = mRoot.getContext();
+        return context == null ? null : TermuxAppSharedPreferences.build(context);
     }
 
     /**

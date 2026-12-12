@@ -95,6 +95,7 @@ import com.termux.app.chrome.GlassInk;
 import com.termux.app.chrome.KeyboardMaterialPolicy;
 import com.termux.app.chrome.LiveWallpaperFiles;
 import com.termux.app.chrome.LiveWallpaperView;
+import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.chrome.OnGlass;
 import com.termux.app.chrome.SurfaceDirtyLedger;
 import com.termux.app.chrome.WallpaperBackdropPolicy;
@@ -5712,7 +5713,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** A Floating card's radius for a surface this tall: Corners, never past half the surface. */
     private float resolveStatusBarCapsuleCornerRadiusPx(int surfaceHeightPx) {
-        return Math.min(layoutCornersPx(), Math.max(0, surfaceHeightPx) / 2f);
+        // Material You floors the Floating card at its extra-large corner (Phase 1b); the
+        // content inset already answers radius past the resting baseline, so the chips stay clear.
+        return MaterialYouSurface.expressiveCapsuleRadiusPx(layoutCornersPx(), surfaceHeightPx,
+            getResources().getDisplayMetrics().density,
+            MaterialYouSurface.isMaterialYou(mPreferences));
     }
 
     /**
@@ -5747,7 +5752,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * surface carries a radius of its own: the frame's outer corners are the model's.
      */
     public float resolveDockCapsuleCornerRadiusPx(int surfaceHeightPx) {
-        return Math.min(layoutCornersPx(), Math.max(0, surfaceHeightPx) / 2f);
+        // Material You floors the Floating capsule at its extra-large corner (Phase 1b), through
+        // this one resolver — the dock outline and the palette's open radius read it and round
+        // together (the status card floors through its own resolver just above). Docked never
+        // reaches here, and panes keep their own radius (layoutCornersPx itself is untouched).
+        return MaterialYouSurface.expressiveCapsuleRadiusPx(layoutCornersPx(), surfaceHeightPx,
+            getResources().getDisplayMetrics().density,
+            MaterialYouSurface.isMaterialYou(mPreferences));
     }
 
     /** The dock's clip: its slice of the Docked frame, or its own card under Floating. */
@@ -6849,6 +6860,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             KEYBOARD_PIECES) : null;
         float cornerRadiusPx = !capsule ? 0f : keyboardClip != null ? keyboardClip.radius
             : resolveDockCapsuleCornerRadiusPx(Integer.MAX_VALUE);
+        if (capsule)
+            // Material You floors the keyboard capsule at its extra-large corner in both styles
+            // (Phase 1b); a docked frame slice (no capsule) keeps the model's square corners.
+            cornerRadiusPx = MaterialYouSurface.expressiveCapsuleRadiusPx(cornerRadiusPx,
+                Integer.MAX_VALUE, getResources().getDisplayMetrics().density,
+                MaterialYouSurface.isMaterialYou(mPreferences));
         applyInAppKeyboardSurfaceClip(surfaceHost, capsule, cornerRadiusPx);
         // A floating keyboard paints nothing here: its card is already one solid panel in the
         // same surface role, and a glass slice inside it would draw a second material over the

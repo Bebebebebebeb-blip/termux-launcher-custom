@@ -70,6 +70,16 @@ public class StatusBarContentEdgeInsetTest {
     }
 
     /**
+     * Material You floors the Floating card at the extra-large corner (28dp, beyond the 26dp
+     * baseline this inset was measured against): the row answers with half the 2dp excess and
+     * moves in 1dp, so the floored radius cannot clip the chips it stands over.
+     */
+    @Test
+    public void floating_atTheMaterialYouFloor_movesInByHalfTheExcessOverTheBaseline() {
+        assertEquals(9, floating(28f));
+    }
+
+    /**
      * The invariant that matters in the editor: dragging the radius up must never move the content
      * back out. It is not comparable with Docked's numbers — Docked grows by a deliberately
      * conservative half-the-radius from zero, where Floating's baseline was measured against a
