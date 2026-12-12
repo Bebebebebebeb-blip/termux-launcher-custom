@@ -17,7 +17,9 @@ import java.util.Random;
 /**
  * The theme picker's card list and search, at the pure seam the dialog renders: Live video
  * stands second, after random and before the themes, is the only card when no theme exists,
- * and is surfaced by searching "live" or "video" alike.
+ * and is surfaced by searching "live" or "video" alike. Discovered live videos stand between
+ * the Live video card and the themes, are found by their file names, and the one set on Home
+ * carries its mark; with none discovered, the cards stand exactly as they did before.
  */
 public class ThemePickerEntriesTest {
 
@@ -26,9 +28,25 @@ public class ThemePickerEntriesTest {
     private static final ThemeStore.Theme SUNSET =
         new ThemeStore.Theme("sunset", new File("/themes/sunset.png"));
 
+    private static final ThemePickerEntries.Video RAIN_VIDEO =
+        new ThemePickerEntries.Video(11, "boykisser-rain.mp4", 12_000_000, true);
+    private static final ThemePickerEntries.Video TETO_VIDEO = new ThemePickerEntries.Video(12,
+        "Teto Miku Halloween devils animation meme (h264 1280x960).mp4", 8_000_000, false);
+
     private static List<ThemePickerEntries.Entry> build(List<ThemeStore.Theme> themes,
                                                         boolean liveVideoSet) {
         return ThemePickerEntries.build(themes, "Live video", liveVideoSet, new Random(42));
+    }
+
+    private static List<ThemePickerEntries.Entry> build(List<ThemeStore.Theme> themes,
+                                                        boolean liveVideoSet,
+                                                        List<ThemePickerEntries.Video> videos) {
+        return ThemePickerEntries.build(themes, "Live video", liveVideoSet, videos,
+            new Random(42));
+    }
+
+    private static List<ThemePickerEntries.Video> videos() {
+        return Arrays.asList(RAIN_VIDEO, TETO_VIDEO);
     }
 
     private static List<ThemePickerEntries.Entry> build() {
@@ -97,6 +115,100 @@ public class ThemePickerEntriesTest {
             ThemePickerEntries.filter(build(), "rain");
         assertEquals(Collections.singletonList("rain"), labels(kept));
         assertFalse(kept.get(0).isLiveVideo());
+    }
+
+    private static ThemePickerEntries.Entry videoFile(List<ThemePickerEntries.Entry> entries,
+                                                      long id) {
+        for (ThemePickerEntries.Entry entry : entries) {
+            if (entry.isLiveVideoFile() && entry.video != null && entry.video.id == id) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    public void videosStandAfterTheLiveVideoCardBeforeTheThemes() {
+        List<ThemePickerEntries.Entry> entries =
+            build(Arrays.asList(RAIN, SUNSET), true, videos());
+        assertEquals(Arrays.asList("random", "Live video", "boykisser-rain.mp4",
+                "Teto Miku Halloween devils animation meme (h264 1280x960).mp4", "rain",
+                "sunset"),
+            labels(entries));
+        assertEquals(ThemePickerEntries.Kind.LIVE_VIDEO_FILE, entries.get(2).kind);
+        assertEquals(ThemePickerEntries.Kind.LIVE_VIDEO_FILE, entries.get(3).kind);
+        assertEquals(RAIN_VIDEO, entries.get(2).video);
+        assertEquals(TETO_VIDEO, entries.get(3).video);
+        assertNull(entries.get(2).theme);
+        // The chooser card is still second, and still the one that is not a file.
+        assertTrue(entries.get(1).isLiveVideo());
+        assertFalse(entries.get(1).isLiveVideoFile());
+    }
+
+    @Test
+    public void videosNeedNoThemeOnDiskEither() {
+        List<ThemePickerEntries.Entry> entries = build(
+            Collections.<ThemeStore.Theme>emptyList(), true, videos());
+        assertEquals(Arrays.asList("Live video", "boykisser-rain.mp4",
+                "Teto Miku Halloween devils animation meme (h264 1280x960).mp4"),
+            labels(entries));
+    }
+
+    @Test
+    public void noVideosLeavesTheCardsAsTheyWere() {
+        List<ThemePickerEntries.Entry> entries = build(Arrays.asList(RAIN, SUNSET), false,
+            Collections.<ThemePickerEntries.Video>emptyList());
+        assertEquals(labels(build()), labels(entries));
+        for (ThemePickerEntries.Entry entry : entries) {
+            assertFalse(entry.isLiveVideoFile());
+        }
+    }
+
+    @Test
+    public void theSetVideoCarriesItsMarkAndNoOtherDoes() {
+        List<ThemePickerEntries.Entry> entries =
+            build(Arrays.asList(RAIN), true, videos());
+        ThemePickerEntries.Entry rain = videoFile(entries, 11);
+        ThemePickerEntries.Entry teto = videoFile(entries, 12);
+        assertTrue(rain != null);
+        assertTrue(teto != null);
+        assertTrue(rain.isCurrentLiveVideo());
+        assertFalse(teto.isCurrentLiveVideo());
+        assertFalse(liveVideo(entries).isCurrentLiveVideo());
+    }
+
+    @Test
+    public void searchingAVideoNameFindsThatVideo() {
+        List<ThemePickerEntries.Entry> all =
+            build(Arrays.asList(RAIN, SUNSET), true, videos());
+        assertEquals(Collections.singletonList("boykisser-rain.mp4"),
+            labels(ThemePickerEntries.filter(all, "boykisser")));
+        assertEquals(Collections.singletonList(
+                "Teto Miku Halloween devils animation meme (h264 1280x960).mp4"),
+            labels(ThemePickerEntries.filter(all, "TETO")));
+    }
+
+    @Test
+    public void searchingLiveOrVideoStillSurfacesOnlyTheChooserCard() {
+        List<ThemePickerEntries.Entry> all =
+            build(Arrays.asList(RAIN, SUNSET), true, videos());
+        for (String query : new String[] {"live", "video"}) {
+            List<ThemePickerEntries.Entry> kept = ThemePickerEntries.filter(all, query);
+            assertEquals("one card kept for \"" + query + "\"", 1, kept.size());
+            assertTrue(kept.get(0).isLiveVideo());
+        }
+    }
+
+    @Test
+    public void insertedVideosReplaceInsteadOfDoubling() {
+        List<ThemePickerEntries.Entry> entries = build();
+        ThemePickerEntries.insertVideos(entries, videos());
+        ThemePickerEntries.insertVideos(entries,
+            Collections.singletonList(TETO_VIDEO));
+        assertEquals(Arrays.asList("random", "Live video",
+                "Teto Miku Halloween devils animation meme (h264 1280x960).mp4", "rain",
+                "sunset"),
+            labels(entries));
     }
 
     @Test

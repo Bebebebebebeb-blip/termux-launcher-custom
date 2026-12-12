@@ -5,6 +5,8 @@ import android.graphics.Bitmap;
 import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.media.MediaMetadataRetriever;
+import android.net.Uri;
+import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -159,6 +161,51 @@ public final class LiveWallpaperFiles {
         }
     }
 
+    /**
+     * The first frame of the video at {@code uri}, scaled so its longest side is at most
+     * {@code maxSidePx} with the video's rotation applied — a card thumbnail, not a poster: the
+     * caller owns the returned bitmap. Where the platform can scale while decoding it is asked
+     * to; either way the frame is capped here before it is handed back, and every intermediate
+     * frame is recycled.
+     *
+     * @return the thumbnail, or null when Android cannot read a frame from the video
+     */
+    @WorkerThread
+    @Nullable
+    public static Bitmap firstFrameThumbnail(@NonNull Context context, @NonNull Uri uri,
+                                             int maxSidePx) {
+        int maxSide = Math.max(1, maxSidePx);
+        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+        Bitmap frame = null;
+        Bitmap oriented = null;
+        try {
+            retriever.setDataSource(context.getApplicationContext(), uri);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                frame = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                    maxSide, maxSide);
+            }
+            if (frame == null) {
+                frame = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            }
+            if (frame == null) return null;
+            oriented = rotated(frame, rotationDegrees(retriever));
+            Bitmap thumbnail = capped(oriented, maxSide);
+            recycleIfDistinct(frame, thumbnail);
+            recycleIfDistinct(oriented, thumbnail);
+            return thumbnail;
+        } catch (Exception | OutOfMemoryError e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Reading the video's first frame failed", e);
+            recycleIfDistinct(frame, null);
+            recycleIfDistinct(oriented, null);
+            return null;
+        } finally {
+            try {
+                retriever.release();
+            } catch (IOException | RuntimeException ignored) {
+            }
+        }
+    }
+
     /** The video's display size in pixels (rotation applied), or null when unreadable. */
     @WorkerThread
     @Nullable
@@ -213,12 +260,21 @@ public final class LiveWallpaperFiles {
 
     @NonNull
     private static Bitmap capped(@NonNull Bitmap source) {
+        return capped(source, MAX_POSTER_DIMENSION);
+    }
+
+    @NonNull
+    private static Bitmap capped(@NonNull Bitmap source, int maxSidePx) {
         int longest = Math.max(source.getWidth(), source.getHeight());
-        if (longest <= MAX_POSTER_DIMENSION || longest <= 0) return source;
-        float scale = (float) MAX_POSTER_DIMENSION / longest;
+        if (longest <= maxSidePx || longest <= 0) return source;
+        float scale = (float) maxSidePx / longest;
         int width = Math.max(1, Math.round(source.getWidth() * scale));
         int height = Math.max(1, Math.round(source.getHeight() * scale));
         return Bitmap.createScaledBitmap(source, width, height, true);
+    }
+
+    private static void recycleIfDistinct(@Nullable Bitmap bitmap, @Nullable Bitmap keep) {
+        if (bitmap != null && bitmap != keep && !bitmap.isRecycled()) bitmap.recycle();
     }
 
     private static void recycleDistinct(@Nullable Bitmap... bitmaps) {

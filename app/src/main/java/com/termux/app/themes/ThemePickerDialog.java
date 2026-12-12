@@ -2,6 +2,7 @@ package com.termux.app.themes;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.ContentUris;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -9,8 +10,10 @@ import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
@@ -51,11 +54,13 @@ import java.util.concurrent.Executors;
 
 /**
  * The theme picker: a search field over a grid of cards (preview and name), a "random" card
- * first and a "Live video" card second. Type to filter, arrow keys move the highlight, Enter
- * or a tap applies, Esc closes. Choosing Live video dismisses the dialog and hands off to the
- * host's video picker for Home. Plain Android views, no layout files. Opened by the
- * {@code theme.pick} action. Which cards exist and what a search keeps is
- * {@link ThemePickerEntries}; this class only draws and dispatches them.
+ * first and a "Live video" card second, then the newest videos from the media library
+ * ({@link LiveVideoLibrary}) and the themes. Type to filter, arrow keys move the highlight,
+ * Enter or a tap applies, Esc closes. Choosing Live video dismisses the dialog and hands off
+ * to the host's video picker for Home; choosing a library video dismisses it and hands that
+ * file's Uri to the host instead, down the same pipeline. Plain Android views, no layout
+ * files. Opened by the {@code theme.pick} action. Which cards exist and what a search keeps
+ * is {@link ThemePickerEntries}; this class only draws and dispatches them.
  */
 public final class ThemePickerDialog {
 
@@ -190,6 +195,28 @@ public final class ThemePickerDialog {
             return true;
         });
 
+        // The library's newest videos join the cards once read, off the path that opens the
+        // dialog: until then (and whenever there are none to read) the grid is exactly what it
+        // was. The read's answer is merged under whatever the search and arrows have done
+        // since, keeping the highlighted card itself selected.
+        IO.execute(() -> {
+            final List<ThemePickerEntries.Video> videos = LiveVideoLibrary.discover(activity);
+            if (videos.isEmpty()) return;
+            MAIN.post(() -> {
+                if (!dialog.isShowing() || activity.isFinishing() || activity.isDestroyed()) {
+                    return;
+                }
+                ThemePickerEntries.Entry kept = shown.isEmpty() ? null
+                    : shown.get(Math.max(0, Math.min(shown.size() - 1, selected[0])));
+                ThemePickerEntries.insertVideos(all, videos);
+                shown.clear();
+                shown.addAll(ThemePickerEntries.filter(all, search.getText().toString()));
+                selected[0] = kept == null ? 0 : Math.max(0, shown.indexOf(kept));
+                adapter.notifyDataSetChanged();
+                grid.setSelection(selected[0]);
+            });
+        });
+
         dialog.setContentView(panel);
         dialog.show();
         sizeWindow(activity, window, 0.85f, 0.8f);
@@ -215,6 +242,14 @@ public final class ThemePickerDialog {
             // up over the launcher, not over this dialog.
             dialog.dismiss();
             host.pickLiveVideoForThemePicker();
+            return;
+        }
+        if (entry.isLiveVideoFile() && entry.video != null) {
+            // Dismiss first, as the chooser card does: the host sets this file on Home down
+            // the same pipeline a pick takes, staying on the terminal.
+            dialog.dismiss();
+            host.applyLiveVideoForThemePicker(ContentUris.withAppendedId(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI, entry.video.id));
             return;
         }
         if (themes.isEmpty()) return;
@@ -331,8 +366,9 @@ public final class ThemePickerDialog {
                 label.setPadding(0, dp(mDensity, 6), 0, 0);
                 card.addView(label, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                // The Live video card's state line; gone on every theme card, so a recycled
-                // card must reset both its text and its visibility below.
+                // The state line: the Live video card's, and the set-on-Home video's. Gone on
+                // every other card, so a recycled card must reset both its text and its
+                // visibility below.
                 state = new TextView(mActivity);
                 state.setTextColor(0xFFB0B4B8);
                 state.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
@@ -350,6 +386,9 @@ public final class ThemePickerDialog {
                 state.setText(mActivity.getString(entry.liveVideoSet
                     ? R.string.wallpaper_picker_live_video_set
                     : R.string.wallpaper_picker_live_video_none));
+            } else if (entry.isCurrentLiveVideo()) {
+                state.setVisibility(View.VISIBLE);
+                state.setText(mActivity.getString(R.string.wallpaper_picker_live_video_current));
             } else {
                 state.setVisibility(View.GONE);
             }
@@ -364,9 +403,11 @@ public final class ThemePickerDialog {
             }
             if (entry.theme != null) {
                 load(image, entry.theme.wallpaper);
+            } else if (entry.video != null) {
+                loadVideo(image, entry.video);
             } else {
-                // Live video has no still to preview here: clear whatever a recycled card
-                // showed last, and leave the tile its plain background.
+                // The Live video chooser card has no still to preview here: clear whatever a
+                // recycled card showed last, and leave the tile its plain background.
                 image.setTag(null);
                 image.setImageDrawable(null);
             }
@@ -384,6 +425,35 @@ public final class ThemePickerDialog {
             target.setImageDrawable(null);
             IO.execute(() -> {
                 final Bitmap bitmap = decode(file, THUMB_PX);
+                if (bitmap == null) return;
+                MAIN.post(() -> {
+                    mCache.put(key, bitmap);
+                    if (key.equals(target.getTag())) target.setImageBitmap(bitmap);
+                });
+            });
+        }
+
+        /**
+         * A discovered video's first frame, on the same path as a theme's still: tagged with
+         * its own key so a recycled card never takes a frame meant for the card it replaced,
+         * decoded off the main thread at thumbnail size, and kept in the dialog's cache for
+         * as long as the dialog lives.
+         */
+        private void loadVideo(@NonNull ImageView target,
+                               @NonNull ThemePickerEntries.Video video) {
+            final String key = "video:" + video.id;
+            target.setTag(key);
+            Bitmap cached = mCache.get(key);
+            if (cached != null) {
+                target.setImageBitmap(cached);
+                return;
+            }
+            target.setImageDrawable(null);
+            final Uri uri = ContentUris.withAppendedId(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI, video.id);
+            IO.execute(() -> {
+                final Bitmap bitmap =
+                    LiveWallpaperFiles.firstFrameThumbnail(mActivity, uri, THUMB_PX);
                 if (bitmap == null) return;
                 MAIN.post(() -> {
                     mCache.put(key, bitmap);
