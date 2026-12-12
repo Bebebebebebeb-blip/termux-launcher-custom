@@ -35,13 +35,15 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
+import com.termux.app.chrome.LiveWallpaperFiles;
+import com.termux.app.terminal.TerminalHost;
 import com.termux.launcherctl.DeviceControlRoutes;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.ExecutorService;
@@ -49,8 +51,11 @@ import java.util.concurrent.Executors;
 
 /**
  * The theme picker: a search field over a grid of cards (preview and name), a "random" card
- * first. Type to filter, arrow keys move the highlight, Enter or a tap applies, Esc closes.
- * Plain Android views, no layout files. Opened by the {@code theme.pick} action.
+ * first and a "Live video" card second. Type to filter, arrow keys move the highlight, Enter
+ * or a tap applies, Esc closes. Choosing Live video dismisses the dialog and hands off to the
+ * host's video picker for Home. Plain Android views, no layout files. Opened by the
+ * {@code theme.pick} action. Which cards exist and what a search keeps is
+ * {@link ThemePickerEntries}; this class only draws and dispatches them.
  */
 public final class ThemePickerDialog {
 
@@ -62,20 +67,7 @@ public final class ThemePickerDialog {
 
     private ThemePickerDialog() {}
 
-    /** One card: a theme, or the "random" card, which applies any theme when chosen. */
-    private static final class Entry {
-        @NonNull final String label;
-        @NonNull final ThemeStore.Theme theme;
-        final boolean random;
-
-        Entry(@NonNull String label, @NonNull ThemeStore.Theme theme, boolean random) {
-            this.label = label;
-            this.theme = theme;
-            this.random = random;
-        }
-    }
-
-    public static void show(@NonNull Activity activity) {
+    public static void show(@NonNull Activity activity, @NonNull TerminalHost host) {
         final List<ThemeStore.Theme> themes = ThemeStore.list();
         final float density = activity.getResources().getDisplayMetrics().density;
 
@@ -103,22 +95,20 @@ public final class ThemePickerDialog {
         panel.setBackground(panelBackground);
 
         if (themes.isEmpty()) {
+            // No themes to pick from, but Live video below needs none: it stays reachable
+            // beside this hint instead of the picker being a dead end.
             TextView empty = new TextView(activity);
             empty.setText("No themes yet. Put a picture in ~/themes, or a folder with "
                 + "wallpaper.png in ~/.termux/themes/NAME.");
             empty.setTextColor(0xFFCCCCCC);
             empty.setPadding(dp(density, 8), dp(density, 8), dp(density, 8), dp(density, 8));
             panel.addView(empty);
-            dialog.setContentView(panel);
-            dialog.show();
-            sizeWindow(activity, window, 0.6f, 0.0f);
-            return;
         }
 
-        final List<Entry> all = new ArrayList<>();
-        all.add(new Entry("random", themes.get(RANDOM.nextInt(themes.size())), true));
-        for (ThemeStore.Theme theme : themes) all.add(new Entry(theme.name, theme, false));
-        final List<Entry> shown = new ArrayList<>(all);
+        final List<ThemePickerEntries.Entry> all = ThemePickerEntries.build(themes,
+            activity.getString(R.string.wallpaper_picker_live_video),
+            liveVideoSet(activity), RANDOM);
+        final List<ThemePickerEntries.Entry> shown = new ArrayList<>(all);
         final int[] selected = {0};
 
         final EditText search = new EditText(activity);
@@ -155,7 +145,7 @@ public final class ThemePickerDialog {
         final EntryAdapter adapter = new EntryAdapter(activity, shown, selected, density);
         grid.setAdapter(adapter);
         grid.setOnItemClickListener((parent, view, position, id) ->
-            choose(activity, dialog, shown.get(position), themes));
+            choose(activity, dialog, shown.get(position), themes, host));
         box.addView(grid, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         panel.addView(box, new LinearLayout.LayoutParams(
@@ -165,13 +155,8 @@ public final class ThemePickerDialog {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override public void afterTextChanged(Editable s) {
-                String query = s.toString().trim().toLowerCase(Locale.ROOT);
                 shown.clear();
-                for (Entry entry : all) {
-                    if (query.isEmpty() || entry.label.toLowerCase(Locale.ROOT).contains(query)) {
-                        shown.add(entry);
-                    }
-                }
+                shown.addAll(ThemePickerEntries.filter(all, s.toString()));
                 selected[0] = 0;
                 adapter.notifyDataSetChanged();
                 grid.setSelection(0);
@@ -188,7 +173,7 @@ public final class ThemePickerDialog {
                 case KeyEvent.KEYCODE_DPAD_UP: target -= columns; break;
                 case KeyEvent.KEYCODE_ENTER:
                 case KeyEvent.KEYCODE_NUMPAD_ENTER:
-                    choose(activity, dialog, shown.get(selected[0]), themes);
+                    choose(activity, dialog, shown.get(selected[0]), themes, host);
                     return true;
                 default:
                     return false;
@@ -200,7 +185,7 @@ public final class ThemePickerDialog {
         });
         search.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_DONE && !shown.isEmpty()) {
-                choose(activity, dialog, shown.get(selected[0]), themes);
+                choose(activity, dialog, shown.get(selected[0]), themes, host);
             }
             return true;
         });
@@ -222,10 +207,36 @@ public final class ThemePickerDialog {
     }
 
     private static void choose(@NonNull Activity activity, @NonNull Dialog dialog,
-                               @NonNull Entry entry, @NonNull List<ThemeStore.Theme> themes) {
-        ThemeStore.Theme theme = entry.random
+                               @NonNull ThemePickerEntries.Entry entry,
+                               @NonNull List<ThemeStore.Theme> themes,
+                               @NonNull TerminalHost host) {
+        if (entry.isLiveVideo()) {
+            // Dismiss first: the host's document picker is another activity, and must come
+            // up over the launcher, not over this dialog.
+            dialog.dismiss();
+            host.pickLiveVideoForThemePicker();
+            return;
+        }
+        if (themes.isEmpty()) return;
+        ThemeStore.Theme theme = entry.kind == ThemePickerEntries.Kind.RANDOM
             ? themes.get(RANDOM.nextInt(themes.size())) : entry.theme;
+        if (theme == null) return;
         apply(activity, dialog, theme);
+    }
+
+    /**
+     * Whether a live video is set on Home, for the Live video card's state line: the same read
+     * the Appearance Overview makes ({@code LiveWallpaperFiles.currentFile}), which that class
+     * documents as one scan of known names that runs on arrival — cheap beside the directory
+     * scans {@link ThemeStore#list()} already does to build this dialog, and no part of the
+     * worker-thread slot read it would be wrong to borrow here.
+     */
+    private static boolean liveVideoSet(@NonNull Activity activity) {
+        try {
+            return LiveWallpaperFiles.currentFile(activity) != null;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     private static void apply(@NonNull Activity activity, @NonNull Dialog dialog,
@@ -267,12 +278,12 @@ public final class ThemePickerDialog {
 
     private static final class EntryAdapter extends BaseAdapter {
         private final Activity mActivity;
-        private final List<Entry> mItems;
+        private final List<ThemePickerEntries.Entry> mItems;
         private final int[] mSelected;
         private final float mDensity;
         private final Map<String, Bitmap> mCache = new HashMap<>();
 
-        EntryAdapter(@NonNull Activity activity, @NonNull List<Entry> items,
+        EntryAdapter(@NonNull Activity activity, @NonNull List<ThemePickerEntries.Entry> items,
                      @NonNull int[] selected, float density) {
             mActivity = activity;
             mItems = items;
@@ -289,10 +300,12 @@ public final class ThemePickerDialog {
             LinearLayout card;
             ImageView image;
             TextView label;
+            TextView state;
             if (convertView instanceof LinearLayout) {
                 card = (LinearLayout) convertView;
                 image = (ImageView) card.getChildAt(0);
                 label = (TextView) card.getChildAt(1);
+                state = (TextView) card.getChildAt(2);
             } else {
                 card = new LinearLayout(mActivity);
                 card.setOrientation(LinearLayout.VERTICAL);
@@ -318,9 +331,28 @@ public final class ThemePickerDialog {
                 label.setPadding(0, dp(mDensity, 6), 0, 0);
                 card.addView(label, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                // The Live video card's state line; gone on every theme card, so a recycled
+                // card must reset both its text and its visibility below.
+                state = new TextView(mActivity);
+                state.setTextColor(0xFFB0B4B8);
+                state.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+                state.setGravity(Gravity.CENTER);
+                state.setSingleLine(true);
+                state.setEllipsize(TextUtils.TruncateAt.END);
+                state.setPadding(0, dp(mDensity, 2), 0, 0);
+                card.addView(state, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
-            Entry entry = mItems.get(position);
+            ThemePickerEntries.Entry entry = mItems.get(position);
             label.setText(entry.label);
+            if (entry.isLiveVideo()) {
+                state.setVisibility(View.VISIBLE);
+                state.setText(mActivity.getString(entry.liveVideoSet
+                    ? R.string.wallpaper_picker_live_video_set
+                    : R.string.wallpaper_picker_live_video_none));
+            } else {
+                state.setVisibility(View.GONE);
+            }
             if (position == mSelected[0]) {
                 GradientDrawable highlight = new GradientDrawable();
                 highlight.setColor(0x26FFFFFF);
@@ -330,7 +362,14 @@ public final class ThemePickerDialog {
             } else {
                 card.setBackground(null);
             }
-            load(image, entry.theme.wallpaper);
+            if (entry.theme != null) {
+                load(image, entry.theme.wallpaper);
+            } else {
+                // Live video has no still to preview here: clear whatever a recycled card
+                // showed last, and leave the tile its plain background.
+                image.setTag(null);
+                image.setImageDrawable(null);
+            }
             return card;
         }
 
