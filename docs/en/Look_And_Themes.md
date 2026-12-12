@@ -84,9 +84,13 @@ a lighter pane — there it only darkens beyond the starting level, and even at 
 contrast still stands. Over a live video wallpaper it is the dim itself, so it can go all the way
 down: at 0 there is no dimming at all over the video, which shows undimmed through the pane — text
 can be hard to read over a bright picture, and that is your choice. Any amount above 0 brings
-back the dimmed look. With panes as movable windows (**Free windows**) the dim
-darkens only the windows themselves: the wallpaper showing between and around them is left
-exactly as it is, however strong the setting.
+back the dimmed look. **Pane dim** is only that veil, though: it never removes the pane's own
+tint, which is the Terminal **Opacity** setting, a separate choice — so a tiled pane at 0 is as
+clear over the picture as its tint and its measured contrast allow, not pure transparency.
+With panes as movable windows (**Free windows**) the dim darkens only the windows themselves:
+the wallpaper showing between and around them is left exactly as it is, however strong the
+setting, and in the Docked style the joined frame sheet behind the whole screen steps aside
+while free windows are on, coming back when you turn them off.
 
 ## Cursor trail and terminal effect
 

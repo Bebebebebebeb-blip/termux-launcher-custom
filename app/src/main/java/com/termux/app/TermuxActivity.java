@@ -3005,7 +3005,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             applyTerminalBorderAppearance();
             terminalSurfaceHost.setBackgroundColor(Color.TRANSPARENT);
             applyTerminalBodySurface(terminalBodySurface, Color.TRANSPARENT, false);
-            applyFrameGutterGlass(frameGlassHost(), glassPane && hasDockedFrameCard());
+            applyFrameGutterGlass(frameGlassHost(), frameGutterGlassWanted());
             terminalStatusSurface.setBackgroundColor(Color.TRANSPARENT);
             terminalStatusSurface.setVisibility(View.GONE);
             if (terminalView != null) {
@@ -3409,14 +3409,36 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * Whether free windows own the arrangement now. Mode-level, like the wall ground it
+     * pairs with ({@link TerminalSurfacePolicy#wallGround}): the free-windows toggle flips
+     * the mode and repaints ground, backdrop and this gate in the same pass, and flipping
+     * back restores all three together.
+     */
+    private boolean isFreeWindowsMode() {
+        return mPaneController != null && mPaneController.isFreeWindowsEnabled();
+    }
+
+    /**
+     * Whether the joined Docked frame's gutter glass is painted: glass on, a frame card in
+     * the model, and not free windows. In free windows there is no joined frame to fill —
+     * the desktop (or the wallpaper) stands behind the floating panes untouched, and each
+     * pane's own slab carries its glass and its Pane dim.
+     */
+    private boolean frameGutterGlassWanted() {
+        return !isFreeWindowsMode() && isTerminalPaneGlassActive() && hasDockedFrameCard();
+    }
+
+    /**
      * Whether the joined Docked frame's glass is the one sheet behind the whole screen, so that
      * every sheet inside it (status bar, dock rows, off-dock planks, the keyboard's slab) stands
-     * down. The same gate {@link #applyFrameGutterGlass} paints under. Read live: the shape model
+     * down. The same gate {@link #applyFrameGutterGlass} paints under, free windows included:
+     * with no sheet behind the desktop the inner sheets wear their own glass again, which
+     * {@link #syncFrameStandDown} re-dresses on the flip. Read live: the shape model
      * is a handful of rects and the cheap tests come first, so no answer is held across a layout
      * or Style change that could leave a sheet stale.
      */
     private boolean frameStandsDown() {
-        if (mPreferences == null || !shouldUseWallpaperPassthroughMode()
+        if (mPreferences == null || isFreeWindowsMode() || !shouldUseWallpaperPassthroughMode()
             || !isTerminalPaneGlassActive()) return false;
         return com.termux.app.chrome.FrameGlassPolicy.sheetsStandDown(true, true,
             hasDockedFrameCard());
@@ -3846,7 +3868,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The Docked gutter's glass samples the same frame, so it follows it as it lands.
         View gutterBody = frameGlassHost();
         if (gutterBody != null && shouldUseWallpaperPassthroughMode())
-            applyFrameGutterGlass(gutterBody, isTerminalPaneGlassActive() && hasDockedFrameCard());
+            applyFrameGutterGlass(gutterBody, frameGutterGlassWanted());
         if (mPaneController == null) return;
         com.termux.app.terminal.PaneSurfaceStyle style = paneSurfaceStyle();
         // This runs behind every chrome apply, several times a page change, and the style is a

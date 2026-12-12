@@ -73,6 +73,15 @@ under twenty items; past that, the oldest are re-judged first.
   page back exactly as it was; in the terminal-only mode free windows show no desktop
   (wallpaper only) and build no Widgets page · emulator or pong over adb, with the
   developer's go-ahead.
+- 2026-12-12 · branch fix/free-desktop-pin · On pong with a video wallpaper set on Home:
+  **Pane dim** at 0, at the starting level and at the strongest, in tiled panes and in
+  **Free windows**, keyboard up and down · passes when at 0 the video shows undimmed through
+  a free window (its own tint aside) while a tiled pane keeps its tint and measured contrast
+  over a still picture, any amount above 0 darkens the floating windows live and by the
+  setting alone, in free mode neither the desktop nor the wallpaper between the windows
+  darkens at any stop — Docked style included, where the joined frame sheet steps aside
+  while free windows are on and returns on toggle-off — and the tiled look at the starting
+  level is unchanged · pong over adb, with the developer's go-ahead.
 - 2026-12-12 · branch feat/build-tiles (feat/livewall-icons + feat/pane-swap combined) · On pong
   with a short H.264 video set on Home and Themed icons on: the video shows through the pane
   glass with text readable at the floored veil, one pane and split, keyboard up and down,
