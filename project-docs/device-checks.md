@@ -13,6 +13,17 @@ over; an item two releases old is re-judged and dropped if nothing rides on it. 
 under twenty items; past that, the oldest are re-judged first.
 
 ## Agent
+- 2026-12-12 · branch feat/live-library · On pong: open the theme picker (`theme.pick`, e.g.
+  Ctrl+Alt+T) · passes when the newest videos from the media library stand as cards under the
+  **Live video** chooser card, each with a still from its first frame and its file name —
+  `boykisser-rain.mp4` and the Teto Halloween meme among them — with the one set on Home
+  saying so under its name; searching a name (e.g. `teto`) leaves that card standing, and
+  `live`/`video` still surface the chooser card; tapping the Teto card sets it on Home at
+  once, plays there, and puts the terminal back in front with no Appearance surface reopened;
+  removing a video file takes its card away on the next open; the same with the keyboard up
+  and down, in Liquid glass and in Material You. The open question this settles: whether the
+  media library is readable under this app's storage grant on pong's Android · pong over adb,
+  with the developer's go-ahead.
 - 2026-12-12 · branch feat/theme-livevideo · On pong (or the emulator): open the theme picker
   (`theme.pick`, e.g. the developer's Ctrl+Alt+T bind) · passes when a **Live video** card
   stands second, after **random**, saying under its name whether a video is set on Home;

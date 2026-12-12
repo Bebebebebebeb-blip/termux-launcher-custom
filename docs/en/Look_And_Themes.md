@@ -37,7 +37,13 @@ The Wallpaper tab has a **Lock screen** card and a **Home screen** card.
   does the same thing without opening Appearance: it stands second, after **random**, its
   line underneath says whether a video is already set on Home, and choosing it opens the
   same video chooser (searching the picker for "live" or "video" finds it). Closing that
-  chooser without picking changes nothing.
+  chooser without picking changes nothing. Under that card the picker also lists your
+  newest videos from the media library — the twelve most recent, whatever folder they are
+  in — each with a still from its first frame and its file name; searching the picker by
+  name finds one. The video already set on Home says so under its name. Choosing one sets
+  it at once and puts you back on the terminal, like a pick. A video older than the list
+  reaches, or one the media library has not indexed, is still there through the chooser
+  card above.
 - If another app set your lock-screen wallpaper, applying Home leaves it alone.
 
 **Done** puts Home's picture on Home and Lock's on Lock. Scripts can do the same with
