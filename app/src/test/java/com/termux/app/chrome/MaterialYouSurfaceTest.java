@@ -66,6 +66,23 @@ public class MaterialYouSurfaceTest {
         assertTrue(MaterialYouSurface.isMaterialYou(preferences));
     }
 
+    /**
+     * The panel-glass policy behind the theme picker and the notice pill: Liquid Glass over
+     * the wallpaper with a blur to frost from, and nothing else — Material You, an opaque
+     * window and a blur radius of 0 all keep the dress those surfaces always wore.
+     */
+    @Test
+    public void glassPanelsApplyOnlyInGlassOverTheWallpaperWithBlur() {
+        assertTrue(MaterialYouSurface.glassPanelApplies(false, true, 12));
+        assertFalse("Material You keeps its own dress",
+            MaterialYouSurface.glassPanelApplies(true, true, 12));
+        assertFalse("off the wallpaper there is no frame to sample",
+            MaterialYouSurface.glassPanelApplies(false, false, 12));
+        assertFalse("no blur, no glass panel",
+            MaterialYouSurface.glassPanelApplies(false, true, 0));
+        assertFalse(MaterialYouSurface.glassPanelApplies(false, true, -1));
+    }
+
     @Test
     public void theDockInGlassModeStillBuildsTheGlassStack() {
         assertTrue(glass.dockSurface(0.5f, 0f, 1f, false) instanceof LayerDrawable);

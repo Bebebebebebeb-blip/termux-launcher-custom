@@ -597,6 +597,18 @@ under twenty items; past that, the oldest are re-judged first.
   read that as the bug.)
 
 ## Developer
+### Liquid everywhere (12-13)
+- 2026-12-13 · branch feat/liquid-everywhere · On pong with a live video wallpaper set on
+  Home: Appearance › Surface, Material You → Liquid Glass · passes when the playing video
+  shows through the terminal panes and the Widgets page at once (no blurred first frame, no
+  double dim), with a still photo and in Material You exactly as before, keyboard up and
+  down · pong, by hand.
+- 2026-12-13 · branch feat/liquid-everywhere · On pong in Liquid Glass (Docked and Floating,
+  keyboard up and down): open the theme picker (`theme.pick`) and raise a notice · passes
+  when both stand transparent with the wallpaper blurred behind them, text still legible,
+  the picker's corners rounded with nothing square poking out, and the pill's radius follows
+  a two-line notice; in Material You both keep their old opaque dress exactly · pong, by hand.
+
 ### Free windows feel (12-12)
 - 2026-12-12 · feat/free-windows on feat/build-next · On pong with two and three panes: do
   freshly freed panes cascade somewhere readable, are the move handle and resize corner easy

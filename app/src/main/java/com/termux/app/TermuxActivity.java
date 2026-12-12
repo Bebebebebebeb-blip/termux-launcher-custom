@@ -8819,6 +8819,58 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mChrome.frost().applyTerminalSheet(frost);
     }
 
+    /**
+     * Liquid Glass for a plain panel surface that has no frost of its own — the theme picker
+     * panel, a notice pill: the shared pre-blurred wallpaper frame the dock samples, aimed at
+     * {@code anchor} on every draw by its {@link com.termux.app.chrome.SharedFrameDrawable}
+     * (layer 0), under the caller's tint, corner and hairline (layer 1, so a resize can re-cut
+     * the tint's radius in place). The dock's frost radius and Fancier Glass look restate here
+     * exactly as the frost painter's own passes state them; nothing is captured per frame and
+     * no bitmap is cut — the drawable only re-aims.
+     *
+     * <p>Returns null, and the caller keeps the dress it always wore byte-for-byte, in Material
+     * You mode, off wallpaper passthrough, at a blur radius of 0, or while the frame this
+     * radius holds is still in flight ({@link MaterialYouSurface#glassPanelApplies}). Built at
+     * show time, when the frame the dock is already drawing is resident; a surface that needs
+     * the frost re-aimed or re-framed later asks again on its next show, as the palette does.
+     *
+     * @param strokeWidthPx hairline width in px, or 0 for none
+     */
+    @Nullable
+    public Drawable liquidGlassPanelBackground(@NonNull View anchor, int tintColor,
+                                               float cornerRadiusPx, int strokeWidthPx,
+                                               int strokeColor) {
+        if (mChrome == null) return null;
+        int blurRadiusDp = mChrome.frost().topGlassFrostRadiusDp();
+        if (!MaterialYouSurface.glassPanelApplies(MaterialYouSurface.isMaterialYou(mPreferences),
+                shouldUseWallpaperPassthroughMode(), blurRadiusDp)) {
+            return null;
+        }
+        View root = findViewById(R.id.activity_termux_root_view);
+        if (root == null) return null;
+        Bitmap frame = mChrome.blurCache().obtain(blurRadiusDp, root);
+        if (frame == null || frame.isRecycled()) return null;
+        com.termux.app.chrome.SharedFrameDrawable frost =
+            new com.termux.app.chrome.SharedFrameDrawable(frame, mChrome.blurCache().frameRectRef(),
+                mWallpaperParallax, com.termux.app.chrome.GlassAnchor.screen(anchor));
+        com.termux.app.chrome.GlassRefraction.Look look = mFancierGlassLook;
+        float cover = (tintColor >>> 24) / 255f;
+        frost.setRefraction(look == null ? null : look.withCover(cover),
+            getResources().getDisplayMetrics().density, cornerRadiusPx, 0);
+        frost.setClearFrame(com.termux.app.chrome.WallpaperFrostPainter.wantsClearFrame(
+                look, blurRadiusDp)
+            ? mChrome.blurCache().obtain(com.termux.app.chrome.GlassRefraction.CLARITY_RADIUS_DP,
+                root)
+            : null);
+        GradientDrawable tint = new GradientDrawable();
+        tint.setColor(tintColor);
+        tint.setDither(true);
+        tint.setCornerRadius(Math.max(0f, cornerRadiusPx));
+        if (strokeWidthPx > 0)
+            tint.setStroke(strokeWidthPx, strokeColor);
+        return new LayerDrawable(new Drawable[] {frost, tint});
+    }
+
     private float terminalWindowGlassStatusFraction(@NonNull View host) {
         int paneHeight = host.getLayoutParams() != null ? host.getLayoutParams().height : 0;
         if (paneHeight <= 0) {
