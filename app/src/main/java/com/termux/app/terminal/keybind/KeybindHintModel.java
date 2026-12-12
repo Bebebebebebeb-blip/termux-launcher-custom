@@ -71,6 +71,41 @@ public final class KeybindHintModel {
     /** Names an action for the legend: a registry title, a user {@code --label}, or the raw id. */
     public interface Labels {
         @NonNull String labelFor(@NonNull String toolName, @Nullable String bindingLabel);
+
+        /**
+         * Names a claim by everything it runs, so a non-tool binding (enter a mode, send a
+         * key) reads in plain words. Defaults to the tool-only naming for callers that have no
+         * actions to offer.
+         */
+        @NonNull
+        default String labelFor(@NonNull String toolName, @Nullable String bindingLabel,
+                                @NonNull List<com.termux.app.terminal.TerminalBindingConfig.Action>
+                                    actions) {
+            return labelFor(toolName, bindingLabel);
+        }
+    }
+
+    /**
+     * One row of the full reference: a configured sequence with its action already named in
+     * plain words by the presenter. The model only groups and caps it — the reference is never
+     * capped.
+     */
+    public static final class ReferenceBind {
+        /** Normalized sequence, e.g. {@code ctrl+alt+shift+left}. */
+        @NonNull public final String sequence;
+        /** Empty for the root keymap; the mode name otherwise. */
+        @NonNull public final String mode;
+        @NonNull public final String toolName;
+        /** The plain action name, condition suffix included where a stroke has alternates. */
+        @NonNull public final String label;
+
+        public ReferenceBind(@NonNull String sequence, @NonNull String mode,
+                             @NonNull String toolName, @NonNull String label) {
+            this.sequence = sequence;
+            this.mode = mode;
+            this.toolName = toolName;
+            this.label = label;
+        }
     }
 
     /** A legend group's colour. Called at most once per group; results are memoised here. */
@@ -136,6 +171,37 @@ public final class KeybindHintModel {
     }
 
     /**
+     * The full reference as legend groups: every configured claim one row, in the order given,
+     * grouped by {@link KeybindGroupPalette} like the prefix legend but with no row cap and no
+     * run merging — a reference that dropped rows to a cap would stop being the reference. Caps
+     * are the whole spelled-out sequence ({@code Ctrl+Alt+Shift+Left}, {@code Ctrl+Space  ›  P});
+     * a modal bind carries its mode name before its chord. Nothing lights from here: a full
+     * sequence is not one keycap, and the presenter's prefix table still owns the lighting.
+     */
+    @NonNull
+    public static Legend referenceLegend(
+            @NonNull List<ReferenceBind> binds,
+            @NonNull GroupColors colors) {
+        EnumMap<KeybindGroupPalette.Group, List<Entry>> groups =
+            new EnumMap<>(KeybindGroupPalette.Group.class);
+        EnumMap<KeybindGroupPalette.Group, Integer> groupColors =
+            new EnumMap<>(KeybindGroupPalette.Group.class);
+        for (ReferenceBind bind : binds) {
+            KeybindGroupPalette.Group group = KeybindGroupPalette.groupFor(bind.toolName);
+            if (!groupColors.containsKey(group)) groupColors.put(group, colors.colorFor(group));
+            String cap = bind.mode.isEmpty() ? TerminalKeyBindingResolver.displaySequence(bind.sequence)
+                : bind.mode + ": " + TerminalKeyBindingResolver.displaySequence(bind.sequence);
+            List<Entry> groupEntries = groups.get(group);
+            if (groupEntries == null) {
+                groupEntries = new ArrayList<>();
+                groups.put(group, groupEntries);
+            }
+            groupEntries.add(new Entry(cap, bind.sequence, bind.label, ""));
+        }
+        return new Legend(groups, groupColors, new LinkedHashMap<>());
+    }
+
+    /**
      * @param capPrefix printed before the keycap text, for a table reached by a different chord
      *     than the latched prefix ({@code "Ctrl+"}).
      * @param light whether these keys light up on the in-app keyboard. Only the latched prefix's
@@ -158,7 +224,7 @@ public final class KeybindHintModel {
         for (Map.Entry<String, TerminalKeyBindingResolver.Hint> hint : hints.entrySet()) {
             String token = hint.getKey();
             String toolName = hint.getValue().toolName;
-            String label = labels.labelFor(toolName, hint.getValue().label);
+            String label = labels.labelFor(toolName, hint.getValue().label, hint.getValue().actions);
             // Runs merge on the printed label, not just the tool: nine app.launch digits named
             // after nine different apps are nine bindings, not one "Launch app" row.
             String runKey = toolName + ' ' + label;

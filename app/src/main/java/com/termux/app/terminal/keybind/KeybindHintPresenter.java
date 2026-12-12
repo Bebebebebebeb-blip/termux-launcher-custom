@@ -36,6 +36,7 @@ import com.termux.shared.termux.font.NerdFontSpans;
 import com.termux.shared.theme.ThemeUtils;
 import com.termux.launcherctl.LauncherToolRegistry;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -131,13 +132,36 @@ public final class KeybindHintPresenter {
     /** What is bound one key past a prefix, i.e. {@link TerminalKeyBindingResolver} in production. */
     public interface Hints {
         @NonNull Map<String, TerminalKeyBindingResolver.Hint> hintsForPrefix(@NonNull String prefix);
+
+        /**
+         * Every configured binding for the full reference table, or empty when this source has
+         * none to offer — the presenter then keeps the prefix legend it always drew, so a
+         * source that only answers per-prefix questions (the tests' fake) still works.
+         */
+        @NonNull
+        default List<TerminalKeyBindingResolver.ReferenceEntry> referenceEntries() {
+            return java.util.Collections.emptyList();
+        }
     }
 
     /** The live resolver under the dispatcher's current action context. */
     @NonNull
     public static Hints resolverHints() {
-        return prefix -> TerminalKeyBindingResolver.getInstance()
-            .hintsForPrefix(prefix, TerminalActionDispatcher.getInstance().actionContext());
+        return new Hints() {
+            @Override
+            @NonNull
+            public Map<String, TerminalKeyBindingResolver.Hint> hintsForPrefix(
+                    @NonNull String prefix) {
+                return TerminalKeyBindingResolver.getInstance()
+                    .hintsForPrefix(prefix, TerminalActionDispatcher.getInstance().actionContext());
+            }
+
+            @Override
+            @NonNull
+            public List<TerminalKeyBindingResolver.ReferenceEntry> referenceEntries() {
+                return TerminalKeyBindingResolver.getInstance().referenceEntries();
+            }
+        };
     }
 
     // ---------------------------------------------------------------- choreography clocks
@@ -209,7 +233,8 @@ public final class KeybindHintPresenter {
         mSurface = surface;
         mScheduler = scheduler;
         mHints = hints;
-        mLabels = labels != null ? labels : this::registryLabel;
+        mLabels = labels != null ? labels
+            : (toolName, bindingLabel, actions) -> registryLabel(toolName, bindingLabel, actions);
     }
 
     // ---------------------------------------------------------------- driving
@@ -345,14 +370,20 @@ public final class KeybindHintPresenter {
         }
         String prefix = shift ? basePrefix + "shift+" : basePrefix;
         Map<String, TerminalKeyBindingResolver.Hint> hints = mHints.hintsForPrefix(prefix);
-        if (hints.isEmpty()) {
+        boolean full = mFullMode;
+        // The full table answers for the whole keymap, so it is built from the resolver's
+        // complete enumeration — every sequence, mode table and conditional alternate — not
+        // from what one prefix happens to reach in one more key. It is asked for only here,
+        // when the table is actually up; a source with none to offer keeps the prefix legend.
+        List<TerminalKeyBindingResolver.ReferenceEntry> reference = full
+            ? mHints.referenceEntries() : java.util.Collections.emptyList();
+        if (hints.isEmpty() && reference.isEmpty()) {
             hideAfterLinger();
             return;
         }
         boolean showHints = mSurface.isShowKeyHintsEnabled();
         // A latched leader follows the same heuristics as the held Ctrl+Alt: the strip (or
         // nothing, per the preference), with ? opening the full table.
-        boolean full = mFullMode;
 
         if (!full && !showHints) {
             // Nothing drops on its own: the ? cap glowing on the keyboard is the whole surface.
@@ -371,7 +402,8 @@ public final class KeybindHintPresenter {
             ctrlHints = mHints.hintsForPrefix("ctrl+");
         }
         // Modifier callbacks repeat for the same latch state; only content changes rebuild.
-        String signature = (full ? "full|" : "strip|") + prefix + '|' + hints + '|' + ctrlHints;
+        String signature = (full ? "full|" : "strip|") + prefix + '|' + hints + '|' + ctrlHints
+            + '|' + reference;
         if (mSurface.isHintPanelShowing() && signature.equals(mSignature)) return;
         mSignature = signature;
 
@@ -379,7 +411,16 @@ public final class KeybindHintPresenter {
         if (full) {
             LinearLayout legend = new LinearLayout(context());
             legend.setOrientation(LinearLayout.VERTICAL);
-            Map<String, Integer> litTokens = populateLegend(legend, hints, ctrlHints, shift);
+            // The prefix legend still decides which caps light — it is the table of the chord
+            // being held — while the rows on screen are the complete reference when the
+            // source offers one. A reference row is a whole sequence, not a cap, so it lights
+            // nothing of its own.
+            KeybindHintModel.Legend prefixLegend =
+                KeybindHintModel.entriesFor(hints, ctrlHints, shift, mLabels, this::groupColor);
+            Map<String, Integer> litTokens = prefixLegend.litTokens;
+            KeybindHintModel.Legend displayLegend = reference.isEmpty() ? prefixLegend
+                : KeybindHintModel.referenceLegend(toReferenceBinds(reference), this::groupColor);
+            drawLegend(legend, displayLegend);
             // The question has been asked, so the whole keymap answers: every bound cap lights and
             // nothing is left inviting a press.
             mSurface.setKeyboardHintHighlights(litTokens);
@@ -575,19 +616,47 @@ public final class KeybindHintPresenter {
         return scroll;
     }
 
-    /** Builds the legend and returns the binding token -> group colour map for the keyboard. */
+    /**
+     * Names the complete reference for the model: every action in plain words, with a plain
+     * condition suffix where one stroke carries conditional alternates — the two rows for
+     * {@code Ctrl+Alt+V} differ only in when each fires, and the config's own condition words
+     * are not user copy.
+     */
     @NonNull
-    private Map<String, Integer> populateLegend(
-            @NonNull LinearLayout popup,
-            @NonNull Map<String, TerminalKeyBindingResolver.Hint> hints,
-            @NonNull Map<String, TerminalKeyBindingResolver.Hint> ctrlHints,
-            boolean shift) {
+    private List<KeybindHintModel.ReferenceBind> toReferenceBinds(
+            @NonNull List<TerminalKeyBindingResolver.ReferenceEntry> reference) {
+        Map<String, Integer> claimsPerStroke = new java.util.HashMap<>();
+        for (TerminalKeyBindingResolver.ReferenceEntry entry : reference) {
+            String key = entry.mode + '|' + entry.sequence;
+            Integer count = claimsPerStroke.get(key);
+            claimsPerStroke.put(key, count == null ? 1 : count + 1);
+        }
+        List<KeybindHintModel.ReferenceBind> binds = new ArrayList<>();
+        for (TerminalKeyBindingResolver.ReferenceEntry entry : reference) {
+            String label = com.termux.app.terminal.KeybindActionLabel.forActions(
+                context(), entry.actions);
+            if (label.isEmpty()) label = entry.label != null && !entry.label.isEmpty()
+                ? entry.label : entry.toolName;
+            else if (entry.label != null && !entry.label.isEmpty()) label = entry.label;
+            if (claimsPerStroke.get(entry.mode + '|' + entry.sequence) > 1) {
+                if (entry.condition == LauncherToolRegistry.BindingCondition.SPLITS_ON)
+                    label += " (" + getString(R.string.keybind_condition_splits_on) + ")";
+                else if (entry.condition == LauncherToolRegistry.BindingCondition.SPLITS_OFF)
+                    label += " (" + getString(R.string.keybind_condition_splits_off) + ")";
+            }
+            binds.add(new KeybindHintModel.ReferenceBind(
+                entry.sequence, entry.mode, entry.toolName, label));
+        }
+        return binds;
+    }
+
+    /** Draws a legend's groups into {@code popup}, staggering each group in on first show. */
+    private void drawLegend(@NonNull LinearLayout popup,
+                            @NonNull KeybindHintModel.Legend legend) {
         popup.removeAllViews();
         boolean animate = !mSurface.isReducedMotionEnabled();
         int onSurface = themeColor(com.termux.shared.R.attr.termuxColorOnSurface,
             R.color.termux_on_surface);
-        KeybindHintModel.Legend legend =
-            KeybindHintModel.entriesFor(hints, ctrlHints, shift, mLabels, this::groupColor);
 
         int groupIndex = 0;
         for (Map.Entry<KeybindGroupPalette.Group, List<KeybindHintModel.Entry>> group
@@ -609,7 +678,6 @@ public final class KeybindHintPresenter {
             }
             groupIndex++;
         }
-        return legend.litTokens;
     }
 
     @NonNull
@@ -879,7 +947,21 @@ public final class KeybindHintPresenter {
      */
     @NonNull
     private String registryLabel(@NonNull String toolName, @Nullable String bindingLabel) {
+        return registryLabel(toolName, bindingLabel, java.util.Collections.emptyList());
+    }
+
+    @NonNull
+    private String registryLabel(@NonNull String toolName, @Nullable String bindingLabel,
+                                 @NonNull List<com.termux.app.terminal.TerminalBindingConfig.Action>
+                                     actions) {
         if (bindingLabel != null && !bindingLabel.isEmpty()) return bindingLabel;
+        // A claim's own actions name it in plain words — the mode pushes, the key sends —
+        // where the tool id alone would only ever print its diagnostic name.
+        if (!actions.isEmpty()) {
+            String named = com.termux.app.terminal.KeybindActionLabel.forActions(
+                context(), actions);
+            if (!named.isEmpty()) return named;
+        }
         LauncherToolRegistry.ToolMetadata tool =
             LauncherToolRegistry.getInstance().getTool(toolName);
         if (tool != null && tool.titleRes != 0) return context().getString(tool.titleRes);
