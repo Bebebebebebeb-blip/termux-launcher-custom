@@ -41,6 +41,14 @@ public interface PaneSurfaceStyle {
     default int paneGlassVeil(@NonNull android.graphics.Rect rootRect) {
         return android.graphics.Color.TRANSPARENT;
     }
+    /**
+     * How strongly a terminal pane is dimmed over the wallpaper behind it, as an alpha
+     * (0 to 255): the user's Pane dim. The default is the veil floor live video always stood
+     * on, so a style with no setting to report dresses a pane exactly as it did before.
+     */
+    default int paneGlassDimAlpha() {
+        return PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA;
+    }
     /** Film grain layer for one pane, or null while grain is off. */
     @Nullable android.graphics.drawable.Drawable paneGlassGrainLayer();
     /**

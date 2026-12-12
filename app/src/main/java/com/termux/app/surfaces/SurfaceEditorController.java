@@ -1976,6 +1976,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 return Control.EDGE.clamp(prefs.getFancierGlassDispersionPercent());
             case DEPTH:
                 return glassEdgeOf(prefs).depth(mDepthSet);
+            case PANE_DIM:
+                return AppearanceLooks.paneDimAlpha(prefs.getTerminalPaneDimAlpha());
             case CONTRAST:
             default:
                 return AppearanceLooks.legibilityIndex(prefs.getTerminalContrastLevel());
@@ -2009,6 +2011,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             case APP_ICONS: return getString(R.string.appearance_editor_app_icons, value);
             case EDGE: return getString(R.string.appearance_editor_edge, value);
             case DEPTH: return getString(R.string.appearance_editor_depth, value);
+            case PANE_DIM:
+                return getString(R.string.appearance_editor_pane_dim,
+                    AppearanceLooks.paneDimPercent(value));
             case CONTRAST:
             default:
                 if (!enabled)
@@ -2199,6 +2204,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             case ICON_SIZE: writeIconSize(value); break;
             case APP_ICONS: writeAppIcons(value); break;
             case CONTRAST: writeLegibility(value); break;
+            case PANE_DIM: writePaneDim(value); break;
             case EDGE:
                 writeGlassEdge(value);
                 break;
@@ -2740,6 +2746,22 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             return;
         prefs.setTerminalContrastLevel(level);
         mHost.refreshTerminalPalette();
+        requestPreview(SurfaceEditorProperties.PREVIEW_SURFACES);
+    }
+
+    /**
+     * Pane dim: how strongly a terminal pane dims what is behind it. Written and re-veiled at
+     * once, like Legibility, so the panes darken as the slider moves; no frame is re-baked,
+     * since only the veil over the glass moves.
+     */
+    private void writePaneDim(int alpha) {
+        TermuxAppSharedPreferences prefs = prefs();
+        if (prefs == null)
+            return;
+        int dim = AppearanceLooks.paneDimAlpha(alpha);
+        if (dim == prefs.getTerminalPaneDimAlpha())
+            return;
+        prefs.setTerminalPaneDimAlpha(dim);
         requestPreview(SurfaceEditorProperties.PREVIEW_SURFACES);
     }
 

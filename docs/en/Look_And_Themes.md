@@ -54,7 +54,8 @@ At **Custom**, vertical sliders appear:
 - Tap an element in the frame to tune it on its own:
   - **Status bar**: the four glass sliders, plus a **Clock** button for the face and alignment
     (see [Status bar](Status_Bar.md#clock)).
-  - **Terminal**: the glass sliders and **Contrast**, plus **Cursor trail** and **Terminal effect**.
+  - **Terminal**: the glass sliders, **Contrast** and **Pane dim**, plus **Cursor trail** and
+    **Terminal effect**.
   - **Dock**: the glass sliders, **Icon size** (the dock grows to fit it) and **Icons** (how many
     app buttons show).
   - **Keyboard**: the glass sliders, **Radius** and **Spacing**, plus a **Keyboard theme** button
@@ -70,6 +71,13 @@ battery saver and reduced motion switch the extra motion off. There is no switch
 
 The bars blur the system wallpaper only after you allow **Wallpaper access** under **Settings →
 Permissions & services**; until then they render flat.
+
+**Pane dim** darkens the terminal panes over the wallpaper behind them, so text stays easy to read
+over a busy picture. It starts at the level panes have always carried, and bringing it back there
+restores that look. Lower it for a clearer view of the wallpaper, raise it for a quieter pane; the
+panes darken as you move it. Over a still picture it never trades your text's measured contrast for
+a lighter pane — there it only darkens beyond the starting level. Over a moving wallpaper it is
+the dim itself, so it can go all the way down.
 
 ## Cursor trail and terminal effect
 

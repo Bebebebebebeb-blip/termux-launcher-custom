@@ -139,8 +139,16 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      * veil at a floored alpha, since it was measured against the poster, not the moving picture.
      */
     private boolean mVideoPassthrough;
-    /** The least veil alpha drawn over live video: a third of the terminal background under the ink. */
-    private static final int VIDEO_PASSTHROUGH_MIN_VEIL_ALPHA = 88;
+    /**
+     * The dim this slab draws over what is behind it, as an alpha (0 to 255): the user's Pane
+     * dim. Its default is the veil floor live video always stood on — a third of the terminal
+     * background under the ink — so an untuned pane looks exactly as it did before the setting
+     * existed. See {@link #passthroughVeilColor} (live video) and {@link #stillVeilColor}
+     * (a still wallpaper) for what the floor means on each path.
+     */
+    public static final int DEFAULT_PANE_DIM_ALPHA = 88;
+    /** {@link #mDimAlpha} as last told; the shipped default until {@link #setPaneDimAlpha}. */
+    private int mDimAlpha = DEFAULT_PANE_DIM_ALPHA;
     /** True until the aim has been written for the frame, the program and the place drawn now. */
     private boolean mAimStale = true;
     private int mLastWidth = -1;
@@ -323,6 +331,27 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     /** Whether live video currently shows through this slab. Package-private for tests. */
     boolean videoPassthrough() {
         return mVideoPassthrough;
+    }
+
+    /**
+     * How strongly this slab dims what is behind it, as an alpha (0 to 255): the user's Pane
+     * dim, clamped. Over live video it stands in for the floor the measured veil was once
+     * raised to ({@link #passthroughVeilColor}); over a still it can only add to the measured
+     * veil ({@link #stillVeilColor}). Idempotent; a change invalidates, never re-dresses.
+     *
+     * @return true when the dim actually moved
+     */
+    public boolean setPaneDimAlpha(int alpha) {
+        int clamped = Math.max(0, Math.min(255, alpha));
+        if (mDimAlpha == clamped) return false;
+        mDimAlpha = clamped;
+        invalidate();
+        return true;
+    }
+
+    /** The dim this slab is drawn with right now. Package-private for tests. */
+    int paneDimAlpha() {
+        return mDimAlpha;
     }
 
     /** The veil this slab is drawn with right now, for tests and the departure card. */
@@ -694,15 +723,33 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     }
 
     /**
-     * The veil over live video: the measured one with its alpha raised to the floor. The measure
-     * was taken over the poster (a live frame cannot be sampled into the blur cache), so over a
-     * bright moving picture it can under-veil; the floor keeps the ink's contrast whatever the
-     * video does under this pane. A transparent measured veil floors to black, which only shows
+     * The veil over live video: the measured one with its alpha raised to the user's dim. The
+     * measure was taken over the poster (a live frame cannot be sampled into the blur cache), so
+     * over a bright moving picture it can under-veil; the user's dim stands in for the floor
+     * this used to raise every veil to, and still defaults to it, so an untuned pane is
+     * unchanged. A dim of 0 asks for no dim of the user's own — only the measured veil, if any,
+     * stands over the video. A transparent measured veil floors to black, which only shows
      * where the terminal itself paints nothing — an opaque pane background covers it either way.
      */
     private int passthroughVeilColor() {
-        int alpha = Math.max(android.graphics.Color.alpha(mVeilColor),
-            VIDEO_PASSTHROUGH_MIN_VEIL_ALPHA);
+        int alpha = Math.max(android.graphics.Color.alpha(mVeilColor), mDimAlpha);
+        return (alpha << 24) | (mVeilColor & 0x00FFFFFF);
+    }
+
+    /**
+     * The veil over a still wallpaper: the measured one, with the user's dim added only where
+     * it asks for more than the shipped default. The measure is exact over a still — it was
+     * sampled from the very picture under the pane — so lowering it to meet a smaller dim would
+     * break the contrast it guarantees, and at or below the default the measured veil stands
+     * exactly as it always did. Above the default, the excess is spread over what is left of
+     * the alpha range, so the strongest dim still reaches fully opaque without a jump at the
+     * default. A slab nobody measures (a wall page's) carries no veil over a still at all.
+     */
+    private int stillVeilColor() {
+        if (mVeilSource == null || mDimAlpha <= DEFAULT_PANE_DIM_ALPHA) return mVeilColor;
+        int excess = (mDimAlpha - DEFAULT_PANE_DIM_ALPHA) * 255
+            / (255 - DEFAULT_PANE_DIM_ALPHA);
+        int alpha = Math.max(android.graphics.Color.alpha(mVeilColor), excess);
         return (alpha << 24) | (mVeilColor & 0x00FFFFFF);
     }
 
@@ -829,7 +876,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             // veil here: none of those re-dress it, and the veil is memoised per rect, so a pane
             // that did not move costs one walk up the tree.
             if (mVeilSource != null && veilRectMoved()) refreshVeil();
-            int veil = mVideoPassthrough ? passthroughVeilColor() : mVeilColor;
+            int veil = mVideoPassthrough ? passthroughVeilColor() : stillVeilColor();
             if (android.graphics.Color.alpha(veil) > 0) {
                 mTintPaint.setColor(veil);
                 canvas.drawRect(0f, 0f, width, height, mTintPaint);

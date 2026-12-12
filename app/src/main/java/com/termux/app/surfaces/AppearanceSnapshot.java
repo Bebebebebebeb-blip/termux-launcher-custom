@@ -64,6 +64,7 @@ final class AppearanceSnapshot {
     private final int mDim;
     private final boolean mSoft;
     private final String mContrast;
+    private final int mPaneDimAlpha;
     private final String mTrailStyle;
     private final boolean mTrailEnabled;
     private final String mRetroEffect;
@@ -116,6 +117,7 @@ final class AppearanceSnapshot {
         mDim = prefs.getWallpaperBackdropDim();
         mSoft = SoftWallpaper.isOn(prefs);
         mContrast = prefs.getTerminalContrastLevel().value;
+        mPaneDimAlpha = prefs.getTerminalPaneDimAlpha();
         mTrailStyle = prefs.getTerminalCursorTrailStyle();
         mTrailEnabled = prefs.isTerminalCursorTrailEnabled();
         mRetroEffect = prefs.getTerminalRetroEffect();
@@ -171,6 +173,7 @@ final class AppearanceSnapshot {
         prefs.setWallpaperBackdropDim(mDim);
         SoftWallpaper.set(prefs, mSoft);
         prefs.setTerminalContrastLevel(mContrast);
+        prefs.setTerminalPaneDimAlpha(mPaneDimAlpha);
         prefs.setTerminalCursorTrailStyle(mTrailStyle);
         prefs.setTerminalCursorTrailEnabled(mTrailEnabled);
         prefs.setTerminalRetroEffect(mRetroEffect);
@@ -198,7 +201,8 @@ final class AppearanceSnapshot {
             .append('|').append(mKeyboardBlurRaw).append('|').append(mKeyOpacity)
             .append('|').append(mKeyRadiusRaw).append('|').append(mKeySpacingRaw)
             .append('|').append(mDockButtonCount).append('|').append(mDim).append('|').append(mSoft)
-            .append('|').append(mContrast).append('|').append(mTrailStyle).append('|').append(mTrailEnabled)
+            .append('|').append(mContrast).append('|').append(mPaneDimAlpha)
+            .append('|').append(mTrailStyle).append('|').append(mTrailEnabled)
             .append('|').append(mRetroEffect).append('|').append(mClockStyle)
             .append('|').append(mClockAlignment)
             .toString();

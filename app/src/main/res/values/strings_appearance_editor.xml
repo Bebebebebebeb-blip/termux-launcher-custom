@@ -40,6 +40,8 @@
     <string name="appearance_editor_key_corners">Radius · %1$d dp</string>
     <string name="appearance_editor_legibility_normal">Contrast · Default</string>
     <string name="appearance_editor_legibility_high">Contrast · Harder</string>
+    <!-- The terminal pane's dim over the wallpaper behind it, as a percent. -->
+    <string name="appearance_editor_pane_dim">Pane dim · %1$d%%</string>
     <!-- The terminal's two menu pills: the heading over the chosen option. -->
     <string name="appearance_editor_trail_title">Cursor trail</string>
     <string name="appearance_editor_effect_title">Terminal effect</string>

@@ -348,6 +348,14 @@ public class TerminalPaneController {
      * a pane created or re-dressed while the video runs comes up in the same mode.
      */
     private boolean mLiveVideoPassthrough;
+    /**
+     * How strongly every pane is dimmed over the wallpaper behind it, as an alpha (0 to 255):
+     * the user's Pane dim, as the style last answered it. Remembered here so a pane created
+     * while the dim stands comes up in the same dim, as {@link #mLiveVideoPassthrough} does
+     * for live video; {@link #applyPaneGlass} re-reads the style on every dress, so the
+     * preference stays the truth and this is only its shadow.
+     */
+    private int mPaneDimAlpha = PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA;
     private final Map<TerminalSession, TerminalView> mPaneViews = new HashMap<>();
     /** Live border drawable + focus state per pane, so a focus flip can crossfade and a
      *  redundant re-render can leave a mid-flight crossfade untouched instead of snapping it. */
@@ -4070,6 +4078,20 @@ public class TerminalPaneController {
     }
 
     /**
+     * How strongly the panes are dimmed over the wallpaper behind them changed: every slab
+     * re-veils at once ({@link PaneGlassBackdropView#setPaneDimAlpha}), and panes created
+     * later read the remembered alpha, as {@link #setLiveVideoPassthrough} does for video.
+     */
+    public void setPaneDimAlpha(int alpha) {
+        int clamped = Math.max(0, Math.min(255, alpha));
+        if (mPaneDimAlpha == clamped) return;
+        mPaneDimAlpha = clamped;
+        for (PaneGlassBackdropView backdrop : mPaneGlassViews.values()) {
+            if (backdrop != null) backdrop.setPaneDimAlpha(clamped);
+        }
+    }
+
+    /**
      * The wall moved the terminal page, or the wallpaper panned under it: every slab re-aims at
      * whatever is behind it now. The wall moves its pages by translation, which never redraws a
      * child, and the frost is aimed in screen space, so this runs per frame of a slide — and does
@@ -4103,6 +4125,11 @@ public class TerminalPaneController {
     public void applyPaneGlass() {
         float radiusPx = paneRadiusPx();
         boolean active = paneGlassActive();
+        // The style is the truth for the dim, re-read here so a pane created later starts
+        // from it; {@link PaneGlass#apply} dresses each slab with the same answer.
+        mPaneDimAlpha = mSurfaceStyle != null
+            ? Math.max(0, Math.min(255, mSurfaceStyle.paneGlassDimAlpha()))
+            : PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA;
         // NaN and -1: the first pass always shapes the panes, whatever the style turns out to be.
         for (FrameLayout frame : mPaneFrames.values()) {
             PaneGlassBackdropView backdrop = frame.findViewById(R.id.terminal_pane_glass);
@@ -4110,6 +4137,7 @@ public class TerminalPaneController {
             if (!PaneGlass.apply(mSurfaceStyle, frame, backdrop, radiusPx, true))
                 releasePanePlank(frame);
             backdrop.setVideoPassthrough(mLiveVideoPassthrough);
+            backdrop.setPaneDimAlpha(mPaneDimAlpha);
         }
         // The corner tab is cut from the same glass as the pane it grows out of, and re-dressed
         // in the same pass, so a new frost frame reaches the tab as it reaches the slabs.
@@ -4250,6 +4278,7 @@ public class TerminalPaneController {
             if (glass != null) {
                 mPaneGlassViews.put(session, glass);
                 glass.setVideoPassthrough(mLiveVideoPassthrough);
+                glass.setPaneDimAlpha(mPaneDimAlpha);
             }
             (view).setTouchMouseMode(mTouchMouseMode);
             PaneGlass.followLayout(glass);

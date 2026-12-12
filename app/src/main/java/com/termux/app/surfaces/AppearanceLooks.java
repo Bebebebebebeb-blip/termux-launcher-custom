@@ -147,6 +147,8 @@ public final class AppearanceLooks {
             DockLayoutPolicy.maxRowBandPx(1f), 1),
         APP_ICONS(APP_ICONS_MIN, APP_ICONS_MAX, 1),
         CONTRAST(0, 2, 1),
+        PANE_DIM(TERMUX_APP.MIN_TERMINAL_PANE_DIM_ALPHA,
+            TERMUX_APP.MAX_TERMINAL_PANE_DIM_ALPHA, 1),
         DEPTH(GlassEdgeControls.MIN, GlassEdgeControls.MAX, 1);
 
         public final int min;
@@ -216,7 +218,7 @@ public final class AppearanceLooks {
                     Control.ICON_SIZE, Control.APP_ICONS);
             case TERMINAL:
                 return Arrays.asList(Control.GLASS, Control.OPACITY, Control.TINT,
-                    Control.CONTRAST);
+                    Control.CONTRAST, Control.PANE_DIM);
             case STATUS:
             default:
                 return Arrays.asList(Control.GLASS, Control.OPACITY, Control.TINT);
@@ -478,6 +480,23 @@ public final class AppearanceLooks {
     @NonNull
     public static TerminalContrastLevel legibilityAt(int index) {
         return LEGIBILITY[clamp(index, 0, LEGIBILITY.length - 1)];
+    }
+
+    /**
+     * Pane dim is stored as an alpha (0 to 255) so the shipped default lands exactly: no
+     * percent rounds to it. The slider runs over the alpha and its legend shows the percent
+     * ({@link #paneDimPercent}); the default 88 reads as 35%.
+     */
+    public static int paneDimAlpha(int value) {
+        return clamp(value, TERMUX_APP.MIN_TERMINAL_PANE_DIM_ALPHA,
+            TERMUX_APP.MAX_TERMINAL_PANE_DIM_ALPHA);
+    }
+
+    /** Where the Pane dim slider stands for a stored alpha: its percent. */
+    public static int paneDimPercent(int alpha) {
+        return Math.round(paneDimAlpha(alpha) * 100f
+            / (TERMUX_APP.MAX_TERMINAL_PANE_DIM_ALPHA
+                - TERMUX_APP.MIN_TERMINAL_PANE_DIM_ALPHA));
     }
 
     static int clamp(int value, int min, int max) {
