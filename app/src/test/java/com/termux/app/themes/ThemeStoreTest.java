@@ -27,13 +27,19 @@ public class ThemeStoreTest {
 
     @Rule public final TemporaryFolder temp = new TemporaryFolder();
 
-    private File themesRoot() throws Exception {
-        File root = temp.newFolder("themes-root");
-        return root;
+    private File themesRoot() {
+        return rootNamed("themes-root");
     }
 
-    private File looseRoot() throws Exception {
-        return temp.newFolder("loose-root");
+    private File looseRoot() {
+        return rootNamed("loose-root");
+    }
+
+    /** One root per test, however many times a test asks: {@code newFolder} refuses a repeat. */
+    private File rootNamed(String name) {
+        File root = new File(temp.getRoot(), name);
+        if (!root.exists()) root.mkdirs();
+        return root;
     }
 
     private File folderTheme(File root, String name) throws Exception {

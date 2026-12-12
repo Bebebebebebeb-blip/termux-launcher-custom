@@ -145,12 +145,12 @@ public class MaterialYouSurfaceTest {
     }
 
     /**
-     * Per-corner radii follow the kept edges exactly: a corner rounds only where both edges
-     * meeting at it are kept, so a flush (Docked) edge stays square to the screen corner and
-     * no radius is unified onto it.
+     * Per-corner radii follow the kept edges: a corner rounds where either edge meeting at it
+     * is kept, so a docked bar's inner-edge corners round while its screen-flush corners stay
+     * square — the silhouette the glass bar already wears.
      */
     @Test
-    public void cornerRadiiRoundOnlyWhereBothEdgesAreKept() {
+    public void cornerRadiiRoundWhereAnEdgeIsKept() {
         float[] all = MaterialYouSurface.cornerRadii(24f, ChromeEdgeRule.ALL);
         assertEquals(8, all.length);
         for (float radius : all) assertEquals(24f, radius, 0f);

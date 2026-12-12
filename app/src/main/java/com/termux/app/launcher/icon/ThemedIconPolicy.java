@@ -95,7 +95,8 @@ public final class ThemedIconPolicy {
         String prefix = materialYou
             ? (systemTint ? "themed-my-system:" : "themed-my:")
             : "themed:";
-        return prefix + Integer.toHexString(tintColor & 0xFFFFFF);
+        String hex = Integer.toHexString(tintColor & 0xFFFFFF);
+        return prefix + "000000".substring(hex.length()) + hex;
     }
 
     /**

@@ -169,22 +169,23 @@ public final class MaterialYouSurface {
     }
 
     /**
-     * Per-corner radii for a surface keeping {@code strokeEdges}: a corner rounds only where
-     * both edges meeting at it are kept, so a flush edge stays flush to the screen corner.
-     * Order is top-left, top-right, bottom-right, bottom-left (x and y per corner).
+     * Per-corner radii for a surface keeping {@code strokeEdges}: a corner rounds where either
+     * edge meeting at it is kept, so a docked bar's inner-edge corners round while its outer
+     * corners run square into the screen — the same silhouette the glass bar wears. Order is
+     * top-left, top-right, bottom-right, bottom-left (x and y per corner).
      */
     @NonNull
     static float[] cornerRadii(float cornerRadiusPx, int strokeEdges) {
         float radius = Math.max(0f, cornerRadiusPx);
         int edges = strokeEdges & ChromeEdgeRule.ALL;
-        float topLeft = (edges & ChromeEdgeRule.LEFT) != 0 && (edges & ChromeEdgeRule.TOP) != 0
+        float topLeft = (edges & (ChromeEdgeRule.LEFT | ChromeEdgeRule.TOP)) != 0
             ? radius : 0f;
-        float topRight = (edges & ChromeEdgeRule.TOP) != 0 && (edges & ChromeEdgeRule.RIGHT) != 0
+        float topRight = (edges & (ChromeEdgeRule.TOP | ChromeEdgeRule.RIGHT)) != 0
             ? radius : 0f;
-        float bottomRight = (edges & ChromeEdgeRule.RIGHT) != 0
-            && (edges & ChromeEdgeRule.BOTTOM) != 0 ? radius : 0f;
-        float bottomLeft = (edges & ChromeEdgeRule.BOTTOM) != 0
-            && (edges & ChromeEdgeRule.LEFT) != 0 ? radius : 0f;
+        float bottomRight = (edges & (ChromeEdgeRule.RIGHT | ChromeEdgeRule.BOTTOM)) != 0
+            ? radius : 0f;
+        float bottomLeft = (edges & (ChromeEdgeRule.BOTTOM | ChromeEdgeRule.LEFT)) != 0
+            ? radius : 0f;
         return new float[] {topLeft, topLeft, topRight, topRight,
             bottomRight, bottomRight, bottomLeft, bottomLeft};
     }
