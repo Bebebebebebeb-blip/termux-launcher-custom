@@ -575,6 +575,54 @@ public class PaneGlassBackdropViewTest {
     }
 
     /**
+     * The whole slab stack at the prefs that buried a live wallpaper: Terminal Opacity at
+     * 57 (a tint of alpha 145 over a dark surface), Pane dim at 44, over a dark video frame.
+     * With the backdrop's wall dim left out from under the pane (pinned in
+     * WallpaperBackdropViewTest), the frame's colours survive the slab recognisably: the
+     * blue-dominant cast of the source is still the cast on screen, at roughly the tint and
+     * veil's combined transmission — not the few percent the stacked wall dim left behind.
+     * Native graphics: the assertion is on drawn pixels over a stand-in video frame.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void atTheDevicePrefsTheVideoFrameSurvivesTheSlab() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root = new FrameLayout(activity);
+        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
+        root.addView(backdrop);
+        activity.setContentView(root);
+        root.measure(0, 0);
+        root.layout(0, 0, 100, 100);
+        backdrop.layout(0, 0, 100, 100);
+        int tint = (145 << 24) | (18 << 16) | (18 << 8) | 22;
+        backdrop.setGlass(null, new Rect(0, 0, 100, 100), tint, null, 0, 0f, null);
+        backdrop.setVideoPassthrough(true);
+        assertTrue(backdrop.setPaneDimAlpha(44));
+
+        Bitmap video = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        android.graphics.Paint paint = new android.graphics.Paint();
+        paint.setColor(0xFF2A1E32);   // (42, 30, 50)
+        new Canvas(video).drawRect(0, 0, 100, 100, paint);
+        backdrop.draw(new Canvas(video));
+        int pixel = video.getPixel(50, 50);
+
+        // Tint at 145/255 over the frame, then the veil (black at 44/255) over that.
+        int[] source = {42, 30, 50};
+        int[] tintRgb = {18, 18, 22};
+        int[] actual = {android.graphics.Color.red(pixel), android.graphics.Color.green(pixel),
+            android.graphics.Color.blue(pixel)};
+        for (int i = 0; i < 3; i++) {
+            int expected = Math.round(
+                (tintRgb[i] * 145f / 255f + source[i] * 110f / 255f) * 211f / 255f);
+            assertTrue("channel " + i + " survives at the slab's own transmission (expected ~"
+                + expected + ")", Math.abs(actual[i] - expected) <= 2);
+        }
+        assertTrue("the frame's blue cast is still the cast on screen",
+            actual[2] > actual[0] && actual[0] > actual[1]);
+        assertEquals(255, android.graphics.Color.alpha(pixel));
+    }
+
+    /**
      * The Pane dim is a pane slab's own: dressing a terminal pane hands it the setting, while
      * dressing a wall page hands it the shipped default only — never the user's setting, at
      * the strongest setting any more than at the default. (The Widgets page pinned as the

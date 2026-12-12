@@ -4066,8 +4066,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (liveVideo) {
             // The video under the backdrop is the picture now; the backdrop carries only the dim
-            // it wears, at the same rect its poster frame would have worn.
-            backdrop.showDimOnly(getWallpaperCaptureFrameRect(), wallGroundColor());
+            // it wears, at the same rect its poster frame would have worn — everywhere but
+            // under a pane. A slab substitutes its own picture for the dimmed backdrop (its
+            // frosted frame, undimmed by the wall dim), so letting the wall dim stand under a
+            // passthrough slab would dim the video twice over on top of the slab's tint and
+            // veil: at a strong wall dim the art behind the text all but vanished. The panes
+            // showing the video through keep the dim the slab itself draws.
+            backdrop.showDimOnly(getWallpaperCaptureFrameRect(), wallGroundColor(),
+                mPaneController != null ? mPaneController.liveVideoPaneRects() : null);
             return;
         }
         if (wallpaperBackdropMode() != WallpaperBackdropPolicy.Mode.SELF_DRAWN) {
@@ -24971,6 +24977,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     : R.string.pane_controls_auto_tiling_off_title),
                 getString(enabled ? R.string.pane_controls_auto_tiling_on_sub
                     : R.string.pane_controls_auto_tiling_off_sub), false);
+        }
+
+        @Override public void onLiveVideoPaneLayoutChanged() {
+            // A passthrough pane moved under the video: the backdrop's undimmed holes follow
+            // it. Guarded on the video standing so the still path pays nothing for the hook.
+            if (mLiveWallpaperView != null && mLiveWallpaperView.isLiveActive())
+                updateWallpaperBackdrop();
         }
 
         @Override public void onFreeWindowsChanged(boolean enabled) {

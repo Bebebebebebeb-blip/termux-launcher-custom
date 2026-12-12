@@ -6,11 +6,15 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The wallpaper the launcher draws for itself, behind every surface.
@@ -57,6 +61,18 @@ public final class WallpaperBackdropView extends View {
      * no frame is held, and the dim rect is the one the frame would have worn.
      */
     private boolean mDimOnly;
+    /**
+     * Screen rects the dim-only layer leaves untouched: the panes whose slab lets the live
+     * video through. Over a still wallpaper a slab substitutes its own undimmed frosted frame
+     * for the backdrop's dimmed picture, so the wall dim never reaches through it; over live
+     * video there is no frame to substitute, and the dim would otherwise stack under the
+     * slab's tint and veil on top of them. Copied in (never retained by reference) and reused
+     * across calls, so a caller may hand in its own scratch rects.
+     */
+    @NonNull private final List<Rect> mDimExclusions = new ArrayList<>();
+    private int mDimExclusionCount;
+    /** Scratch for {@link #drawDim}. */
+    @NonNull private final RectF mDimClip = new RectF();
     public WallpaperBackdropView(@NonNull Context context) {
         super(context);
         init();
@@ -106,7 +122,10 @@ public final class WallpaperBackdropView extends View {
             hide();
             return;
         }
-        if (frame != null) mDimOnly = false;
+        if (frame != null) {
+            mDimOnly = false;
+            mDimExclusionCount = 0;
+        }
         if (frame != null && frame != mFrame) {
             if (crossfade && mFrame != null && !mFrame.isRecycled() && mFrameRect.equals(frameRect)) {
                 mPreviousFrame = mFrame;
@@ -131,6 +150,17 @@ public final class WallpaperBackdropView extends View {
      * that has no glass of its own. Holds no frame, so the cache is free to move on.
      */
     public void showDimOnly(@NonNull Rect frameRect, int dimColor) {
+        showDimOnly(frameRect, dimColor, null);
+    }
+
+    /**
+     * {@link #showDimOnly(Rect, int)} leaving {@code exclusions} (screen rects, the coordinate
+     * space {@code frameRect} is in) undimmed: the panes showing the video through their own
+     * slab, whose tint and veil are the dim there — see {@link #mDimExclusions}. Null or empty
+     * dims the whole rect, as the two-argument form always did.
+     */
+    public void showDimOnly(@NonNull Rect frameRect, int dimColor,
+                            @Nullable List<Rect> exclusions) {
         mFrame = null;
         mPreviousFrame = null;
         mCrossfade.cancel();
@@ -138,9 +168,26 @@ public final class WallpaperBackdropView extends View {
         mFrameRect.set(frameRect);
         mDimColor = dimColor;
         mDimPaint.setColor(dimColor);
+        setDimExclusions(exclusions);
         updateDestRect();
         setVisibility(VISIBLE);
         invalidate();
+    }
+
+    private void setDimExclusions(@Nullable List<Rect> exclusions) {
+        int count = exclusions == null ? 0 : exclusions.size();
+        while (mDimExclusions.size() < count) mDimExclusions.add(new Rect());
+        for (int i = 0; i < count; i++) {
+            Rect rect = exclusions.get(i);
+            if (rect != null) mDimExclusions.get(i).set(rect);
+            else mDimExclusions.get(i).setEmpty();
+        }
+        mDimExclusionCount = count;
+    }
+
+    /** How many screen rects the dim-only layer currently leaves undimmed. For tests. */
+    int dimOnlyExclusionCount() {
+        return mDimOnly ? mDimExclusionCount : 0;
     }
 
     /**
@@ -172,6 +219,7 @@ public final class WallpaperBackdropView extends View {
         mPreviousFrame = null;
         mCrossfade.cancel();
         mDimOnly = false;
+        mDimExclusionCount = 0;
         mFrameRect.setEmpty();
         mDest.setEmpty();
         setVisibility(INVISIBLE);
@@ -235,7 +283,7 @@ public final class WallpaperBackdropView extends View {
         Bitmap frame = mFrame;
         if (frame == null || frame.isRecycled() || mDest.isEmpty()) {
             if (mDimOnly && !mDest.isEmpty() && Color.alpha(mDimColor) > 0) {
-                canvas.drawRect(mDest, mDimPaint);
+                drawDim(canvas);
             }
             return;
         }
@@ -259,6 +307,29 @@ public final class WallpaperBackdropView extends View {
         }
         canvas.restoreToCount(save);
         if (Color.alpha(mDimColor) > 0) canvas.drawRect(mDest, mDimPaint);
+    }
+
+    /**
+     * The dim-only layer: the whole dest rect, less every exclusion converted from screen
+     * space the way {@link #destFor} converts the frame's own rect. Each exclusion is clipped
+     * out in turn, so overlapping holes (two free panes stacked) stay undimmed too; no
+     * exclusions, the plain rect as always.
+     */
+    private void drawDim(@NonNull Canvas canvas) {
+        if (mDimExclusionCount == 0) {
+            canvas.drawRect(mDest, mDimPaint);
+            return;
+        }
+        int save = canvas.save();
+        for (int i = 0; i < mDimExclusionCount; i++) {
+            Rect rect = mDimExclusions.get(i);
+            if (rect.isEmpty()) continue;
+            mDimClip.set(rect.left - mLocation[0], rect.top - mLocation[1],
+                rect.right - mLocation[0], rect.bottom - mLocation[1]);
+            canvas.clipOutRect(mDimClip);
+        }
+        canvas.drawRect(mDest, mDimPaint);
+        canvas.restoreToCount(save);
     }
 
     private void drawFrame(@NonNull Canvas canvas, @NonNull Bitmap frame, int alpha) {
