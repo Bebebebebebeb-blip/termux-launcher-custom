@@ -3,7 +3,10 @@ package com.termux.app.chrome.wallpaper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.chrome.WallpaperKind;
+
 import java.io.File;
+import java.util.Locale;
 
 /** Pure choices behind the wallpaper picker page, kept apart from views so they can be tested. */
 public final class WallpaperPickerLogic {
@@ -60,6 +63,33 @@ public final class WallpaperPickerLogic {
     /** The Same as Home tile leads the strip only while the Lock preview is centred. */
     public static boolean showsSameAsHome(@NonNull WallpaperSlots.Slot centred) {
         return centred == WallpaperSlots.Slot.LOCK;
+    }
+
+    /** The Live video row stands only while the Home preview is centred: a live video is Home's. */
+    public static boolean showsLiveVideo(@NonNull WallpaperSlots.Slot centred) {
+        return centred == WallpaperSlots.Slot.HOME;
+    }
+
+    /**
+     * The extension a picked video is staged under: its file name's when that names a video
+     * {@link WallpaperKind} knows, else the known video its MIME type names, else null
+     * (nothing to stage: the pick is refused before a byte is copied). The file name a
+     * document provider reports is the user's own, so only these whitelisted extensions
+     * ever reach a file name of ours.
+     */
+    @Nullable
+    public static String liveVideoExtension(@Nullable String displayName, @Nullable String mimeType) {
+        String ext = WallpaperKind.extensionOf(displayName);
+        if (WallpaperKind.isVideoExtension(ext)) return ext;
+        if (mimeType == null) return null;
+        switch (mimeType.trim().toLowerCase(Locale.ROOT)) {
+            case "video/mp4": return ".mp4";
+            case "video/webm": return ".webm";
+            case "video/quicktime": return ".mov";
+            case "video/x-m4v": return ".m4v";
+            case "video/3gpp": return ".3gp";
+            default: return null;
+        }
     }
 
     /**

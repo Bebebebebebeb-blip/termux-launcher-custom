@@ -2,6 +2,7 @@ package com.termux.app.chrome.wallpaper;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.launcher.data.IconPackChoices;
@@ -41,6 +42,31 @@ public class WallpaperPickerLogicTest {
     public void sameAsHomeIsLockOnly() {
         assertTrue(WallpaperPickerLogic.showsSameAsHome(WallpaperSlots.Slot.LOCK));
         assertFalse(WallpaperPickerLogic.showsSameAsHome(WallpaperSlots.Slot.HOME));
+    }
+
+    @Test
+    public void liveVideoIsHomeOnly() {
+        assertTrue(WallpaperPickerLogic.showsLiveVideo(WallpaperSlots.Slot.HOME));
+        assertFalse(WallpaperPickerLogic.showsLiveVideo(WallpaperSlots.Slot.LOCK));
+    }
+
+    @Test
+    public void liveVideoExtensionComesFromTheNameElseTheTypeElseNothing() {
+        assertEquals(".mp4", WallpaperPickerLogic.liveVideoExtension("clip.MP4", null));
+        assertEquals(".3gp", WallpaperPickerLogic.liveVideoExtension("clip.3gp", null));
+        assertEquals("the name wins over the type", ".mov",
+            WallpaperPickerLogic.liveVideoExtension("clip.mov", "video/mp4"));
+        assertEquals(".webm", WallpaperPickerLogic.liveVideoExtension(null, "video/webm"));
+        assertEquals(".mov", WallpaperPickerLogic.liveVideoExtension("noext", "video/quicktime"));
+        assertEquals(".m4v", WallpaperPickerLogic.liveVideoExtension("clip", "video/x-m4v"));
+        assertEquals(".3gp", WallpaperPickerLogic.liveVideoExtension("clip", "video/3gpp"));
+        assertEquals("type in any case, padded", ".mp4",
+            WallpaperPickerLogic.liveVideoExtension("clip", " Video/MP4 "));
+        assertNull("a picture names no video",
+            WallpaperPickerLogic.liveVideoExtension("clip.png", "image/png"));
+        assertNull("an unlisted video type",
+            WallpaperPickerLogic.liveVideoExtension("clip.mkv", "video/x-matroska"));
+        assertNull(WallpaperPickerLogic.liveVideoExtension(null, null));
     }
 
     private static final java.io.File FILE_A = new java.io.File("/p/a.png");

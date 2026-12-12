@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:tint="?attr/colorControlNormal"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="960" android:viewportHeight="960">
+    <!-- A film frame with a play triangle in it, in the 960-grid symbol style of
+         ic_symbol_photo / ic_symbol_wallpaper: the even-odd frame, then the triangle. -->
+    <path android:fillColor="@android:color/white"
+        android:fillType="evenOdd"
+        android:pathData="M180,240H780Q840,240 840,300V660Q840,720 780,720H180Q120,720 120,660V300Q120,240 180,240Z M232,320H728Q760,320 760,352V608Q760,640 728,640H232Q200,640 200,608V352Q200,320 232,320Z" />
+    <path android:fillColor="@android:color/white"
+        android:pathData="M430,390L430,570L600,480Z" />
+</vector>

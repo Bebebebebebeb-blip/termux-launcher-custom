@@ -22,4 +22,9 @@
     <!-- A recent photo tile, for TalkBack: "Recent photo 1" is the newest. -->
     <string name="wallpaper_picker_recent_photo">Recent photo %1$d</string>
     <string name="wallpaper_picker_apply_failed">Could not apply the background</string>
+    <!-- The Home slot's live video row: its title, and the line under it saying whether one is set. -->
+    <string name="wallpaper_picker_live_video">Live video</string>
+    <string name="wallpaper_picker_live_video_none">No live video set. Pick a video for Home.</string>
+    <string name="wallpaper_picker_live_video_set">Live video is set for Home.</string>
+    <string name="wallpaper_picker_live_video_failed">Could not use that video for Home</string>
 </resources>

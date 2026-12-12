@@ -1464,6 +1464,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private View.OnLayoutChangeListener mAccessoryLayoutChangeListener;
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mWallpaperPickerLauncher;
     @Nullable private ActivityResultLauncher<CropImageContractOptions> mWallpaperCropLauncher;
+    @Nullable private ActivityResultLauncher<Uri> mLiveVideoPickerLauncher;
     /**
      * The slot the wallpaper picker page's Photo… named for the photo now being picked, and where
      * the page goes back to when the pick and the crop end. Not dropped by onStop: the photo
@@ -1472,6 +1473,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @Nullable private com.termux.app.chrome.wallpaper.WallpaperSlots.Slot mWallpaperPhotoSlot;
     @Nullable private com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState mWallpaperPhotoReturn;
+    /**
+     * Where the Overview goes back to when its Live video pick ends, as with a photo pick.
+     * The video itself applies at once (no crop or preview to confirm), so this state only
+     * carries the page's pending choices across the picker; Home's is replaced by the stored
+     * choice when the pick landed.
+     */
+    @Nullable private com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState mWallpaperVideoReturn;
     /** The help screen, launched for its result: what the reader asked the launcher to do. */
     @Nullable private ActivityResultLauncher<android.content.Intent> mHelpScreenLauncher;
     /** The page the reader was on when they asked, so closing the overlay lands them back on it. */
@@ -15001,6 +15009,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 handleWallpaperCropResult(result);
             }
         );
+        mLiveVideoPickerLauncher = registerForActivityResult(
+            new com.termux.app.chrome.wallpaper.LiveVideoDocument(),
+            uri -> {
+                if (uri != null) {
+                    handleLiveVideoPick(uri);
+                } else {
+                    returnFromLiveVideoPick(false);
+                }
+            }
+        );
     }
 
     /**
@@ -15115,6 +15133,61 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             : com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState.withPhoto(back,
                 slot != null ? slot : com.termux.app.chrome.wallpaper.WallpaperSlots.Slot.HOME, photo,
                 com.termux.app.chrome.wallpaper.WallpaperSlots.read(this));
+        if (restore == null) return;
+        // Posted by the opener: results arrive while the activity is still coming back to the front.
+        openAppearanceSurface(com.termux.app.surfaces.AppearanceSurfaceController.PageId.OVERVIEW,
+            null, null, restore);
+    }
+
+    /**
+     * The Overview's Live video: the system document picker for a video. A pick applies to
+     * Home at once, through {@code WallpaperSlots.applyLiveVideo} (the same poster-plus-video
+     * set {@code launcherctl wallpaper set} runs); a cancel or a failed pick changes nothing.
+     */
+    private void launchLiveVideoPicker(
+            @Nullable com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState back) {
+        mWallpaperVideoReturn = back;
+        if (mLiveVideoPickerLauncher == null) {
+            showToast(getString(R.string.wallpaper_picker_live_video_failed), true);
+            returnFromLiveVideoPick(false);
+            return;
+        }
+        mLiveVideoPickerLauncher.launch(
+            com.termux.app.chrome.wallpaper.LiveVideoDocument.mimeTypes());
+    }
+
+    /** The picked video landed (or not): dress the launcher in place, then reopen the Overview. */
+    private void handleLiveVideoPick(@NonNull Uri uri) {
+        com.termux.app.chrome.wallpaper.WallpaperSlots.applyLiveVideo(this, uri, (ok, error) -> {
+            if (!ok) {
+                Logger.logError(LOG_TAG, "Setting the picked live video failed: " + error);
+                if (!isFinishing() && !isDestroyed()) {
+                    showToast(getString(R.string.wallpaper_picker_live_video_failed), true);
+                }
+            } else if (!isFinishing() && !isDestroyed()) {
+                applyHomeWallpaperInPlace(true);
+            }
+            returnFromLiveVideoPick(ok);
+        });
+    }
+
+    /**
+     * The live video pick ended: open the Appearance surface on its Overview again. A landed
+     * pick (applied at once, behind the closed surface) comes back centred on Home holding
+     * the stored choice, its poster; anything else comes back exactly where the page left it.
+     */
+    private void returnFromLiveVideoPick(boolean applied) {
+        com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState back = mWallpaperVideoReturn;
+        mWallpaperVideoReturn = null;
+        if (isFinishing() || isDestroyed()) return;
+        com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState restore = back;
+        if (applied) {
+            com.termux.app.chrome.wallpaper.WallpaperSlots.State stored =
+                com.termux.app.chrome.wallpaper.WallpaperSlots.read(this);
+            restore = new com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState(
+                com.termux.app.chrome.wallpaper.WallpaperSlots.Slot.HOME, stored.home,
+                back != null ? back.pendingLock : stored.lock);
+        }
         if (restore == null) return;
         // Posted by the opener: results arrive while the activity is still coming back to the front.
         openAppearanceSurface(com.termux.app.surfaces.AppearanceSurfaceController.PageId.OVERVIEW,
@@ -18736,6 +18809,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // again on the Overview with the cropped photo as that card's pending choice.
                 mAppearance.closeNow();
                 launchManagedWallpaperPicker(slot, back);
+            }
+
+            @Override public void onPickLiveVideo(
+                    @NonNull com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState back) {
+                // As with a photo pick, the surface goes away while the picker runs; unlike a
+                // photo, the video pick applies at once and comes back centred on Home.
+                mAppearance.closeNow();
+                launchLiveVideoPicker(back);
             }
 
             @Override public void onApplied(

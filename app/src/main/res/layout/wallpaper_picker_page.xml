@@ -14,14 +14,18 @@
        the thumbnail strip card: Same as Home (Lock only) then up to five photos last applied
          (six tiles), in equal cells across the row (no heading, no pre-made backgrounds); each
          thumbnail is at most 112 tall and shrinks, aspect kept, so six fit the row's width
-         (WallpaperPickerLogic.stripThumbSize), never clipped; then Choose photo; then the hub
+         (WallpaperPickerLogic.stripThumbSize), never clipped; then Choose photo; then the
+         Live video row (Home only: gone while the Lock card is centred, like Same as Home);
+         then the hub
          row (Look, Layout, Icon pack); then, only
          while the launcher's own wallpaper is not the one on screen, one line saying that setting
          it here gives the glass more to work with (WallpaperPickerPage.applyGlassHint).
 
-     Fixed heights, dp: 4 + (4 + 12 + 112 + 4 + 48 + 4 + 48 + [16 + 8] + 4 + 16); the bracketed hint
-     line (BodySmall, 16 at the default text size, more at a larger one) is GONE once the
-     wallpaper is set here. The pager is weighted, so it gives up whatever the strip card takes:
+     Fixed heights, dp: 4 + (4 + 12 + 112 + 4 + 48 + 4 + 48 + 16 + 8 + 48 + [16 + 8] + 4 + 16);
+     the 48 + 16 + 8 is the Live video row (button, its one-line state and the state's bottom
+     margin), GONE while the Lock card is centred. The bracketed hint line (BodySmall, 16 at
+     the default text size, more at a larger one) is GONE once the wallpaper is set here. The
+     pager is weighted, so it gives up whatever the strip card takes:
      the cards are sized from the pager's height (WallpaperPickerLogic.cardSize) and never
      overlap the card below.
      The page follows the locale's direction; the cards' content does not mirror. -->
@@ -94,6 +98,53 @@
                     android:text="@string/wallpaper_picker_photo"
                     app:icon="@drawable/ic_symbol_photo"
                     app:iconSize="24dp" />
+            </LinearLayout>
+
+            <!-- The Live video row: Home's only (WallpaperPickerLogic.showsLiveVideo; the page
+                 hides it while the Lock card is centred, as it hides Same as Home for Home).
+                 The button opens the system document picker for a video; picking one applies
+                 it at once, with no crop and no preview to confirm. The line under it says
+                 whether a live video is set on Home now, one line, ellipsized rather than cut
+                 off (WallpaperPickerPage.applyLiveVideoRow). Setting a still photo (above)
+                 and Done take the video away again. -->
+            <LinearLayout
+                android:id="@+id/wallpaper_picker_live_video_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/wallpaper_picker_live_video"
+                        style="@style/Widget.Material3.Button.TextButton.Icon"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="@string/wallpaper_picker_live_video"
+                        app:icon="@drawable/ic_symbol_video"
+                        app:iconSize="24dp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/wallpaper_picker_live_video_state"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="@string/wallpaper_picker_live_video_none"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
 
             <!-- The hub row: one tap each to Look, Layout and Icon pack, the editor's other
