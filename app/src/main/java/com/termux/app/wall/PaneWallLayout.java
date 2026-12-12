@@ -630,7 +630,13 @@ public final class PaneWallLayout extends ViewGroup {
 
     /** Go one place left ({@code -1}) or right ({@code +1}). */
     public boolean goBy(int steps, boolean animate) {
-        return goTo(PaneWallPolicy.neighbour(mPages, mCurrent, steps), animate);
+        PaneWallPage target = PaneWallPolicy.neighbour(mPages, mCurrent, steps);
+        // neighbour clamps to the current place at a line's end (and on a one-place wall), so a
+        // step that lands where the wall already stands paged nowhere: refused here, unlike
+        // goTo(current), which affirms the place it is on. This is also what keeps a pinned
+        // desktop's one-place wall answering false to a paging step.
+        if (target == mCurrent) return false;
+        return goTo(target, animate);
     }
 
     // ---- Dragging (the border drag) ----------------------------------------------------------
