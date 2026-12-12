@@ -62,6 +62,8 @@ Hold a corner of a split pane to bring out its tab:
 - **Close** ends that pane.
 - **Move**: drag the move icon onto another pane to move the pane there. Under the `dwindle`
   layout it takes the half of that pane you drop it on, and shows which half before you let go.
+- **Swap**: the tab trades its buttons for an arrow for each neighbouring pane. Tap an arrow to
+  trade places with that pane; **Back** returns to the tab's buttons without swapping.
 - **Maximise** zooms the pane over the window. The tab stays out while it is zoomed and offers
   **Restore pane**.
 

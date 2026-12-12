@@ -79,6 +79,7 @@ public final class TerminalActionDispatcher {
     public static final String TOOL_PANE_SPLIT_HORIZONTAL = "pane.split_horizontal";
     public static final String TOOL_PANE_FOCUS_DIRECTION = "pane.focus_direction";
     public static final String TOOL_PANE_RESIZE = "pane.resize";
+    public static final String TOOL_PANE_SWAP = "pane.swap";
     public static final String TOOL_PANE_KILL_FOCUSED = "pane.kill_focused";
     public static final String TOOL_PANE_LAYOUT = "pane.layout";
     public static final String TOOL_PANE_EQUALIZE = "pane.equalize";
@@ -326,6 +327,7 @@ public final class TerminalActionDispatcher {
             case TOOL_PANE_SPLIT:
             case TOOL_PANE_FOCUS_DIRECTION:
             case TOOL_PANE_RESIZE:
+            case TOOL_PANE_SWAP:
             case TOOL_PANE_KILL_FOCUSED:
             case TOOL_PANE_LAYOUT:
             case TOOL_PANE_EQUALIZE:
@@ -637,6 +639,14 @@ public final class TerminalActionDispatcher {
                     if (keyCode == null) return badDirection();
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     return ok().put("handled", host.resizeActivePane(keyCode));
+                }
+                case TOOL_PANE_SWAP: {
+                    String direction = arguments.optString("direction", "");
+                    Integer keyCode = directionToKeyCode(direction);
+                    if (keyCode == null) return badDirection();
+                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
+                    return ok().put("handled", host.swapActivePane(keyCode))
+                        .put("direction", direction.toLowerCase(Locale.US));
                 }
                 case TOOL_PANE_KILL_FOCUSED:
                     return ok().put("killed", host.killFocusedPane());

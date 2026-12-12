@@ -2120,6 +2120,7 @@
     <string name="tool_pane_split_horizontal">Split pane horizontally</string>
     <string name="tool_pane_focus_direction">Move pane focus</string>
     <string name="tool_pane_resize">Resize pane</string>
+    <string name="tool_pane_swap">Swap pane</string>
     <string name="tool_pane_kill_focused">Kill focused pane</string>
     <string name="tool_pane_equalize">Equalize pane dividers</string>
     <string name="tool_pane_rotate">Rotate pane layout</string>
@@ -2216,6 +2217,7 @@
     <string name="tool_desc_pane_rotate">Rotate this window’s pane layout clockwise.</string>
     <string name="tool_desc_pane_layout">Arrange this window’s panes with a chosen layout.</string>
     <string name="tool_desc_pane_move_to_edge">Move the focused pane to an outer edge of this window.</string>
+    <string name="tool_desc_pane_swap">Swap the focused pane with the pane beside it.</string>
     <string name="tool_desc_wall_widgets">Show the widget grid.</string>
     <string name="tool_desc_wall_terminal">Show the terminal.</string>
     <string name="tool_desc_wall_display">Show the Linux display.</string>
