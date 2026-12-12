@@ -51,7 +51,7 @@ public class TerminalActionDispatcherTest {
     public void handlesCoversEveryRegisteredTerminalTool() {
         String[] handled = {
             "terminal.state", "pane.split_vertical", "pane.split_horizontal", "pane.focus_direction",
-            "pane.resize", "pane.kill_focused", "window.new", "window.close", "window.next",
+            "pane.resize", "pane.swap", "pane.kill_focused", "window.new", "window.close", "window.next",
             "window.previous", "session.new", "session.next", "session.previous", "session.close_current",
             "session.browser", "session.clone_current",
             "terminal.toggle_soft_keyboard", "terminal.toggle_toolbar", "terminal.font_size_increase",
@@ -102,7 +102,7 @@ public class TerminalActionDispatcherTest {
     public void everyTerminalToolFailsCleanlyWhenDetached() throws Exception {
         String[] tools = {
             "terminal.state", "pane.split_vertical", "pane.split_horizontal", "pane.focus_direction",
-            "pane.resize", "pane.kill_focused", "window.new", "window.close", "window.next",
+            "pane.resize", "pane.swap", "pane.kill_focused", "window.new", "window.close", "window.next",
             "window.previous", "session.new", "session.next", "session.previous", "session.close_current",
             "session.browser", "session.clone_current",
             "terminal.toggle_soft_keyboard", "terminal.toggle_toolbar", "terminal.font_size_increase",
@@ -648,7 +648,7 @@ public class TerminalActionDispatcherTest {
         attach();
         for (JSONObject arguments : new JSONObject[]{new JSONObject(),
                 new JSONObject().put("direction", "sideways")}) {
-            for (String tool : new String[]{"pane.focus_direction", "pane.resize"}) {
+            for (String tool : new String[]{"pane.focus_direction", "pane.resize", "pane.swap"}) {
                 JSONObject result = dispatcher.execute(tool, arguments);
                 assertFalse(tool, result.getBoolean("ok"));
                 assertEquals(tool, 400, result.getInt("_statusCode"));
@@ -672,6 +672,36 @@ public class TerminalActionDispatcherTest {
         assertTrue(dispatcher.execute("pane.resize", new JSONObject().put("direction", "down"))
             .getBoolean("handled"));
         assertEquals(Integer.valueOf(KeyEvent.KEYCODE_DPAD_DOWN), host.lastResizeKeyCode);
+    }
+
+    @Test
+    public void swapMapsItsDirectionToTheHostAndReportsWhatItDid() throws Exception {
+        FakeTerminalHost host = attach();
+
+        JSONObject result = dispatcher.execute("pane.swap",
+            new JSONObject().put("direction", "LEFT"));
+        assertTrue(result.getBoolean("ok"));
+        assertTrue(result.getBoolean("handled"));
+        assertEquals("left", result.getString("direction"));
+        assertEquals(Integer.valueOf(KeyEvent.KEYCODE_DPAD_LEFT), host.lastSwapKeyCode);
+        assertTrue(host.called("swapActivePane"));
+
+        // No neighbour that way: the host says so, and the call still succeeded as a call.
+        host.swapActivePaneResult = false;
+        assertFalse(dispatcher.execute("pane.swap",
+            new JSONObject().put("direction", "up")).getBoolean("handled"));
+    }
+
+    @Test
+    public void swapIsCheckedForSplitsOnlyAfterItsDirection() throws Exception {
+        FakeTerminalHost host = attach();
+        host.splitPanesEnabled = false;
+
+        assertEquals("bad_request", dispatcher.execute("pane.swap", new JSONObject())
+            .getString("error"));
+        assertEquals("splits_disabled", dispatcher.execute("pane.swap",
+            new JSONObject().put("direction", "right")).getString("error"));
+        assertFalse(host.called("swapActivePane"));
     }
 
     @Test

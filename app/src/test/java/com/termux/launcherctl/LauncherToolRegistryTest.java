@@ -45,7 +45,8 @@ public class LauncherToolRegistryTest {
     @Test
     public void terminalActions_areRegisteredWithUiMetadata() {
         String[] terminalTools = {"terminal.state", "pane.split", "pane.split_vertical", "pane.split_horizontal",
-            "pane.focus_direction", "pane.resize", "pane.kill_focused", "window.new", "window.close",
+            "pane.focus_direction", "pane.resize", "pane.swap", "pane.kill_focused",
+            "window.new", "window.close",
             "window.next", "window.previous", "session.new", "session.next", "session.previous",
             "session.close_current", "session.browser", "session.panel", "session.clone_current",
             "pane.equalize", "pane.rotate", "pane.next_layout", "pane.toggle_float",
@@ -68,8 +69,9 @@ public class LauncherToolRegistryTest {
         // value rather than as a prompt, and by app.open_help, the command palette's door to help,
         // and by keyboard.clipboard, the keyboard's clipboard panel on a key or a chord, and by
         // keyboard.toggle_enabled, which turns the keyboard off so a tap no longer raises it, and by
-        // voice.dictate, the Dictate key that starts a dictation on any place.
-        assertEquals(85, registry.getUiTools().size());
+        // voice.dictate, the Dictate key that starts a dictation on any place, and by pane.swap,
+        // the arrow binds' way of trading a pane with its neighbour.
+        assertEquals(86, registry.getUiTools().size());
     }
 
     @Test
@@ -162,7 +164,7 @@ public class LauncherToolRegistryTest {
     public void terminalActions_followRiskConvention() {
         // Navigation is LOW and unconfirmed; spawning a shell is MEDIUM and
         // confirmed; terminating one is HIGH and confirmed.
-        String[] navigation = {"terminal.state", "pane.focus_direction", "pane.resize",
+        String[] navigation = {"terminal.state", "pane.focus_direction", "pane.resize", "pane.swap",
             "window.next", "window.previous", "session.next", "session.previous",
             "pane.layout", "pane.equalize", "pane.rotate", "pane.move_to_edge",
             "pane.next_layout", "session.browser", "wall.go"};
@@ -288,7 +290,7 @@ public class LauncherToolRegistryTest {
         // A titleRes is what marks a tool user-facing. terminal.state is an
         // introspection tool and must stay out of the palette.
         String[] userFacing = {"pane.split_vertical", "pane.split_horizontal", "pane.focus_direction",
-            "pane.resize", "pane.kill_focused", "window.new", "window.close", "window.next",
+            "pane.resize", "pane.swap", "pane.kill_focused", "window.new", "window.close", "window.next",
             "window.previous", "session.new", "session.next", "session.previous",
             "session.close_current", "session.browser", "session.clone_current"};
         for (String name : userFacing) {
@@ -301,7 +303,7 @@ public class LauncherToolRegistryTest {
     public void toolsWithRequiredArguments_areKeyboardOnly() {
         // The palette cannot prompt for arguments, so anything with a required
         // field must be reachable another way (a directional keybind).
-        for (String name : new String[]{"pane.focus_direction", "pane.resize"}) {
+        for (String name : new String[]{"pane.focus_direction", "pane.resize", "pane.swap"}) {
             LauncherToolRegistry.ToolMetadata tool = registry.getTool(name);
             assertNotNull(tool.schema.optJSONArray("required"));
             assertFalse(name + " must keep a binding", tool.defaultBindings.isEmpty());
@@ -364,7 +366,7 @@ public class LauncherToolRegistryTest {
         LauncherToolRegistry.ActionContext off = context(false, true);
         LauncherToolRegistry.ActionContext on = context(true, true);
         String[] needSplits = {"pane.split_vertical", "pane.split_horizontal", "pane.focus_direction",
-            "pane.resize", "window.new", "window.close", "window.next", "window.previous"};
+            "pane.resize", "pane.swap", "window.new", "window.close", "window.next", "window.previous"};
         for (String name : needSplits) {
             LauncherToolRegistry.ToolMetadata tool = registry.getTool(name);
             assertFalse(name + " must be unavailable in compatibility mode",
@@ -568,7 +570,7 @@ public class LauncherToolRegistryTest {
 
     @Test
     public void directionSchemas_constrainToFourDirections() {
-        for (String name : new String[]{"pane.focus_direction", "pane.resize"}) {
+        for (String name : new String[]{"pane.focus_direction", "pane.resize", "pane.swap"}) {
             JSONObject schema = registry.getTool(name).schema;
             JSONObject direction = schema.optJSONObject("properties").optJSONObject("direction");
             assertNotNull(name, direction);
@@ -604,6 +606,17 @@ public class LauncherToolRegistryTest {
             registry.getTool("pane.split_vertical").defaultBindings.get(0).condition);
         assertEquals(4, registry.getTool("pane.focus_direction").defaultBindings.size());
         assertEquals(4, registry.getTool("pane.resize").defaultBindings.size());
+        // Swap rides the leader the palette's own second stroke uses, one arrow per direction,
+        // each deriving its direction argument from the arrow that was pressed.
+        assertEquals(4, registry.getTool("pane.swap").defaultBindings.size());
+        assertEquals("ctrl+alt+space>left",
+            registry.getTool("pane.swap").defaultBindings.get(0).stroke);
+        assertEquals("ctrl+alt+space>down",
+            registry.getTool("pane.swap").defaultBindings.get(3).stroke);
+        assertEquals(LauncherToolRegistry.BindingCondition.SPLITS_ON,
+            registry.getTool("pane.swap").defaultBindings.get(0).condition);
+        assertTrue("the motion on screen is the read-out",
+            registry.getTool("pane.swap").selfEvident);
         // terminal.state has no keybind today.
         assertTrue(registry.getTool("terminal.state").defaultBindings.isEmpty());
         // Session switching records its legacy letter plus the prefixed down arrow, which means

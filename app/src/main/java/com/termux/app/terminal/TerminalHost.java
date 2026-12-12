@@ -276,6 +276,18 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     boolean resizeActivePane(int keyCode);
 
+    /**
+     * Swap the focused pane with its neighbour in the direction an arrow key names. The default
+     * reaches the pane controller every host already exposes; a host with no controller, or a
+     * key that is no arrow, simply did not swap.
+     */
+    default boolean swapActivePane(int keyCode) {
+        TerminalPaneController controller = paneController();
+        if (controller == null) return false;
+        PaneSwapPolicy.Direction direction = PaneSwapPolicy.directionForKeyCode(keyCode);
+        return direction != null && controller.swapActivePaneTowards(direction);
+    }
+
     boolean killFocusedPane();
 
     boolean applyPaneLayout(@NonNull String layout);

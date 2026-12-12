@@ -262,22 +262,39 @@ public final class KeybindHintModel {
         }
     }
 
+    /** The swap tool's registry id — the one tool the strip names by what its arrows do. */
+    private static final String TOOL_PANE_SWAP = "pane.swap";
+
     /**
      * The curated row of binds for the held table — the base list under Ctrl+Alt, the
      * session/resize list once Shift joins — in display order, without the trailing {@code ?}
      * chip the presenter always adds. Empty when nothing curated is actually bound, which is the
      * presenter's cue to show no strip at all.
+     *
+     * <p>Arrows bound to {@code pane.swap} are the exception to the curated list's token-only
+     * reading: those tokens are withheld from the window, session and resize chips that would
+     * otherwise claim them by position, and named once as {@code ←↓↑→ swap pane} in their place.
      */
     @NonNull
     public static List<StripChip> stripChips(
             @NonNull Map<String, TerminalKeyBindingResolver.Hint> hints, boolean shift) {
+        List<String> swapTokens = new ArrayList<>(4);
+        for (String token : new String[] {"left", "down", "up", "right"}) {
+            TerminalKeyBindingResolver.Hint hint = hints.get(token);
+            if (hint != null && TOOL_PANE_SWAP.equals(hint.toolName)) swapTokens.add(token);
+        }
         List<StripChip> chips = new ArrayList<>();
+        int swapInsert = -1;
         for (String[] spec : shift ? STRIP_SHIFT : STRIP_BASE) {
             StringBuilder caps = new StringBuilder();
             String colorToken = null;
             List<String> tokens = new ArrayList<>(4);
             for (String token : spec[0].split(" ")) {
                 if (!hints.containsKey(token)) continue;
+                if (swapTokens.contains(token)) {
+                    if (swapInsert < 0) swapInsert = chips.size();
+                    continue;
+                }
                 if (caps.length() > 0) caps.append(' ');
                 caps.append(capText(token, shift));
                 if (colorToken == null) colorToken = token;
@@ -285,6 +302,11 @@ public final class KeybindHintModel {
             }
             if (caps.length() == 0) continue;
             chips.add(new StripChip(caps.toString(), spec[1], colorToken, tokens));
+        }
+        if (!swapTokens.isEmpty()) {
+            int at = swapInsert < 0 ? chips.size() : Math.min(swapInsert, chips.size());
+            chips.add(at, new StripChip(runCap(swapTokens), "swap pane",
+                swapTokens.get(0), swapTokens));
         }
         if (!shift) {
             // The curated list names only built-in actions; a bind the user labelled themselves

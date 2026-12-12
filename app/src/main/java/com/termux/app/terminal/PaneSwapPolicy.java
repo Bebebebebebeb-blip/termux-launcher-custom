@@ -1,10 +1,12 @@
 package com.termux.app.terminal;
 
 import android.graphics.RectF;
+import android.view.KeyEvent;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.EnumSet;
 import java.util.List;
 
 /**
@@ -57,6 +59,33 @@ public final class PaneSwapPolicy {
             }
         }
         return best;
+    }
+
+    /**
+     * Every edge of {@code source} that has a neighbour across it — the arrows a swap pad may
+     * honestly offer. Empty when nothing borders the pane on any side.
+     */
+    @NonNull
+    public static EnumSet<Direction> directionsWithNeighbour(@NonNull RectF source,
+                                                             @NonNull List<RectF> candidates,
+                                                             float tolerancePx) {
+        EnumSet<Direction> directions = EnumSet.noneOf(Direction.class);
+        for (Direction dir : Direction.values()) {
+            if (neighbourAcross(source, candidates, dir, tolerancePx) >= 0) directions.add(dir);
+        }
+        return directions;
+    }
+
+    /** The direction an arrow key heads for, or null for any other key. */
+    @Nullable
+    public static Direction directionForKeyCode(int keyCode) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_LEFT: return Direction.LEFT;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return Direction.RIGHT;
+            case KeyEvent.KEYCODE_DPAD_UP: return Direction.UP;
+            case KeyEvent.KEYCODE_DPAD_DOWN: return Direction.DOWN;
+            default: return null;
+        }
     }
 
     private static float overlapX(@NonNull RectF a, @NonNull RectF b) {

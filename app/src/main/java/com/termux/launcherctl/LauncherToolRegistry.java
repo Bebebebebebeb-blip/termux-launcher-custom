@@ -262,7 +262,7 @@ public final class LauncherToolRegistry {
             new HashSet<>(Arrays.asList(
                 TOOL_PANE_SPLIT_VERTICAL, TOOL_PANE_SPLIT_HORIZONTAL,
                 TOOL_PANE_KILL_FOCUSED, TOOL_PANE_EQUALIZE, TOOL_PANE_ROTATE,
-                TOOL_PANE_MOVE_TO_EDGE, TOOL_PANE_TOGGLE_FLOAT, TOOL_PANE_RESIZE,
+                TOOL_PANE_MOVE_TO_EDGE, TOOL_PANE_TOGGLE_FLOAT, TOOL_PANE_RESIZE, TOOL_PANE_SWAP,
                 TOOL_WALL_GO,
                 TOOL_PANE_FOCUS_DIRECTION,
                 TOOL_WINDOW_NEW, TOOL_WINDOW_CLOSE, TOOL_WINDOW_NEXT, TOOL_WINDOW_PREVIOUS,
@@ -389,6 +389,7 @@ public final class LauncherToolRegistry {
     public static final String TOOL_PANE_SPLIT_HORIZONTAL = "pane.split_horizontal";
     public static final String TOOL_PANE_FOCUS_DIRECTION = "pane.focus_direction";
     public static final String TOOL_PANE_RESIZE = "pane.resize";
+    public static final String TOOL_PANE_SWAP = "pane.swap";
     public static final String TOOL_PANE_KILL_FOCUSED = "pane.kill_focused";
     public static final String TOOL_PANE_LAYOUT = "pane.layout";
     public static final String TOOL_PANE_EQUALIZE = "pane.equalize";
@@ -598,6 +599,20 @@ public final class LauncherToolRegistry {
                 Binding.of("ctrl+alt+shift+right", BindingCondition.SPLITS_ON),
                 Binding.of("ctrl+alt+shift+up", BindingCondition.SPLITS_ON),
                 Binding.of("ctrl+alt+shift+down", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+        // Behind the leader, like the palette's own second stroke: every plain arrow chord is
+        // already spoken for (focus, windows and sessions on Ctrl+Alt, resize on Shift), and an
+        // arrow after the leader derives its direction argument the way the other arrow binds do.
+        addUi(map, TOOL_PANE_SWAP,
+            "Swap the focused pane with its neighbour in a direction.",
+            schemaObject()
+                .withEnum("direction", new String[]{"left", "right", "up", "down"}, true, "left")
+                .build(),
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_PANE, R.string.tool_pane_swap, R.string.tool_desc_pane_swap, Arrays.asList(
+                Binding.of("ctrl+alt+space>left", BindingCondition.SPLITS_ON),
+                Binding.of("ctrl+alt+space>right", BindingCondition.SPLITS_ON),
+                Binding.of("ctrl+alt+space>up", BindingCondition.SPLITS_ON),
+                Binding.of("ctrl+alt+space>down", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
         addUi(map, TOOL_PANE_KILL_FOCUSED,
             "Terminate the shell running in the focused pane.",
             schemaEmpty(),

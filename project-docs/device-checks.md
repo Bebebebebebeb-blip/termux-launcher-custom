@@ -13,6 +13,14 @@ over; an item two releases old is re-judged and dropped if nothing rides on it. 
 under twenty items; past that, the oldest are re-judged first.
 
 ## Agent
+- 2026-12-12 · branch feat/build-tiles (feat/livewall-icons + feat/pane-swap combined) · On pong
+  with a short H.264 video set on Home and Themed icons on: the video shows through the pane
+  glass with text readable at the floored veil, one pane and split, keyboard up and down,
+  Docked and Floating dock styles, and each style's icons take the current palette while the
+  video plays; a split pane's corner-tab swap pad shows only the arrows with a neighbour plus
+  Back and `Ctrl+Alt+Space` then `Arrow` swaps that way (hint strip reads `←↓↑→ swap pane`),
+  a lone or maximised pane offers no swap and a floating pane swaps nothing, with the keyboard
+  up and down · pong over adb, with the developer's go-ahead.
 - 2026-12-12 · branch feat/livewall-icons (live video wallpaper, pane-glass passthrough, themed
   icons) · On pong with a short H.264 video set on Home: the video plays behind the panes and
   shows through their glass (poster frost and grain skipped) while text stays readable at the
@@ -32,6 +40,12 @@ under twenty items; past that, the oldest are re-judged first.
   off restores the stock artwork at once; `scripts/perf-baseline.sh memory` before and after the
   toggle shows no budget moved (reasoned from the code: the same rendered bitmaps, the raw store
   untouched) · pong over adb, with the developer's go-ahead.
+- 2026-12-12 · feat/pane-swap (ae25b4bb9..61a110986) · the corner-tab swap pad, the
+  `Ctrl+Alt+Space` then `Arrow` bind and its hint-strip chip · passes when a split pane's pad
+  shows only the arrows with a neighbour plus Back, an arrow swaps and the tab follows the
+  shell, Back swaps nothing, a lone pane's tab has no swap, a maximised pane's tab drops it,
+  and the held leader's strip reads `←↓↑→ swap pane` while the arrows swap · pong over adb
+  with the go-ahead, or emulator tl16.
 - 2026-11-01 · rel/1.2.2 backport · Seen on emulator tl16 2026-11-01: fresh 1.2.1 to 1.2.2 upgrade,
   Nix fresh bootstrap, segmented pills, dock hold and unpin, drawer folder pull, hardware keys in
   search, punctuation-free selection. Still owed: two extra-key pages turn one page per swipe;
@@ -445,6 +459,11 @@ under twenty items; past that, the oldest are re-judged first.
   palette, which can turn a white-plated icon into a pale tinted plate — judge at arm's length
   whether the drawer still reads app by app, and whether the solid monochrome glyphs sit well
   beside them · pong, by hand.
+
+### Pane swap pad feel (12-12)
+- 2026-12-12 · feat/pane-swap · On pong with two and three panes: is the swap button's
+  two-arrow mark obvious next to Move, are the pad's arrows easy thumb targets in every
+  corner, and does swap sit where you expect between Move and Maximise · pong, by hand.
 
 ### Hardware keyboard shortcuts (10-25)
 - 2026-10-23 · #148 (commit "fix(keys): Ctrl+Shift+V pastes…") · a Bluetooth keyboard on the

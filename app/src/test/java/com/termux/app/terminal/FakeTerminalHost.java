@@ -92,11 +92,13 @@ class FakeTerminalHost implements TerminalHost {
     @Nullable Integer lastSplitOrientation;
     @Nullable Integer lastFocusKeyCode;
     @Nullable Integer lastResizeKeyCode;
+    @Nullable Integer lastSwapKeyCode;
     @Nullable String lastLayout;
     @Nullable String lastEdge;
     @Nullable Boolean lastRotateClockwise;
     boolean focusPaneDirectionResult = true;
     boolean resizeActivePaneResult = true;
+    boolean swapActivePaneResult = true;
     boolean killFocusedPaneResult = true;
     boolean applyPaneLayoutResult = true;
     boolean cyclePaneLayoutResult = true;
@@ -546,6 +548,12 @@ class FakeTerminalHost implements TerminalHost {
         record("resizeActivePane");
         lastResizeKeyCode = keyCode;
         return resizeActivePaneResult;
+    }
+
+    @Override public boolean swapActivePane(int keyCode) {
+        record("swapActivePane");
+        lastSwapKeyCode = keyCode;
+        return swapActivePaneResult;
     }
 
     @Override public boolean killFocusedPane() {

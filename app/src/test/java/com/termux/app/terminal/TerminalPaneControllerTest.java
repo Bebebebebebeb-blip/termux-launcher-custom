@@ -23,6 +23,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
@@ -771,6 +772,43 @@ public class TerminalPaneControllerTest {
         ReflectionHelpers.setField(controller, "mMaximizedLeaf", window.active);
         assertFalse(controller.swapActivePaneTowards(PaneSwapPolicy.Direction.LEFT));
         assertEquals(Arrays.asList(rightShell, leftShell), controller.shellsOf(window));
+    }
+
+    @Test
+    public void swapLeafTowards_swapsThePaneItWasAskedAbout_notOnlyTheActiveOne() {
+        FrameLayout host = new FrameLayout(RuntimeEnvironment.getApplication());
+        TerminalPaneController controller = newSplittingController(host);
+        TerminalPaneController.Window window = controller.newWindow(terminal());
+        controller.showWindow(window);
+        layoutHost(host, 600, 1000);
+        assertTrue(controller.split(LinearLayout.HORIZONTAL));
+        layoutHost(host, 600, 1000);
+        TerminalPaneController.Split root = (TerminalPaneController.Split) window.root;
+        TerminalSession leftShell = ((TerminalPaneController.Leaf) root.a).session;
+        TerminalSession rightShell = ((TerminalPaneController.Leaf) root.b).session;
+        // Focus stays on the right pane; the corner tab on the left still swaps the left pane.
+        controller.focusSession(rightShell);
+
+        assertEquals(EnumSet.of(PaneSwapPolicy.Direction.RIGHT),
+            controller.swapDirectionsFor((TerminalPaneController.Leaf) root.a));
+        assertEquals(EnumSet.of(PaneSwapPolicy.Direction.LEFT),
+            controller.swapDirectionsFor((TerminalPaneController.Leaf) root.b));
+        assertNull("nothing across the far edge",
+            controller.swapLeafTowards((TerminalPaneController.Leaf) root.a,
+                PaneSwapPolicy.Direction.LEFT));
+
+        TerminalPaneController.Leaf movedTo = controller.swapLeafTowards(
+            (TerminalPaneController.Leaf) root.a, PaneSwapPolicy.Direction.RIGHT);
+        assertSame("the leaf now holding the moved shell", root.b, movedTo);
+        assertEquals(Arrays.asList(rightShell, leftShell), controller.shellsOf(window));
+        assertSame("focus followed the moved shell", leftShell, controller.getActiveSession());
+
+        layoutHost(host, 600, 1000);
+        // Maximised, a pane has no neighbour to swap with in any direction.
+        ReflectionHelpers.setField(controller, "mMaximizedLeaf", window.active);
+        assertTrue(controller.swapDirectionsFor((TerminalPaneController.Leaf) root.b).isEmpty());
+        assertNull(controller.swapLeafTowards((TerminalPaneController.Leaf) root.b,
+            PaneSwapPolicy.Direction.LEFT));
     }
 
     @Test
