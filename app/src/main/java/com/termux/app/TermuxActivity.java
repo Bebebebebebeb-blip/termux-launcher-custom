@@ -20360,8 +20360,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * together cover the toggle, a window converting lazily as it is shown, a window
      * switching, and the persisted mode adopted at start-up. The wall's record stays on
      * the Terminal page throughout, so the terminal's keyboard, dock and focus geometry
-     * are exactly as they were; only what shows in the gaps between the panes changes.
-     * Without a Widgets page there is no desktop to show and nothing is pinned; with the
+     * are exactly as they were; only what shows in the gaps between the panes changes, and
+     * what shows through a pane's own slab at a Pane dim of 0 (see the push below). Without a
+     * Widgets page there is no desktop to show and nothing is pinned; with the
      * Widgets place switched off the page is built lazily for this instead
      * ({@link #ensureFreeDesktopWidgetsPageBuilt}).
      */
@@ -20370,6 +20371,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPaneController.isActiveWindowFree()) ensureFreeDesktopWidgetsPageBuilt();
         boolean pinned = mPaneWallController.setDesktopPinned(
             mPaneController.isActiveWindowFree());
+        // The panes' slabs follow the pin, not just the desktop's own dim: while it stands,
+        // a free pane's frosted wallpaper frame would cover the very desktop the pin put
+        // there, so the pane dim veils the desktop showing through the slab instead — at 0
+        // there is no veil and no frost, and the widgets show through the window itself.
+        // Idempotent in the controller, so restating it on every sync costs nothing.
+        mPaneController.setDesktopBehindPassthrough(pinned);
         if (pinned == mFreeDesktopPinned) return;
         mFreeDesktopPinned = pinned;
         // The grid's sizes reach its providers only while the page rests on screen; pinned

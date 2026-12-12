@@ -141,11 +141,22 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      */
     private boolean mVideoPassthrough;
     /**
+     * The Home desktop (the Widgets page) stands pinned behind this slab, as it does behind the
+     * free windows: what is behind the pane is then live views, not the still wallpaper the
+     * frosted frame was baked from, so the frame and the grain stand down exactly as they do
+     * over live video ({@link #behindIsLiveContent}) and the Pane dim's veil is drawn over the
+     * desktop itself — at a dim of 0 there is no veil and no frost, and the desktop shows
+     * through the slab. Set only on terminal panes, by the controller that dresses them; a wall
+     * page's slab never takes it, its frost being its own background.
+     */
+    private boolean mDesktopBehindPassthrough;
+    /**
      * The dim this slab draws over what is behind it, as an alpha (0 to 255): the user's Pane
      * dim. Its default is the veil floor live video always stood on — a third of the terminal
      * background under the ink — so an untuned pane looks exactly as it did before the setting
-     * existed. See {@link #passthroughVeilColor} (live video) and {@link #stillVeilColor}
-     * (a still wallpaper) for what the floor means on each path.
+     * existed. See {@link #passthroughVeilColor} (live video, and the pinned desktop behind a
+     * free window) and {@link #stillVeilColor} (a still wallpaper) for what the floor means on
+     * each path.
      */
     public static final int DEFAULT_PANE_DIM_ALPHA = 88;
     /** {@link #mDimAlpha} as last told; the shipped default until {@link #setPaneDimAlpha}. */
@@ -336,11 +347,42 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     }
 
     /**
+     * Whether the pinned Home desktop stands behind this slab: the frosted frame and the grain
+     * stand down for it as they do for live video, and the veil is the Pane dim over the desktop
+     * itself. Idempotent; a change tells the border and invalidates, never re-dresses.
+     *
+     * @return true when the mode actually flipped
+     */
+    public boolean setDesktopBehindPassthrough(boolean passthrough) {
+        if (mDesktopBehindPassthrough == passthrough) return false;
+        mDesktopBehindPassthrough = passthrough;
+        tellEdge();
+        invalidate();
+        return true;
+    }
+
+    /** Whether the pinned desktop currently stands behind this slab. Package-private for tests. */
+    boolean desktopBehindPassthrough() {
+        return mDesktopBehindPassthrough;
+    }
+
+    /**
+     * True while what stands behind this slab is live content the baked frost must not cover —
+     * a playing video, or the pinned desktop behind a free window. The frost and the grain are
+     * skipped and the veil is {@link #passthroughVeilColor} on both paths; what differs is only
+     * who says so.
+     */
+    private boolean behindIsLiveContent() {
+        return mVideoPassthrough || mDesktopBehindPassthrough;
+    }
+
+    /**
      * How strongly this slab dims what is behind it, as an alpha (0 to 255): the user's Pane
-     * dim, clamped. Over live video it stands in for the floor the measured veil was once
-     * raised to, and 0 removes the veil altogether ({@link #passthroughVeilColor}); over a
-     * still it can only add to the measured readability floor, which 0 does not lower
-     * ({@link #stillVeilColor}). Idempotent; a change invalidates, never re-dresses.
+     * dim, clamped. Over live video — and over the pinned desktop behind a free window — it
+     * stands in for the floor the measured veil was once raised to, and 0 removes the veil
+     * altogether ({@link #passthroughVeilColor}); over a still it can only add to the measured
+     * readability floor, which 0 does not lower ({@link #stillVeilColor}). Idempotent; a change
+     * invalidates, never re-dresses.
      *
      * @return true when the dim actually moved
      */
@@ -481,7 +523,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      */
     @Override
     public boolean drawsEdge() {
-        return getVisibility() == View.VISIBLE && !mVideoPassthrough && mProgram != null
+        return getVisibility() == View.VISIBLE && !behindIsLiveContent() && mProgram != null
             && mFrame != null && !mFrame.isRecycled();
     }
 
@@ -736,8 +778,10 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      * <p>At a dim of 0 there is no veil at all, measured or otherwise: 0 removes your dimming
      * over the video entirely, even where the poster measurement would have asked for one.
      * Any dim above 0 keeps the old rule — the measured veil, raised to the dim if that is
-     * stronger. Over a still wallpaper this is different; see {@link #stillVeilColor}. A
-     * transparent measured veil floors to black, which only shows where the terminal itself
+     * stronger. Over a still wallpaper this is different; see {@link #stillVeilColor}. The
+     * pinned desktop behind a free window takes this same veil, over the desktop views
+     * themselves: the dim darkens the window over them, never the desktop between the windows.
+     * A transparent measured veil floors to black, which only shows where the terminal itself
      * paints nothing — an opaque pane background covers it either way.
      */
     private int passthroughVeilColor() {
@@ -754,8 +798,10 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      * exactly as it always did. This is the deliberate asymmetry with live video
      * ({@link #passthroughVeilColor}): there a dim of 0 removes your dimming over the video
      * entirely, but over a still the measured veil is a readability floor measured from the
-     * picture itself, not your dimming, so the slider never lowers it — not even at 0. Above the
-     * default, the excess is spread over what is left of the alpha range, so the strongest dim
+     * picture itself, not your dimming, so the slider never lowers it — not even at 0. The one
+     * exception is a slab with live content behind it ({@link #behindIsLiveContent}): there
+     * this veil is not drawn at all, {@link #passthroughVeilColor} standing in its place. Above
+     * the default, the excess is spread over what is left of the alpha range, so the strongest dim
      * still reaches fully opaque without a jump at the default. A slab nobody measures (a wall
      * page's) carries no veil over a still at all.
      */
@@ -782,7 +828,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         }
         // A software canvas refuses a RuntimeShader (a RealtimeBlurView capturing the window is
         // one), so the refracted frame sits that pass out; it only feeds another view's blur.
-        if (!mVideoPassthrough && mFrame != null && !mFrame.isRecycled() && mFrameShader != null
+        if (!behindIsLiveContent() && mFrame != null && !mFrame.isRecycled() && mFrameShader != null
                 && (mProgram == null || canvas.isHardwareAccelerated())) {
             BitmapShader aimShader = mFrameShader;
             Bitmap aimFrame = mFrame;
@@ -890,12 +936,12 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             // veil here: none of those re-dress it, and the veil is memoised per rect, so a pane
             // that did not move costs one walk up the tree.
             if (mVeilSource != null && veilRectMoved()) refreshVeil();
-            int veil = mVideoPassthrough ? passthroughVeilColor() : stillVeilColor();
+            int veil = behindIsLiveContent() ? passthroughVeilColor() : stillVeilColor();
             if (android.graphics.Color.alpha(veil) > 0) {
                 mTintPaint.setColor(veil);
                 canvas.drawRect(0f, 0f, width, height, mTintPaint);
             }
-            if (!mVideoPassthrough && mGrain != null) {
+            if (!behindIsLiveContent() && mGrain != null) {
                 mGrain.setBounds(0, 0, width, height);
                 mGrain.draw(canvas);
             }

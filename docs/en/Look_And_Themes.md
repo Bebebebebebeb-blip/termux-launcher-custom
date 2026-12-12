@@ -94,7 +94,13 @@ clear over the picture as its tint and its measured contrast allow, not pure tra
 With panes as movable windows (**Free windows**) the dim darkens only the windows themselves:
 the wallpaper showing between and around them is left exactly as it is, however strong the
 setting, and in the Docked style the joined frame sheet behind the whole screen steps aside
-while free windows are on, coming back when you turn them off.
+while free windows are on, coming back when you turn them off. Where the Home desktop stands
+behind the free windows, a dim of 0 also lets the desktop show through the little windows
+themselves, not only in the gaps between them — the widgets behind a window stay visible
+through it, under just its tint and whatever background your terminal theme paints, so with
+the Terminal **Opacity** at 0 as well the view through the window is fully clear. Any dim
+above 0 brings back only the window's own darkening, over the desktop showing through it;
+the desktop between the windows is never dimmed.
 
 ## Cursor trail and terminal effect
 

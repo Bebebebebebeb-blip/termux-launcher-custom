@@ -349,6 +349,16 @@ public class TerminalPaneController {
      */
     private boolean mLiveVideoPassthrough;
     /**
+     * The Home desktop stands pinned behind the free windows on screen: every slab then lets
+     * the desktop itself show through instead of its frosted wallpaper frame (see
+     * {@link PaneGlassBackdropView#setDesktopBehindPassthrough}). Remembered here so a pane
+     * created or re-dressed while the desktop stands comes up in the same mode, as
+     * {@link #mLiveVideoPassthrough} does for video. The host owns the pin — it is the desktop
+     * being built and stood behind the terminal that says so — and pushes it here
+     * ({@link #setDesktopBehindPassthrough}), as it pushes the live video's state.
+     */
+    private boolean mDesktopBehindPassthrough;
+    /**
      * How strongly every pane is dimmed over the wallpaper behind it, as an alpha (0 to 255):
      * the user's Pane dim, as the style last answered it. Remembered here so a pane created
      * while the dim stands comes up in the same dim, as {@link #mLiveVideoPassthrough} does
@@ -4088,6 +4098,23 @@ public class TerminalPaneController {
     }
 
     /**
+     * The Home desktop was pinned behind the free windows, or taken away again: every slab
+     * flips between drawing its frosted wallpaper frame over whatever stands behind it and
+     * letting the desktop itself show through, dimmed only by the Pane dim's veil (see
+     * {@link PaneGlassBackdropView#setDesktopBehindPassthrough}). Panes made later read the
+     * remembered flag in {@link #applyPaneGlass}. Independent of the live video's passthrough:
+     * either one alone stands the frost down, so a paused video over the pinned desktop still
+     * shows the desktop, and a playing video in tiled panes still shows through.
+     */
+    public void setDesktopBehindPassthrough(boolean passthrough) {
+        if (mDesktopBehindPassthrough == passthrough) return;
+        mDesktopBehindPassthrough = passthrough;
+        for (PaneGlassBackdropView backdrop : mPaneGlassViews.values()) {
+            if (backdrop != null) backdrop.setDesktopBehindPassthrough(passthrough);
+        }
+    }
+
+    /**
      * How strongly the panes are dimmed over the wallpaper behind them changed: every slab
      * re-veils at once ({@link PaneGlassBackdropView#setPaneDimAlpha}), and panes created
      * later read the remembered alpha, as {@link #setLiveVideoPassthrough} does for video.
@@ -4147,6 +4174,7 @@ public class TerminalPaneController {
             if (!PaneGlass.apply(mSurfaceStyle, frame, backdrop, radiusPx, true))
                 releasePanePlank(frame);
             backdrop.setVideoPassthrough(mLiveVideoPassthrough);
+            backdrop.setDesktopBehindPassthrough(mDesktopBehindPassthrough);
             backdrop.setPaneDimAlpha(mPaneDimAlpha);
         }
         // The corner tab is cut from the same glass as the pane it grows out of, and re-dressed
@@ -4288,6 +4316,7 @@ public class TerminalPaneController {
             if (glass != null) {
                 mPaneGlassViews.put(session, glass);
                 glass.setVideoPassthrough(mLiveVideoPassthrough);
+                glass.setDesktopBehindPassthrough(mDesktopBehindPassthrough);
                 glass.setPaneDimAlpha(mPaneDimAlpha);
             }
             (view).setTouchMouseMode(mTouchMouseMode);

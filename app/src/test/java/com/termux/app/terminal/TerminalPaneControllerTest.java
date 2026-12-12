@@ -2263,6 +2263,41 @@ public class TerminalPaneControllerTest {
         assertEquals("and 0 takes the float's veil away", 0, glass.paneDimAlpha());
     }
 
+    /**
+     * The pinned desktop's passthrough reaches a free window's slab as the dim does: stood
+     * behind the windows by the host, it stands the slab's frost down over the desktop
+     * itself, a re-dress restates it, and taking it away brings the frost back. Independent
+     * of the live video's passthrough, which stays off throughout — a paused or absent video
+     * over the pinned desktop still shows the desktop through the slab.
+     */
+    @Test
+    public void thePinnedDesktopPassthroughReachesAFreeWindowsSlab() {
+        PaneFixture fixture = fourPaneFixture();
+        fixture.controller.setSurfaceStyle(new FakePaneSurfaceStyle(12f, 88));
+        fixture.controller.setFreeWindowsEnabled(true);
+        assertTrue(fixture.controller.isActiveWindowFree());
+
+        Map<TerminalSession, PaneContentFrame> frames =
+            ReflectionHelpers.getField(fixture.controller, "mPaneFrames");
+        PaneGlassBackdropView glass = frames.get(fixture.sessions.get(2))
+            .findViewById(com.termux.R.id.terminal_pane_glass);
+        assertNotNull(glass);
+        assertFalse("no desktop behind the float yet", glass.desktopBehindPassthrough());
+
+        fixture.controller.setDesktopBehindPassthrough(true);
+        assertTrue("the desktop stands behind the float now",
+            glass.desktopBehindPassthrough());
+        assertFalse("and no video is playing into it", glass.videoPassthrough());
+
+        fixture.controller.setSurfaceStyle(new FakePaneSurfaceStyle(12f, 0));
+        assertTrue("a re-dress restates it, with the dim at 0",
+            glass.desktopBehindPassthrough());
+        assertEquals(0, glass.paneDimAlpha());
+
+        fixture.controller.setDesktopBehindPassthrough(false);
+        assertFalse("until the desktop goes away again", glass.desktopBehindPassthrough());
+    }
+
     /** Glass on, with tunables: the radius, which is the pane's shape, and the Pane dim. */
     private static final class FakePaneSurfaceStyle implements PaneSurfaceStyle {
         private final float radiusPx;

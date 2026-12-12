@@ -421,6 +421,62 @@ public class PaneGlassBackdropViewTest {
         assertEquals("the frost is back", 0xFFFF0000, frostedAgain.getPixel(50, 50));
     }
 
+    /**
+     * Over the pinned desktop behind the free windows the slab lets the desktop itself show
+     * through, exactly as over live video: the frost and the grain stand down, and the Pane
+     * dim's veil is drawn over the desktop — at 0 nothing at all of the slab stands there.
+     * Tiled is untouched: with no desktop behind it, a dim of 0 keeps the frost it always
+     * kept. Native graphics: the assertions are on drawn pixels.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void paneDimZeroOverThePinnedDesktopSkipsFrostGrainAndVeil() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root = new FrameLayout(activity);
+        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
+        root.addView(backdrop);
+        activity.setContentView(root);
+        root.measure(0, 0);
+        root.layout(0, 0, 100, 100);
+        backdrop.layout(0, 0, 100, 100);
+
+        Bitmap poster = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        android.graphics.Paint red = new android.graphics.Paint();
+        red.setColor(0xFFFF0000);
+        new Canvas(poster).drawRect(0, 0, 100, 100, red);
+        backdrop.setGlass(poster, new Rect(0, 0, 100, 100), android.graphics.Color.TRANSPARENT,
+            new ColorDrawable(0xFF00FF00), 30, 0f, null);
+
+        Bitmap frosted = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        backdrop.draw(new Canvas(frosted));
+        assertEquals("tiled, the frost under its grain covers the pane", 0xFF00FF00,
+            frosted.getPixel(50, 50));
+
+        assertTrue("standing the desktop behind the slab is a change",
+            backdrop.setDesktopBehindPassthrough(true));
+        assertFalse("and restating it is not", backdrop.setDesktopBehindPassthrough(true));
+        assertTrue(backdrop.desktopBehindPassthrough());
+        assertFalse("the video's own passthrough stays out of it", backdrop.videoPassthrough());
+
+        assertEquals("at the default dim only the floored veil stands over the desktop",
+            PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA,
+            android.graphics.Color.alpha(drawnPixel(backdrop)));
+        assertTrue("lowering the dim is a change", backdrop.setPaneDimAlpha(0));
+        assertEquals("at no dim: no veil, no frost and no grain over the desktop", 0,
+            android.graphics.Color.alpha(drawnPixel(backdrop)));
+        assertTrue("the strongest dim is a change", backdrop.setPaneDimAlpha(255));
+        assertEquals("and it darkens only the slab, over the desktop showing through it", 255,
+            android.graphics.Color.alpha(drawnPixel(backdrop)));
+        assertTrue("back to no dim is a change", backdrop.setPaneDimAlpha(0));
+        assertEquals("and the desktop is clear through the slab again", 0,
+            android.graphics.Color.alpha(drawnPixel(backdrop)));
+
+        assertTrue("taking the desktop away is a change",
+            backdrop.setDesktopBehindPassthrough(false));
+        assertEquals("tiled again, a dim of 0 keeps the frost and grain it always kept",
+            0xFF00FF00, drawnPixel(backdrop));
+    }
+
     /** A style answering one measured veil, for the still-wallpaper dim below. */
     private static final class MeasuredVeilStyle implements PaneSurfaceStyle {
         private final int mVeil;

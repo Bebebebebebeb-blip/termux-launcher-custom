@@ -100,6 +100,15 @@ under twenty items; past that, the oldest are re-judged first.
   darkens at any stop — Docked style included, where the joined frame sheet steps aside
   while free windows are on and returns on toggle-off — and the tiled look at the starting
   level is unchanged · pong over adb, with the developer's go-ahead.
+- 2026-12-12 · branch fix/dim-widgets-through · On pong (or the emulator): **Free windows** on
+  with the Home desktop pinned behind them, **Pane dim** at 0, at the starting level and at
+  the strongest, with a transparent-background terminal theme, keyboard up and down · passes
+  when at 0 the desktop widgets are visible through the little windows themselves, not only
+  in the gaps between them (under the Terminal Opacity tint alone — at the default opacity
+  that tint still stands, and at Opacity 0 the view through is fully clear), any dim above 0
+  darkens only the windows over the desktop showing through them while the desktop in the
+  gaps stays undimmed, and back in tiled panes the starting level looks exactly as before ·
+  pong over adb, with the developer's go-ahead.
 - 2026-12-12 · branch feat/build-tiles (feat/livewall-icons + feat/pane-swap combined) · On pong
   with a short H.264 video set on Home and Themed icons on: the video shows through the pane
   glass with text readable at the floored veil, one pane and split, keyboard up and down,
