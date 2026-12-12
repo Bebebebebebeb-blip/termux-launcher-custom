@@ -19,6 +19,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.termux.app.launcher.LauncherAppLauncher;
+import com.termux.app.launcher.PinnedAppsEditor;
+import com.termux.app.launcher.data.LauncherAppDataProvider;
+import com.termux.app.launcher.model.AppRef;
+import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetConfigSheet;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetHost;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetKind;
@@ -66,6 +71,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private final WidgetProviderCatalogLoader catalog;
     private final Host host;
     @NonNull private final BuiltinWidgetHost builtins;
+    @NonNull private final AppTileHost tiles;
     private String liveOrigin;
     private boolean awaitingExternal;
     private int currentPage;
@@ -83,16 +89,19 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                          @NonNull Host host, @NonNull WidgetProviderCatalogLoader catalog) {
         this.pane = pane; this.widgets = widgets; this.host = host; this.catalog = catalog;
         BuiltinWidgetServices.Host builtinHost = host.builtinWidgetHost();
+        BuiltinWidgetHost.StyleSource tileStyleSource = new BuiltinWidgetHost.StyleSource() {
+            @Override @NonNull public BuiltinWidgetStyle.Direction direction() {
+                return host.builtinWidgetDirection();
+            }
+            @Override public boolean glass() { return host.isWidgetSurfaceGlass(); }
+        };
         builtins = new BuiltinWidgetHost(pane.getContext(),
             new BuiltinWidgetServices(pane.getContext(),
                 builtinHost != null ? builtinHost : new InertBuiltinHost()),
-            new BuiltinWidgetHost.StyleSource() {
-                @Override @NonNull public BuiltinWidgetStyle.Direction direction() {
-                    return host.builtinWidgetDirection();
-                }
-                @Override public boolean glass() { return host.isWidgetSurfaceGlass(); }
-            });
+            tileStyleSource);
+        tiles = new AppTileHost(pane.getContext(), tileStyleSource, this::onAppTileTapped);
         pane.grid().setBuiltinFactory(builtins);
+        pane.grid().setTileFactory(tiles);
         catalog.setBuiltinSource(builtins);
         pane.grid().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> onWallLayout());
         pane.grid().bind(widgets); pane.picker().setReducedMotion(host.reducedMotion());
@@ -218,17 +227,19 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     public void onStart() {
         render();
         builtins.services().onHostStart();
+        tiles.onStart();
     }
     /** Draw the pane again from the repository — the layout under it changed without a grid change. */
     public void redraw() { render(); }
     /** The theme, the Look or the widget style setting changed: the built-ins redress. */
-    public void onLookChanged() { builtins.onStyleChanged(); }
+    public void onLookChanged() { builtins.onStyleChanged(); tiles.onStyleChanged(); }
     /** The activity answered a calendar permission request. */
     public void onCalendarPermissionChanged() { builtins.services().onCalendarPermissionChanged(); }
     /** The built-in widgets' services, for the activity to reach a widget's sources. */
     @NonNull public BuiltinWidgetHost builtins() { return builtins; }
     public void onStop() {
         abortCarry(true);
+        tiles.onStop();
         catalog.cancel(); pane.picker().closeImmediate(); dismissPaneMenu();
     }
     public void onPackageOrProfileChanged() {
@@ -262,6 +273,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
     public void destroy() {
         builtins.destroy();
+        tiles.destroy();
         abortCarry(false);
         pane.removeCallbacks(edgeFlip);
         widgets.setListener(null); catalog.cancel(); dismissPaneMenu();
@@ -303,6 +315,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         dismissPaneMenu();
         switch (item) {
             case ADD_WIDGET: openPicker(); break;
+            case ADD_APP_ICON: openAppPicker(); break;
             case EDIT_WIDGETS: menuEditWidgets(); break;
             case REMOVE_PAGE: menuRemovePage(); break;
         }
@@ -359,6 +372,56 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         } else if (editorFocusActive) {
             editorFocusActive = false;
             host.onWidgetEditorClosed();
+        }
+    }
+
+    /**
+     * "Add app icon": the launcher's own app list (the pinned-apps sheet in single-pick mode,
+     * fed by the same catalogue as the drawer and dock), and the picked app becomes a tile.
+     */
+    void openAppPicker() {
+        PinnedAppsEditor.showPicker(pane.getContext(), this::placeAppTile);
+    }
+
+    /** Places {@code entry} as a 1x1 tile at the first free cell of the page on screen. */
+    private void placeAppTile(@NonNull LauncherAppEntry entry) {
+        LauncherWidgetRepository repository = widgets.repository();
+        WidgetGridPlacementPolicy.Result placement = WidgetGridPlacementPolicy.findPlacement(
+            repository.gridDefinition(), repository.recordsOnPage(currentPage), 1, 1);
+        if (placement.outcome != WidgetGridPlacementPolicy.Outcome.PLACED) {
+            pane.showNotice(pane.getContext().getString(R.string.widget_no_room_on_page));
+            return;
+        }
+        LauncherWidgetHostController.AddResult result = widgets.addAppTile(entry.appRef,
+            entry.label, placement.rect, currentPage, repository.revision());
+        if (result == LauncherWidgetHostController.AddResult.NO_SPACE) {
+            pane.showNotice(pane.getContext().getString(R.string.widget_no_room_on_page));
+        } else if (result != LauncherWidgetHostController.AddResult.READY) {
+            pane.showNotice(messageFor(result));
+        }
+        // READY renders through onWidgetRepositoryChanged, like every other arrival.
+    }
+
+    /**
+     * A tile was tapped: resolve its app fresh (it may have been updated, hidden or removed
+     * since placement) and launch it through the launcher's one launch seam. A tile whose app
+     * is gone launches nothing and says so; the tile itself stays until the user removes it in
+     * edit mode, like any widget.
+     */
+    private void onAppTileTapped(int appWidgetId) {
+        LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+        if (record == null || !record.isAppTile()) return;
+        AppRef ref = AppTileModel.parseRef(record.appTileRef);
+        LauncherAppEntry entry = null;
+        if (ref != null) {
+            LauncherAppDataProvider provider =
+                LauncherAppDataProvider.getInstance(pane.getContext());
+            entry = provider.findByRef(ref);
+            if (entry == null) entry = provider.findDefaultByPackage(ref.packageName);
+        }
+        if (entry == null
+            || !LauncherAppLauncher.launchEntry(pane.getContext(), entry)) {
+            pane.showNotice(pane.getContext().getString(R.string.widget_app_unavailable));
         }
     }
 
@@ -658,7 +721,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         int minColumns = 1, minRows = 1;
         int maxColumns = 0, maxRows = 0;
         boolean horizontal = false, vertical = false;
-        if (record.isBuiltin()) {
+        if (record.isAppTile()) {
+            // A tile is offered at 1x1 and is not resized: it moves like any widget (the drag
+            // above), but its icon and label are drawn for one cell, so the resize handles
+            // stay away and the smallest span is the span it has.
+            minColumns = record.cell.columnSpan();
+            minRows = record.cell.rowSpan();
+        } else if (record.isBuiltin()) {
             // Designed at five sizes and drawn at the largest that fits: any size the grid
             // allows down to the smallest design, measured in pixels like an app widget's
             // minimum, so a dense grid cannot squeeze one into a cell its text will not fit.
@@ -702,7 +771,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         overlay.setListener(overlayListener);
         overlay.show(paneBounds(record.cell), horizontal, vertical, editableOutlines(appWidgetId),
-            record.isBuiltin() ? builtins.hasSettings(record) : widgets.canReconfigure(appWidgetId));
+            record.isBuiltin() ? builtins.hasSettings(record)
+                : record.isAppTile() ? false : widgets.canReconfigure(appWidgetId));
         syncEditSession();
         return true;
     }
@@ -1439,6 +1509,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         java.util.Set<Integer> live = new java.util.HashSet<>();
         for (LauncherWidgetRecord record : widgets.repository().records()) live.add(record.appWidgetId);
         builtins.retainOnly(live);
+        tiles.retainOnly(live);
         // A render hides the edit chrome. While a session is open and its widget is still on the
         // page - after a commit, a grid resize from the page's own tab, another widget arriving -
         // the chrome comes straight back at the widget's new bounds, and the host never hears the

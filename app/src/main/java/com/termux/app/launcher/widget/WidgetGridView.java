@@ -41,6 +41,7 @@ public final class WidgetGridView extends ViewGroup {
     @Nullable private Listener listener;
     @NonNull private WidgetGridDefinition definition = WidgetGridDefinition.DEFAULT;
     @Nullable private BuiltinFactory builtinFactory;
+    @Nullable private TileFactory tileFactory;
     @NonNull private List<LauncherWidgetRecord> records = Collections.emptyList();
     private final Map<Integer, WidgetCellView> cells = new HashMap<>();
     private final Map<Integer, Long> committedSizes = new HashMap<>();
@@ -149,6 +150,8 @@ public final class WidgetGridView extends ViewGroup {
                 // The launcher's own view, asked for on every render so a resize or a settings
                 // change reaches the one already on screen.
                 content = builtinFactory == null ? null : builtinFactory.viewFor(record);
+            } else if (record.isAppTile()) {
+                content = tileFactory == null ? null : tileFactory.viewFor(record);
             } else if (record.state == LauncherWidgetRecord.State.ACTIVE && controller != null) {
                 content = controller.createHostView(record.appWidgetId);
             }
@@ -173,6 +176,7 @@ public final class WidgetGridView extends ViewGroup {
         for (int id : stale) {
             cells.remove(id); committedSizes.remove(id); deliveredSizes.remove(id);
             if (id < 0 && builtinFactory != null) builtinFactory.release(id);
+            if (id < 0 && tileFactory != null) tileFactory.release(id);
         }
         requestLayout();
     }
@@ -240,6 +244,16 @@ public final class WidgetGridView extends ViewGroup {
     }
 
     public void setBuiltinFactory(@Nullable BuiltinFactory value) { builtinFactory = value; }
+
+    /** Supplies the views of app-icon tiles; the grid never builds one itself. */
+    public interface TileFactory {
+        /** The live view for {@code record}, brought up to date with its app and label. */
+        @Nullable View viewFor(@NonNull LauncherWidgetRecord record);
+        /** The cell for {@code appWidgetId} left this page; its view may be dropped. */
+        default void release(int appWidgetId) { }
+    }
+
+    public void setTileFactory(@Nullable TileFactory value) { tileFactory = value; }
 
     @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec);

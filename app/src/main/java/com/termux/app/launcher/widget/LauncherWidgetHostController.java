@@ -177,7 +177,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     public AddResult removeWidget(int appWidgetId) {
         LauncherWidgetRecord record = repository.get(appWidgetId);
         if (record == null) return AddResult.IGNORED;
-        if (record.isBuiltin()) {
+        if (record.isBuiltin() || record.isAppTile()) {
             // No platform ID to give back: the record is the whole of it.
             if (!repository.removeRecord(appWidgetId)) {
                 notifyChanged(AddResult.REMOVE_FAILED);
@@ -314,7 +314,8 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         LauncherWidgetRecord record = repository.get(appWidgetId);
         if (record == null || record.state != LauncherWidgetRecord.State.ACTIVE) return false;
         // A built-in widget's settings are the launcher's own sheet; the pane opens it itself.
-        if (record.isBuiltin()) return false;
+        // An app-icon tile has no settings screen at all — its tap launches its app.
+        if (record.isBuiltin() || record.isAppTile()) return false;
         try {
             AppWidgetProviderInfo info = platform.getInfo(appWidgetId);
             if (info == null || !providerMatches(record, info)) return false;
@@ -499,6 +500,24 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         return AddResult.READY;
     }
 
+    /**
+     * Places an app-icon tile for {@code ref}: like {@link #addBuiltin} there is nothing to
+     * allocate, bind or configure, so this is a single durable write and the tile is
+     * {@link AddResult#READY} the moment it returns. {@code label} is the name the app carries
+     * now, kept so the tile still says what it was if the app goes away.
+     */
+    @NonNull
+    public AddResult addAppTile(@NonNull com.termux.app.launcher.model.AppRef ref,
+                                @Nullable String label, @NonNull WidgetCellRect cell, int page,
+                                long expectedRevision) {
+        if (!repository.canReserve(expectedRevision, cell, page)) return AddResult.NO_SPACE;
+        LauncherWidgetRecord record = LauncherWidgetRecord.appTile(
+            repository.allocateTileId(), ref.stableId(), label, cell, page);
+        if (!repository.putRecord(record)) return AddResult.STORAGE_FAILURE;
+        notifyChanged(AddResult.READY);
+        return AddResult.READY;
+    }
+
     /** Replaces a built-in widget's own settings; a no-op for anything else. */
     public boolean updateBuiltinConfig(int appWidgetId, @NonNull Bundle config) {
         LauncherWidgetRecord record = repository.get(appWidgetId);
@@ -510,8 +529,8 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     private AppWidgetHostView doCreateHostView(int appWidgetId) {
         LauncherWidgetRecord record = repository.get(appWidgetId);
         if (record == null || record.state != LauncherWidgetRecord.State.ACTIVE) return null;
-        // A built-in widget is the grid's own view, never a host view.
-        if (record.isBuiltin()) return null;
+        // A built-in widget is the grid's own view, never a host view; an app-icon tile likewise.
+        if (record.isBuiltin() || record.isAppTile()) return null;
         // Every host view is asked for through here, so this is the one place a stale one can be
         // caught whatever brought the render about.
         discardHostViewsBuiltInAnotherMode();
@@ -532,8 +551,9 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         LauncherWidgetRecord record = repository.get(appWidgetId);
         if (record == null || record.state != LauncherWidgetRecord.State.ACTIVE) return false;
         // A built-in widget reads its own size; its options bundle is its settings, not a
-        // size report, and there is no provider process to wake.
-        if (record.isBuiltin()) return false;
+        // size report, and there is no provider process to wake. An app-icon tile is the same:
+        // its bundle is its placed label, and there is nothing to size.
+        if (record.isBuiltin() || record.isAppTile()) return false;
         WidgetSizeOptionsPolicy.Result result = WidgetSizeOptionsPolicy.calculate(record.sizeOptions(),
             widthPx, heightPx, activity.getResources().getDisplayMetrics().density,
             orientation, Build.VERSION.SDK_INT);
@@ -570,11 +590,15 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
 
     public void reconcileProviders() { reconcileProviders(-1); }
 
-    /** The records that are bound to another app's provider: every one but the built-ins. */
+    /**
+     * The records that are bound to another app's provider: every one but the built-ins and the
+     * app-icon tiles, neither of which has a host ID to lose. A wall of tiles alone is therefore
+     * never "lost", however empty the host's allocation snapshot is.
+     */
     @NonNull private List<LauncherWidgetRecord> appWidgetRecords() {
         List<LauncherWidgetRecord> out = new ArrayList<>();
         for (LauncherWidgetRecord record : repository.records()) {
-            if (!record.isBuiltin()) out.add(record);
+            if (!record.isBuiltin() && !record.isAppTile()) out.add(record);
         }
         return out;
     }
@@ -593,8 +617,9 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
             return;
         }
         for (LauncherWidgetRecord record : repository.records()) {
-            // Built-in widgets have no provider to lose and no host ID to reconcile.
-            if (record.isBuiltin()) continue;
+            // Built-in widgets and app-icon tiles have no provider to lose and no host ID to
+            // reconcile.
+            if (record.isBuiltin() || record.isAppTile()) continue;
             AppWidgetProviderInfo info;
             try {
                 info = platform.getInfo(record.appWidgetId);
@@ -713,6 +738,12 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
      * were arranged into mean nothing without them — so the wall goes in one piece, both
      * orientations with it, instead of becoming a page of placeholders the user has to clear by
      * hand. Said once, here, rather than once per widget.
+     *
+     * <p>App-icon tiles are not counted toward the loss (they own no host ID), but the reset
+     * empties the whole wall, tiles included. Preserving tiles alone across a lost-wall reset
+     * is deferred: it needs a repository reset that keeps tile records, and the lost-wall case
+     * (a restore onto another device) is rare enough that losing tiles with the widgets they
+     * sat beside is the documented behaviour for now.</p>
      *
      * @return true when the wall was emptied; false leaves this reconciliation to carry on as
      *     before, so a failed write is retried rather than half-applied.

@@ -7,7 +7,7 @@ import java.util.List;
 
 /** Pure item policy for the pane's empty-surface long-press menu. */
 public final class WidgetPaneMenuPolicy {
-    public enum Item { ADD_WIDGET, EDIT_WIDGETS, REMOVE_PAGE }
+    public enum Item { ADD_WIDGET, ADD_APP_ICON, EDIT_WIDGETS, REMOVE_PAGE }
 
     private WidgetPaneMenuPolicy() {}
 
@@ -22,6 +22,7 @@ public final class WidgetPaneMenuPolicy {
         ArrayList<Item> items = new ArrayList<>();
         if (!widgetsAvailable) return items;
         items.add(Item.ADD_WIDGET);
+        items.add(Item.ADD_APP_ICON);
         if (!currentPageEmpty) items.add(Item.EDIT_WIDGETS);
         if (currentPageEmpty && pageCount > 1) items.add(Item.REMOVE_PAGE);
         return items;

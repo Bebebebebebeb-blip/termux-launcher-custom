@@ -10,6 +10,8 @@
 <resources>
     <string name="widget_add">Add widget</string>
     <string name="widget_empty_hint">Long-press to add widgets</string>
+    <string name="widget_menu_add_app_icon">Add app icon</string>
+    <string name="widget_app_unavailable">That app isn\'t installed any more</string>
     <string name="widget_menu_edit_widgets">Edit widgets</string>
     <string name="widget_menu_remove_page">Remove page</string>
     <string name="widget_unsupported">Widgets aren\'t supported on this device</string>

@@ -96,6 +96,7 @@ final class WidgetPaneMenu {
                                             @NonNull WidgetPaneMenuPolicy.Item item) {
         switch (item) {
             case ADD_WIDGET: return context.getString(R.string.widget_add);
+            case ADD_APP_ICON: return context.getString(R.string.widget_menu_add_app_icon);
             case EDIT_WIDGETS: return context.getString(R.string.widget_menu_edit_widgets);
             case REMOVE_PAGE: return context.getString(R.string.widget_menu_remove_page);
             default: return "";
