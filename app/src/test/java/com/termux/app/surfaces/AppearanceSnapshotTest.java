@@ -140,6 +140,28 @@ public class AppearanceSnapshotTest {
         assertNotEquals(before, AppearanceSnapshot.signatureOf(preferences));
     }
 
+    /** The rendering mode the switch writes: seen by the signature, and put back exactly. */
+    @Test
+    public void theRenderingModeIsSnapshottedAndRestored() {
+        assertEquals(TERMUX_APP.SURFACE_RENDERING_GLASS, preferences.getSurfaceRenderingMode());
+        AppearanceSnapshot entry = AppearanceSnapshot.capture(preferences);
+        String before = AppearanceSnapshot.signatureOf(preferences);
+
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
+        assertNotEquals(before, AppearanceSnapshot.signatureOf(preferences));
+        entry.restore(preferences);
+        assertEquals(TERMUX_APP.SURFACE_RENDERING_GLASS, preferences.getSurfaceRenderingMode());
+        assertEquals(before, AppearanceSnapshot.signatureOf(preferences));
+
+        // And the way back: captured in Material You, a switch to glass undoes to Material You.
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
+        AppearanceSnapshot materialYou = AppearanceSnapshot.capture(preferences);
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_GLASS);
+        materialYou.restore(preferences);
+        assertEquals(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU,
+            preferences.getSurfaceRenderingMode());
+    }
+
     @Test
     public void theSpecularAndDispersionAreSnapshottedAndRestored() {
         AppearanceSnapshot entry = AppearanceSnapshot.capture(preferences);

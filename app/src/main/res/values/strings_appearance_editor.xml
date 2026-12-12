@@ -20,6 +20,10 @@
     <string name="appearance_editor_style_description">Style</string>
     <string name="appearance_editor_style_docked">Docked</string>
     <string name="appearance_editor_style_floating">Floating</string>
+    <!-- The rendering mode switch that stands above the Look slider: glass beside Material You. -->
+    <string name="appearance_editor_rendering_description">Surface</string>
+    <string name="appearance_editor_rendering_glass">Liquid glass</string>
+    <string name="appearance_editor_rendering_material_you">Material You</string>
 
 
     <!-- The elements a tap in the frame selects; row 2's heading and the targets' descriptions. -->

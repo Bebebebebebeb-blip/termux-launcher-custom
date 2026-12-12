@@ -81,6 +81,8 @@ final class AppearanceEditorPanel {
          * accessibility step reports the one stop with it clear.
          */
         void onLookStop(int stop, boolean dragging);
+        /** The rendering mode toggle above the Look slider: true is Material You, false Liquid glass. */
+        default void onRenderingMode(boolean materialYou) {}
         /** Layout mode's Style toggle. */
         void onStyle(boolean floating);
         /** Layout mode's Corners slider, in dp. */
@@ -151,6 +153,7 @@ final class AppearanceEditorPanel {
     /** Icons mode's one row: the content the activity lends (setIconsContent). */
     private final FrameLayout mIconsSlot;
 
+    private final MaterialButtonToggleGroup mRenderingMode;
     private final Slider mLook;
     private final FrameLayout mLookLabels;
     /** What {@link #styleLookLabels} last applied; -1 until it has run. */
@@ -243,6 +246,7 @@ final class AppearanceEditorPanel {
         mAppearanceGroup = root.findViewById(R.id.appearance_editor_appearance_group);
         mLayoutGroup = root.findViewById(R.id.appearance_editor_layout_group);
         mIconsSlot = root.findViewById(R.id.appearance_editor_icons_slot);
+        mRenderingMode = root.findViewById(R.id.appearance_editor_rendering_mode);
         mLook = root.findViewById(R.id.appearance_editor_look);
         mLookLabels = root.findViewById(R.id.appearance_editor_look_labels);
         mRow2 = root.findViewById(R.id.appearance_editor_row2);
@@ -281,13 +285,14 @@ final class AppearanceEditorPanel {
         mKeyRadius = root.findViewById(R.id.layout_editor_key_radius);
         // The groups' members, stated here as well as in the layout: a Group resolves its XML
         // names lazily, and the mode is applied before the panel is ever measured or attached.
-        mAppearanceGroup.setReferencedIds(new int[] {R.id.appearance_editor_look,
-            R.id.appearance_editor_look_labels});
+        mAppearanceGroup.setReferencedIds(new int[] {R.id.appearance_editor_rendering_mode,
+            R.id.appearance_editor_look, R.id.appearance_editor_look_labels});
         mLayoutGroup.setReferencedIds(new int[] {R.id.layout_editor_orientation,
             R.id.appearance_editor_style, R.id.layout_editor_elements, R.id.layout_editor_hidden});
         applyGroups(EditorMode.LOOK);
         applyRow2(false);
         paintSheet();
+        paintSelectedSegments(mRenderingMode);
         paintSelectedSegments(mOrientation);
         paintSelectedSegments(mStyle);
         buildLookLabels();
@@ -713,6 +718,12 @@ final class AppearanceEditorPanel {
                 return;
             mListener.onStyle(checkedId == R.id.appearance_editor_style_floating);
         });
+        mRenderingMode.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (mRestating || !isChecked || mListener == null)
+                return;
+            mListener.onRenderingMode(
+                checkedId == R.id.appearance_editor_rendering_material_you);
+        });
         for (int i = 0; i < mSliders.length; i++) {
             final int column = i;
             mSliders[i].addOnChangeListener((slider, value, fromUser) -> {
@@ -1089,6 +1100,27 @@ final class AppearanceEditorPanel {
             mRestating = false;
         }
         styleLookLabels(stop);
+    }
+
+    /**
+     * Checks the rendering mode toggle's segment, without reporting it: the stored mode at open,
+     * and the mode Undo or Discard puts back, land here. The Looks below keep reading as glass
+     * controls in either mode; switching modes changes no other control in the sheet.
+     */
+    void setRenderingMode(boolean materialYou) {
+        int id = materialYou ? R.id.appearance_editor_rendering_material_you
+            : R.id.appearance_editor_rendering_glass;
+        if (mRenderingMode.getCheckedButtonId() == id)
+            return;
+        mRestating = true;
+        mRenderingMode.check(id);
+        mRestating = false;
+    }
+
+    /** Whether the rendering mode toggle stands on Material You now. */
+    boolean isRenderingMaterialYou() {
+        return mRenderingMode.getCheckedButtonId()
+            == R.id.appearance_editor_rendering_material_you;
     }
 
     /**

@@ -529,6 +529,100 @@ public abstract class AppearanceEditorPanelFitBase {
         assertTrue(((TextView) labels.getChildAt(2)).getTypeface().isBold());
     }
 
+    /**
+     * The rendering mode toggle above the Look slider: two equal text segments across the
+     * content width, each a 48dp target with its whole word (autosized, never ellipsised away),
+     * standing over the slider it dresses.
+     */
+    @Test
+    public void theRenderingModeToggleFits() {
+        mPanel.showAppearanceMode();
+        layOut(mPanel.measureFor(EditorMode.LOOK, mWidthPx));
+        assertFits();
+        View root = mPanel.view();
+        float density = root.getResources().getDisplayMetrics().density;
+        View toggle = root.findViewById(R.id.appearance_editor_rendering_mode);
+        assertEquals(View.VISIBLE, toggle.getVisibility());
+        assertEquals("from the content's start", root.getPaddingLeft(), toggle.getLeft());
+        assertEquals("to the content's end", root.getWidth() - root.getPaddingRight(),
+            toggle.getRight(), 1);
+        MaterialButton glass = root.findViewById(R.id.appearance_editor_rendering_glass);
+        MaterialButton materialYou =
+            root.findViewById(R.id.appearance_editor_rendering_material_you);
+        assertEquals(View.VISIBLE, glass.getVisibility());
+        assertEquals(View.VISIBLE, materialYou.getVisibility());
+        assertEquals("equal segments", glass.getWidth(), materialYou.getWidth(), 1);
+        assertTrue("48dp targets", glass.getHeight() >= Math.round(48 * density));
+        assertTrue("48dp targets", materialYou.getHeight() >= Math.round(48 * density));
+        for (MaterialButton segment : new MaterialButton[] {glass, materialYou}) {
+            assertEquals(segment.getText() + " is one line", 1, segment.getMaxLines());
+            Layout layout = segment.getLayout();
+            assertNotNull(segment.getText() + " has a layout", layout);
+            assertEquals("\"" + segment.getText() + "\" is whole", 0,
+                layout.getEllipsisCount(layout.getLineCount() - 1));
+        }
+        View look = root.findViewById(R.id.appearance_editor_look);
+        assertTrue("the toggle stands over the Look slider",
+            toggle.getBottom() <= look.getTop());
+        // The other pages do not carry it: the Appearance group is gone there.
+        mPanel.showLayoutMode();
+        assertEquals(View.GONE, toggle.getVisibility());
+        mPanel.showAppearanceMode();
+        assertEquals(View.VISIBLE, toggle.getVisibility());
+    }
+
+    /**
+     * Restating the rendering mode from the stored value (at open, after Undo) reports nothing;
+     * checking the other segment reports the mode once, as the user's.
+     */
+    @Test
+    public void restatingTheRenderingModeReportsNothing() {
+        java.util.List<Boolean> reported = new java.util.ArrayList<>();
+        mPanel.setListener(new AppearanceEditorPanel.Listener() {
+            @Override public void onLookStop(int stop, boolean dragging) {
+            }
+
+            @Override public void onRenderingMode(boolean materialYou) {
+                reported.add(materialYou);
+            }
+
+            @Override public void onStyle(boolean floating) {
+            }
+
+            @Override public void onCorners(int value, boolean dragging) {
+            }
+
+            @Override public void onMargin(int value, boolean dragging) {
+            }
+
+            @Override public void onSlider(AppearanceLooks.Control control, int value,
+                                           boolean dragging) {
+            }
+
+            @Override public void onSliderReleased() {
+            }
+
+            @Override public void onDoor(AppearanceLooks.Door door, View anchor) {
+            }
+
+            @Override public void onTrailStyle(String id) {
+            }
+
+            @Override public void onRetroEffect(String id) {
+            }
+        });
+        mPanel.setRenderingMode(true);
+        assertTrue("the toggle shows Material You", mPanel.isRenderingMaterialYou());
+        assertEquals("a restatement is not the user's tap", 0, reported.size());
+
+        View root = mPanel.view();
+        ((com.google.android.material.button.MaterialButtonToggleGroup) root.findViewById(
+            R.id.appearance_editor_rendering_mode))
+            .check(R.id.appearance_editor_rendering_glass);
+        assertEquals(java.util.Collections.singletonList(false), reported);
+        assertFalse("the toggle shows Liquid glass", mPanel.isRenderingMaterialYou());
+    }
+
     @Test
     public void orientationAndStyleKeepTheOriginalBoundedSegmentStyle() {
         View root = mPanel.view();

@@ -27,9 +27,11 @@
      up (appearance_page_frame, AppearanceEditorPage), and Undo and Done are the bar's end actions,
      so the sheet starts at its first row and has no top padding.
 
-     Appearance rows. Row A: the Look slider, a label centred under each of its five stops (placed
-     in code: the stops sit inside the slider's track padding, so equal-width labels would drift
-     off them). Row B (the Custom stop only): a heading row, 48dp tall, then up to six vertical
+     Appearance rows. Row A: the rendering mode toggle (Liquid glass | Material You, two equal
+     48dp text segments; the mode every Look below dresses, written live like every other control
+     and covered by the one Undo), then the Look slider, a label centred under each of its five
+     stops (placed in code: the stops sit inside the slider's track padding, so equal-width
+     labels would drift off them). Row B (the Custom stop only): a heading row, 48dp tall, then up to six vertical
      Material 3 sliders (LegendSlider, 28dp track, the legend beside it) in equal columns.
      The heading is the selection's name ("All surfaces" for nothing tapped) and leads the row;
      the buttons the selection has follow it (Keyboard theme; Clock; the global set's Hue pill,
@@ -74,8 +76,8 @@
          centred on the slider: the row's own 64.
 
      Heights, dp, without the navigation inset (the controller adds it to the bottom padding):
-       Appearance: Row A (slider 48 + labels 16 = 64) + 8
-                   + Row B (heading row 48 + 8 + sliders 168 = 224) + 16 = 312 (Row A alone: 80).
+       Appearance: Row A (rendering toggle 48 + 8 + slider 48 + labels 16 = 120) + 8
+                   + Row B (heading row 48 + 8 + sliders 168 = 224) + 16 = 368 (Row A alone: 136).
        Layout:     Row A 48 + 8 + Row B (label 16 + slider 48 = 64) + 16 = 136.
      The controller uses the measured heights, not these numbers. -->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -109,10 +111,57 @@
 
     <!-- ============================================================ Appearance mode -->
 
+    <!-- The rendering mode: which paint dresses the surfaces, glass or Material You. It stands
+         above the Look slider because the Looks are looks within glass mode; the toggle takes
+         the full content width in two equal segments, each minWidth 0 with autosizing text and
+         one ellipsised line, so Large text shrinks the words rather than pushing the row out. -->
+    <com.google.android.material.button.MaterialButtonToggleGroup
+        android:id="@+id/appearance_editor_rendering_mode"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/appearance_editor_rendering_description"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:selectionRequired="true"
+        app:singleSelection="true">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/appearance_editor_rendering_glass"
+            style="@style/Widget.Termux.Button.Segment"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:text="@string/appearance_editor_rendering_glass"
+            app:autoSizeMaxTextSize="14sp"
+            app:autoSizeMinTextSize="10sp"
+            app:autoSizeStepGranularity="1sp"
+            app:autoSizeTextType="uniform" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/appearance_editor_rendering_material_you"
+            style="@style/Widget.Termux.Button.Segment"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:text="@string/appearance_editor_rendering_material_you"
+            app:autoSizeMaxTextSize="14sp"
+            app:autoSizeMinTextSize="10sp"
+            app:autoSizeStepGranularity="1sp"
+            app:autoSizeTextType="uniform" />
+    </com.google.android.material.button.MaterialButtonToggleGroup>
+
     <com.google.android.material.slider.Slider
         android:id="@+id/appearance_editor_look"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
         android:contentDescription="@string/appearance_editor_look_description"
         android:stepSize="1"
         android:value="4"
@@ -121,7 +170,7 @@
         app:labelBehavior="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/appearance_editor_rendering_mode"
         app:tickVisibilityMode="hidden" />
 
     <!-- One label per stop, centred under it in code. -->
@@ -423,7 +472,7 @@
         android:id="@+id/appearance_editor_appearance_group"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        app:constraint_referenced_ids="appearance_editor_look,appearance_editor_look_labels" />
+        app:constraint_referenced_ids="appearance_editor_rendering_mode,appearance_editor_look,appearance_editor_look_labels" />
 
     <!-- ================================================================ Layout mode -->
 

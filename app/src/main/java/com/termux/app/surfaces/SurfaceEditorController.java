@@ -41,6 +41,7 @@ import com.termux.app.ReducedMotion;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.termux.KeyboardColorSchemeFragment;
 import com.termux.app.chrome.GlassMotion;
+import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.fragments.settings.LayoutCanvasView;
 import com.termux.app.layouteditor.EditorM3;
 import com.termux.app.layouteditor.LayoutEditorController;
@@ -1879,6 +1880,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         if (panel == null || prefs == null)
             return;
         panel.setStop(mStop);
+        panel.setRenderingMode(MaterialYouSurface.isMaterialYou(prefs));
         panel.setFloating(mHost.isFloatingDock());
         syncLayoutControls();
         switch (AppearanceLooks.rowFor(mStop, mTarget)) {
@@ -2130,6 +2132,29 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             // The canvas is told the new Style and morphs from the shape it stood in to the new
             // one (or jumps, with reduced motion).
             syncLayoutCanvas();
+            syncDirty();
+        }
+
+        /**
+         * The rendering mode switch, above the Look slider. Like Style it writes through live and
+         * re-dresses whole, so the frame previews the other paint at once; the entry snapshot
+         * carries the mode, so Undo and Discard put it back and it counts as unsaved changes.
+         * The Looks and sliders keep their values either way: glass remembers where it was left
+         * while Material You is showing, and no other control is disabled.
+         */
+        @Override public void onRenderingMode(boolean materialYou) {
+            TermuxAppSharedPreferences prefs = prefs();
+            if (prefs == null)
+                return;
+            String mode = materialYou ? TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU
+                : TERMUX_APP.SURFACE_RENDERING_GLASS;
+            if (mode.equals(prefs.getSurfaceRenderingMode()))
+                return;
+            prefs.setSurfaceRenderingMode(mode);
+            // The same dress a launch gives, as for Style: nothing decided under the old mode is
+            // carried over, and every dock-path rebuild reads the mode fresh from the factory.
+            mHost.redressChrome();
+            applyStructuralPreview();
             syncDirty();
         }
 
