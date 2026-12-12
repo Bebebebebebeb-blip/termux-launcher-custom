@@ -30,10 +30,14 @@ The Wallpaper tab has a **Lock screen** card and a **Home screen** card.
   Appearance.
 - Recent photos stay in a strip for quick reuse.
 - Set Lock to **Same as Home** to have it follow Home.
-- **Live video** appears on the Home card only: tap it, pick a video, and it becomes Home's
-  moving wallpaper at once, with no preview to confirm. The line under it says whether one is
-  set. If the phone cannot play the video, a still frame from it stands in its place as the
-  picture. Setting a photo replaces the video again.
+- **Live video** is on the Home card: tap it, pick a video, and it becomes Home's moving
+  wallpaper at once, with no preview to confirm. The line under it says whether one is set.
+  If the phone cannot play the video, a still frame from it stands in its place as the
+  picture. Setting a photo replaces the video again. The theme picker's **Live video** card
+  does the same thing without opening Appearance: it stands second, after **random**, its
+  line underneath says whether a video is already set on Home, and choosing it opens the
+  same video chooser (searching the picker for "live" or "video" finds it). Closing that
+  chooser without picking changes nothing.
 - If another app set your lock-screen wallpaper, applying Home leaves it alone.
 
 **Done** puts Home's picture on Home and Lock's on Lock. Scripts can do the same with

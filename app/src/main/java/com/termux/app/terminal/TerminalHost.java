@@ -524,6 +524,12 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     default void openThemePicker() {}
 
+    /**
+     * The theme picker's Live video card was chosen: run the system video picker for Home.
+     * The dialog has already dismissed itself; a cancel in the picker changes nothing.
+     */
+    default void pickLiveVideoForThemePicker() {}
+
     boolean toggleWallpaperMode();
 
     boolean isWallpaperModeEnabled();

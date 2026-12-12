@@ -13,6 +13,15 @@ over; an item two releases old is re-judged and dropped if nothing rides on it. 
 under twenty items; past that, the oldest are re-judged first.
 
 ## Agent
+- 2026-12-12 · branch feat/theme-livevideo · On pong (or the emulator): open the theme picker
+  (`theme.pick`, e.g. the developer's Ctrl+Alt+T bind) · passes when a **Live video** card
+  stands second, after **random**, saying under its name whether a video is set on Home;
+  typing `live` (and `video`) leaves it standing; choosing it by tap and by arrow keys +
+  Enter dismisses the picker, opens the system video chooser, and a picked short mp4 plays
+  on Home at once with the terminal back in front and no Appearance surface reopened;
+  cancelling the chooser changes nothing; Esc still closes the picker; the same with the
+  keyboard up and down, in Liquid glass and in Material You · pong over adb, with the
+  developer's go-ahead.
 - 2026-12-12 · branch feat/m3-expressive · On the emulator or pong: Appearance editor, flip
   Surface to **Material You** — the dock repaints flat tonal at once (Docked square,
   Floating a rounded card), the preview follows live, Done keeps it, and Undo/Discard bring

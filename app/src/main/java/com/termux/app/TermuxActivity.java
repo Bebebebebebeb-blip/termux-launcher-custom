@@ -1480,6 +1480,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * choice when the pick landed.
      */
     @Nullable private com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState mWallpaperVideoReturn;
+    /**
+     * The live video pick was opened with no {@link #mWallpaperVideoReturn} to come back to —
+     * the theme picker's over the terminal — so its end reopens no surface. Distinct from a
+     * return state lost to a recreate, whose landed pick still reopens the Overview from the
+     * stored choice, as it always has. Like the return state, not saved across a recreate.
+     */
+    private boolean mLiveVideoReturnToTerminal;
     /** The help screen, launched for its result: what the reader asked the launcher to do. */
     @Nullable private ActivityResultLauncher<android.content.Intent> mHelpScreenLauncher;
     /** The page the reader was on when they asked, so closing the overlay lands them back on it. */
@@ -15176,13 +15183,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The Overview's Live video: the system document picker for a video. A pick applies to
-     * Home at once, through {@code WallpaperSlots.applyLiveVideo} (the same poster-plus-video
-     * set {@code launcherctl wallpaper set} runs); a cancel or a failed pick changes nothing.
+     * The Live video pick: the system document picker for a video. A pick applies to Home at
+     * once, through {@code WallpaperSlots.applyLiveVideo} (the same poster-plus-video set
+     * {@code launcherctl wallpaper set} runs); a cancel or a failed pick changes nothing.
+     * {@code back} is where the pick returns to: the Overview's state, or null when the theme
+     * picker opened it over the terminal and there is no surface to reopen.
      */
     private void launchLiveVideoPicker(
             @Nullable com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState back) {
         mWallpaperVideoReturn = back;
+        mLiveVideoReturnToTerminal = back == null;
         if (mLiveVideoPickerLauncher == null) {
             showToast(getString(R.string.wallpaper_picker_live_video_failed), true);
             returnFromLiveVideoPick(false);
@@ -15192,7 +15202,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.chrome.wallpaper.LiveVideoDocument.mimeTypes());
     }
 
-    /** The picked video landed (or not): dress the launcher in place, then reopen the Overview. */
+    /** The picked video landed (or not): dress the launcher in place, then return (see below). */
     private void handleLiveVideoPick(@NonNull Uri uri) {
         com.termux.app.chrome.wallpaper.WallpaperSlots.applyLiveVideo(this, uri, (ok, error) -> {
             if (!ok) {
@@ -15211,11 +15221,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The live video pick ended: open the Appearance surface on its Overview again. A landed
      * pick (applied at once, behind the closed surface) comes back centred on Home holding
      * the stored choice, its poster; anything else comes back exactly where the page left it.
+     * With no {@code back} (the theme picker opened the pick over the terminal, marked by
+     * {@link #mLiveVideoReturnToTerminal}) there is no surface to reopen and nowhere to return
+     * to: a landed pick has already dressed the launcher in place in
+     * {@link #handleLiveVideoPick}, a cancel or failure changed nothing, and either way the
+     * terminal is simply still there. A {@code back} lost to a recreate is not that case: it
+     * keeps the reconstruction below, a landed pick reopening the Overview on the stored Home.
      */
     private void returnFromLiveVideoPick(boolean applied) {
         com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState back = mWallpaperVideoReturn;
+        boolean toTerminal = mLiveVideoReturnToTerminal;
         mWallpaperVideoReturn = null;
+        mLiveVideoReturnToTerminal = false;
         if (isFinishing() || isDestroyed()) return;
+        if (toTerminal) return;
         com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState restore = back;
         if (applied) {
             com.termux.app.chrome.wallpaper.WallpaperSlots.State stored =
@@ -25674,7 +25693,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void openThemePicker() {
-            com.termux.app.themes.ThemePickerDialog.show(TermuxActivity.this);
+            com.termux.app.themes.ThemePickerDialog.show(TermuxActivity.this, this);
+        }
+
+        @Override public void pickLiveVideoForThemePicker() {
+            // No page to come back to: the picker opened over the terminal, so the pick (or
+            // its cancel) lands here and the launcher simply stays where it was.
+            launchLiveVideoPicker(null);
         }
 
         @Override public boolean toggleWallpaperMode() {
