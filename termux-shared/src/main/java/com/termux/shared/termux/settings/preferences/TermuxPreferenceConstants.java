@@ -698,6 +698,13 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_APP_LAUNCHER_BW_ICONS = false;
 
         /**
+         * Defines the key for app launcher themed icons: icons tinted with the current theme.
+         */
+        public static final String KEY_APP_LAUNCHER_THEMED_ICONS = "app_launcher_themed_icons";
+
+        public static final boolean DEFAULT_APP_LAUNCHER_THEMED_ICONS = false;
+
+        /**
          * Defines the selected launcher icon-pack package.
          */
         public static final String KEY_APP_LAUNCHER_ICON_PACK_PACKAGE = "app_launcher_icon_pack_package";

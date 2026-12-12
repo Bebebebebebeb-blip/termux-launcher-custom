@@ -2419,6 +2419,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTermuxTerminalViewClient != null)
             mTermuxTerminalViewClient.onResume();
         refreshLauncherIconsIfPreferencesChanged();
+        // A wallpaper changed while we were stopped never reached the colours listener's visible
+        // branch; re-resolving the themed-icon tint here is a compare that stands down when the
+        // palette has not moved.
+        if (mSuggestionBarView != null) mSuggestionBarView.refreshThemedIconTint();
         maybeRecoverFromEmptySession("onResume");
         if (!transientPause) {
             // If compatibility mode was just enabled, drop any active split back to a single pane.
@@ -4192,6 +4196,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     mInAppKeyboard.refreshMaterialPalette();
                 }
                 mChrome.requestSync(ChromeRenderer.SCOPE_BACKDROPS | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+                // Themed icons follow the same palette move: the dock re-resolves its tint and
+                // stands down when the resolved colour has not actually changed.
+                if (mSuggestionBarView != null) {
+                    mSuggestionBarView.refreshThemedIconTint();
+                }
             };
             wallpaperManager.addOnColorsChangedListener(mWallpaperColorsChangedListener, mAccessoryRenderHandler);
         } catch (Exception e) {
@@ -10643,6 +10652,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mSuggestionBarView.setDefaultButtons(new ArrayList<>());
         mSuggestionBarView.setTextSize(10f);
         mSuggestionBarView.setBandW(mPreferences.isAppLauncherBwIconsEnabled());
+        mSuggestionBarView.setThemedIconsEnabled(mPreferences.isAppLauncherThemedIconsEnabled());
         applySuggestionBarSurfaceStyling();
         mSuggestionBarView.setNotificationBadgesEnabled(mPreferences.isAppLauncherNotificationDotsEnabled());
         boolean rowHapticsEnabled = mPreferences.isAppLauncherRowHapticsEnabled();
@@ -10708,6 +10718,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         signature = (31 * signature) + stringSignature(mPreferences.getAppLauncherIconPackPackage());
         signature = (31 * signature) + stringSignature(mPreferences.getAppLauncherPinnedIconPackPackage());
         signature = (31 * signature) + (mPreferences.isAppLauncherBwIconsEnabled() ? 1 : 0);
+        signature = (31 * signature) + (mPreferences.isAppLauncherThemedIconsEnabled() ? 1 : 0);
         return signature;
     }
 

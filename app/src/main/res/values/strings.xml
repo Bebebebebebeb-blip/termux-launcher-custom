@@ -190,6 +190,7 @@
     <string name="settings_wallpaper_alignment_summary">Line up the wallpaper behind the launcher surfaces with the one on your screen.</string>
     <string name="settings_icon_appearance_header">Icon appearance</string>
     <string name="settings_icon_appearance_title">Monochrome icons</string>
+    <string name="settings_themed_icons_title">Themed icons</string>
     <string name="settings_icon_pack_title">Icon pack</string>
     <string name="settings_pinned_icon_pack_title">Pinned-app icon pack</string>
     <string name="settings_keyboard_look_header">Keyboard look</string>
@@ -1982,6 +1983,7 @@
             <!-- App Launcher Category -->
 
                 <string name="termux_app_launcher_bw_icons_summary">Render app icons in grayscale.</string>
+                <string name="termux_app_launcher_themed_icons_summary">Tint app icons with your current colours.</string>
                 <string name="termux_app_launcher_icon_pack_summary">Use icons from an installed launcher icon pack.</string>
                 <string name="termux_app_launcher_pinned_icon_pack_summary">Optional override for pinned apps. Otherwise they use the global icon pack.</string>
                 <string name="termux_app_launcher_notification_dots_summary">Show a dot on apps with active notifications.</string>
