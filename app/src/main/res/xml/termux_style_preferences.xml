@@ -84,6 +84,11 @@
             app:title="@string/settings_icon_appearance_title"
             app:summary="@string/termux_app_launcher_bw_icons_summary"
             android:defaultValue="false" />
+        <SwitchPreferenceCompat
+            app:key="app_launcher_themed_icons"
+            app:title="@string/settings_themed_icons_title"
+            app:summary="@string/termux_app_launcher_themed_icons_summary"
+            android:defaultValue="false" />
         <Preference
             app:key="app_launcher_icon_pack_package"
             app:icon="@drawable/ic_symbol_grid_view"

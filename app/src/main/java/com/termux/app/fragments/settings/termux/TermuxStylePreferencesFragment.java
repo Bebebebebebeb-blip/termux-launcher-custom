@@ -440,6 +440,10 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 mPreferences.setAppLauncherBwIconsEnabled(value);
                 scheduleTermuxActivityStylingSync(false);
                 break;
+            case "app_launcher_themed_icons":
+                mPreferences.setAppLauncherThemedIconsEnabled(value);
+                scheduleTermuxActivityStylingSync(false);
+                break;
             case "show_in_recents_when_not_default":
                 mPreferences.setShowInRecentsWhenNotDefaultEnabled(value);
                 break;
@@ -511,6 +515,8 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 return mPreferences.isFancierGlassMotionLightEnabled();
             case "app_launcher_bw_icons":
                 return mPreferences.isAppLauncherBwIconsEnabled();
+            case "app_launcher_themed_icons":
+                return mPreferences.isAppLauncherThemedIconsEnabled();
             case "show_in_recents_when_not_default":
                 return mPreferences.isShowInRecentsWhenNotDefaultEnabled();
             case "app_launcher_display_app_names":

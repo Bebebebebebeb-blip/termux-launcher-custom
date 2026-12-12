@@ -13,6 +13,17 @@ over; an item two releases old is re-judged and dropped if nothing rides on it. 
 under twenty items; past that, the oldest are re-judged first.
 
 ## Agent
+- 2026-12-12 · commits "feat(icons): tint rendered icons from the theme primary" and "feat(icons):
+  themed icons follow the current colours" · On pong (Android 16, so monochrome layers exist):
+  Settings › Icon appearance › Themed icons on: dock and drawer icons take the current palette's
+  colour, stay recognisable, and keep their shadow, clone/Linux badges and size in both dock
+  styles with the keyboard up and down; an app that ships a monochrome layer shows its glyph solid
+  in the colour, an app without one shows its artwork tinted; changing the wallpaper (Material
+  You), switching wallpaper colours off for a Termux:Styling scheme, and a light/dark flip each
+  retint the icons without a restart, and scrolling the drawer retints each row once; Themed icons
+  off restores the stock artwork at once; `scripts/perf-baseline.sh memory` before and after the
+  toggle shows no budget moved (reasoned from the code: the same rendered bitmaps, the raw store
+  untouched) · pong over adb, with the developer's go-ahead.
 - 2026-11-01 · rel/1.2.2 backport · Seen on emulator tl16 2026-11-01: fresh 1.2.1 to 1.2.2 upgrade,
   Nix fresh bootstrap, segmented pills, dock hold and unpin, drawer folder pull, hardware keys in
   search, punctuation-free selection. Still owed: two extra-key pages turn one page per swipe;
@@ -420,6 +431,13 @@ under twenty items; past that, the oldest are re-judged first.
   read that as the bug.)
 
 ## Developer
+### Themed icons taste (12-12)
+- 2026-12-12 · commit "feat(icons): themed icons follow the current colours" · Taste on pong with
+  Themed icons on: apps without a monochrome layer are their screened artwork mapped into the
+  palette, which can turn a white-plated icon into a pale tinted plate — judge at arm's length
+  whether the drawer still reads app by app, and whether the solid monochrome glyphs sit well
+  beside them · pong, by hand.
+
 ### Hardware keyboard shortcuts (10-25)
 - 2026-10-23 · #148 (commit "fix(keys): Ctrl+Shift+V pastes…") · a Bluetooth keyboard on the
   Surface: copy text in another app, Ctrl+Shift+V in a terminal window pastes it (confirmation

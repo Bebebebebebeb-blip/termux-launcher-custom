@@ -107,7 +107,11 @@ opens the Appearance editor above. Below that it holds:
 - **Wallpaper parallax**: the wallpaper pans a little as the places slide. Needs a wallpaper set
   through the launcher's picker; off in landscape and with animations off.
 - **Wallpaper alignment**: lines up the wallpaper behind the surfaces with the one on your screen.
-- **Monochrome icons**, **Icon pack** and **Pinned-app icon pack**.
+- **Monochrome icons**, **Themed icons**, **Icon pack** and **Pinned-app icon pack**. Themed icons
+  tint app icons with the current colours — the wallpaper palette, or your own scheme when
+  wallpaper colors are off — and follow it when the colours change. Icons that ship a monochrome
+  layer for Android's themed icons are drawn from it; the rest keep their artwork's shading mapped
+  into the palette.
 - **Keyboard look**: **Surface style** (opens Appearance) and **Keyboard theme**.
 
 ## Tools that follow the terminal colours

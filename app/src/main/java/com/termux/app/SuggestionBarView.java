@@ -255,6 +255,7 @@ public final class SuggestionBarView extends GridLayout
     private boolean vertical = false;
     private float textSize = 12f;
     private boolean bandW = false;
+    private boolean themedIconsEnabled = false;
     @Nullable private ColorFilter appIconColorFilter;
     /**
      * The rendered-icon subsystem: harmonized artwork shared with the drawer, budgeted in bytes.
@@ -991,6 +992,38 @@ public final class SuggestionBarView extends GridLayout
         this.bandW = bandW;
         updateAppIconColorFilter();
         lastSurfaceRenderSignature = 0;
+    }
+
+    /**
+     * Whether rendered icons are tinted with the theme, applied beside {@link #setBandW}: the
+     * grayscale filter and the tint are separate treatments (a viewer asking for both gets the
+     * tint grayed, which is the grayscale they asked for), so neither setter overrides the other.
+     * Re-resolves on every call rather than only on a change, because the theme behind the same
+     * setting can move — a scheme reload or a night flip — and only the cache can say whether
+     * the tint actually moved.
+     */
+    public void setThemedIconsEnabled(boolean themedIconsEnabled) {
+        this.themedIconsEnabled = themedIconsEnabled;
+        refreshThemedIconTint();
+    }
+
+    /**
+     * Re-resolves the theme's primary colour in this view's theme and hands it to the rendered
+     * cache. Resolution goes through {@code colorPrimary}, which the activity's theme already
+     * points at whichever palette is driving the chrome — wallpaper colours or the terminal
+     * scheme — so no palette is read here. A tint restated unchanged is free; a moved tint drops
+     * only the rendered cache (the raw artwork in the store did not change) and rebinds what is
+     * showing, leaving everything off screen to render on its next bind.
+     */
+    public void refreshThemedIconTint() {
+        int tint = themedIconsEnabled
+            ? MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary,
+                ContextCompat.getColor(getContext(), R.color.termux_primary))
+            : 0;
+        if (!iconCache.setThemedTint(themedIconsEnabled, tint)) return;
+        invalidateRenderedIconCaches();
+        lastSurfaceRenderSignature = 0;
+        scheduleCatalogRefreshRender();
     }
 
     private void updateAppIconColorFilter() {
@@ -3488,6 +3521,7 @@ public final class SuggestionBarView extends GridLayout
         signature = (31 * signature) + (azPreview ? 1 : 0);
         signature = (31 * signature) + (pinnedSurface ? 1 : 0);
         signature = (31 * signature) + (bandW ? 1 : 0);
+        signature = (31 * signature) + iconCache.themedToken().hashCode();
         signature = (31 * signature) + DockIconCache.RENDER_PIPELINE_VERSION;
         signature = (31 * signature) + Float.floatToIntBits(iconScale);
         // The axis, and the row height only while there is a row: the dock keeps pushing its own
