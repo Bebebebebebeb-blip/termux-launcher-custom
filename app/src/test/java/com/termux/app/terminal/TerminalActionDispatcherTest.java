@@ -854,7 +854,8 @@ public class TerminalActionDispatcherTest {
             },
             new FrameLayout(RuntimeEnvironment.getApplication()),
             LayoutInflater.from(RuntimeEnvironment.getApplication()));
-        FakeTerminalHost host = new FakeTerminalHost() {
+        FakeTerminalHost host = new FakeTerminalHost(FakeTerminalHost.testContext(),
+            FakeTerminalHost.testProperties()) {
             @Override public TerminalPaneController paneController() { return controller; }
         };
         attachedHost = host;
