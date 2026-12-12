@@ -220,6 +220,9 @@ public class PaneWallControllerTest {
         controller.attachWidgetsPage(LayoutInflater.from(activity));
         assertTrue(controller.setDesktopPinned(true));
 
+        // Display off too: its place also survives terminal-only (availablePages keeps it),
+        // and this test's singleton assertion is about the terminal being all that is left.
+        host.display = false;
         host.terminalOnly = true;
         controller.refreshPages();
         assertFalse("the mode switch takes the pin off", controller.isDesktopPinned());

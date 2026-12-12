@@ -451,12 +451,18 @@ public final class PaneWallLayout extends ViewGroup {
      * <p>The Terminal page stays {@code VISIBLE} even off screen (see {@link #applyPagePositions}),
      * so this reads its translation alone for it; the two-part check below still answers correctly
      * for it too, since an off-screen Terminal page's translation is never inside the width either.
+     *
+     * <p>The pinned Widgets desktop is the one page that is on screen without being one of the
+     * wall's places: built only to stand behind the free windows, it is not in {@code mPages}, yet
+     * while the pin stands its pixels show in the gaps, so it answers from the same pixel check.
      */
     public boolean isPageOnScreen(@NonNull PaneWallPage page) {
         View view = mPageViews.get(page);
-        if (view == null || !mPages.contains(page)) return false;
+        if (view == null) return false;
+        boolean pinnedDesktop = page == PaneWallPage.WIDGETS && isDesktopPinned();
+        if (!mPages.contains(page) && !pinnedDesktop) return false;
         int width = getWidth();
-        if (width <= 0) return page == mCurrent;
+        if (width <= 0) return pinnedDesktop || page == mCurrent;
         return view.getVisibility() == VISIBLE && Math.abs(view.getTranslationX()) < width;
     }
 
