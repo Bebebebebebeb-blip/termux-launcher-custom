@@ -151,6 +151,7 @@ public final class TerminalActionDispatcher {
     /** Most bytes one pane.write may type; a paste, not a file transfer. */
     static final int PANE_WRITE_MAX_BYTES = 16 * 1024;
     public static final String TOOL_PANE_TOGGLE_FLOAT = "pane.toggle_float";
+    public static final String TOOL_PANE_TOGGLE_FREE_WINDOWS = "pane.toggle_free_windows";
     public static final String TOOL_WINDOW_NEW = "window.new";
     public static final String TOOL_WINDOW_CLOSE = "window.close";
     public static final String TOOL_WINDOW_NEXT = "window.next";
@@ -338,6 +339,7 @@ public final class TerminalActionDispatcher {
             case TOOL_WALL_DISPLAY:
             case TOOL_MOUSE_TOGGLE:
             case TOOL_PANE_TOGGLE_FLOAT:
+            case TOOL_PANE_TOGGLE_FREE_WINDOWS:
             case TOOL_PANE_OPEN:
             case TOOL_PANE_LIST:
             case TOOL_PANE_FOCUS:
@@ -1095,6 +1097,13 @@ public final class TerminalActionDispatcher {
                         default:
                             return noSession(toolName);
                     }
+                }
+                case TOOL_PANE_TOGGLE_FREE_WINDOWS: {
+                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
+                    TerminalPaneController controller = host.paneController();
+                    if (controller == null) return noSession(toolName);
+                    boolean free = controller.toggleFreeWindows();
+                    return ok().put("free", free).put("mode", free ? "free" : "tiled");
                 }
                 case TOOL_TERMINAL_TOGGLE_SCRATCHPAD: {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();

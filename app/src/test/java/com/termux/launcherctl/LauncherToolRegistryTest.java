@@ -49,6 +49,7 @@ public class LauncherToolRegistryTest {
             "window.next", "window.previous", "session.new", "session.next", "session.previous",
             "session.close_current", "session.browser", "session.panel", "session.clone_current",
             "pane.equalize", "pane.rotate", "pane.next_layout", "pane.toggle_float",
+            "pane.toggle_free_windows",
             "terminal.toggle_scratchpad", "workspace.picker", "workspace.save_prompt",
             "extrakeys.edit", "pane.layout", "pane.move_to_edge", "wall.go"};
         for (String name : terminalTools) {
@@ -68,8 +69,9 @@ public class LauncherToolRegistryTest {
         // value rather than as a prompt, and by app.open_help, the command palette's door to help,
         // and by keyboard.clipboard, the keyboard's clipboard panel on a key or a chord, and by
         // keyboard.toggle_enabled, which turns the keyboard off so a tap no longer raises it, and by
-        // voice.dictate, the Dictate key that starts a dictation on any place.
-        assertEquals(85, registry.getUiTools().size());
+        // voice.dictate, the Dictate key that starts a dictation on any place, and finally by
+        // pane.toggle_free_windows, which switches the window between free windows and tiles.
+        assertEquals(86, registry.getUiTools().size());
     }
 
     @Test

@@ -24211,6 +24211,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneController.setDefaultLayoutPolicy(getPreferences().isDwindleDefaultLayoutEnabled()
             ? com.termux.app.terminal.TerminalPaneController.LAYOUT_DWINDLE : null);
         mPaneController.setFocusGrowEnabled(getPreferences().isFocusedPaneGrowsEnabled());
+        mPaneController.setFreeWindowsEnabled(getPreferences().isFreeWindowModeEnabled());
     }
 
     /** Split the focused pane along its longer side (Ctrl+Alt+Enter): a new terminal, no axis asked. */
@@ -24687,6 +24688,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     : R.string.pane_controls_auto_tiling_off_title),
                 getString(enabled ? R.string.pane_controls_auto_tiling_on_sub
                     : R.string.pane_controls_auto_tiling_off_sub), false);
+        }
+
+        @Override public void onFreeWindowsChanged(boolean enabled) {
+            if (getPreferences() == null) return;
+            getPreferences().setPaneWindowMode(enabled
+                ? TermuxPreferenceConstants.TERMUX_APP.PANE_WINDOW_MODE_FREE
+                : TermuxPreferenceConstants.TERMUX_APP.PANE_WINDOW_MODE_TILED);
+            AppNotice.show(TermuxActivity.this, AppNoticeItem.Kind.INFO, "\uDB81\uDD70",
+                getString(enabled ? R.string.pane_controls_free_windows_on_title
+                    : R.string.pane_controls_free_windows_off_title),
+                getString(enabled ? R.string.pane_controls_free_windows_on_sub
+                    : R.string.pane_controls_free_windows_off_sub), false);
         }
 
         @Override @Nullable public TerminalSession createNamedShell(@NonNull String name,

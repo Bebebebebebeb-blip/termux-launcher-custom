@@ -238,6 +238,7 @@ public final class KeybindHintModel {
         {"c", "new session"},
         {"x", "close session"},
         {"left down up right", ""},   // nf-fa-arrows: resize pane
+        {"f", "free windows"},
         {"p", "palette"},
     };
 
