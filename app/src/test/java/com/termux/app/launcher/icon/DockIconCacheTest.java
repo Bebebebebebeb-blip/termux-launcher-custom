@@ -398,4 +398,100 @@ public class DockIconCacheTest {
 
         assertEquals(0, holder[0].sizeBytes());
     }
+
+    // ------------------------------------------------------------------ themed tint
+
+    /** The tint changes the pixels, so it is in the key beside the pack that produced them. */
+    @Test
+    public void themedAndUntintedRenders_doNotShareAKey() {
+        LauncherAppEntry app = entry("a");
+        String pack = "com.pack.a:3";
+
+        assertNotEquals(
+            DockIconCache.renderKey(app, 48, DockIconCache.Badge.NONE, pack),
+            DockIconCache.renderKey(app, 48, DockIconCache.Badge.NONE, pack, "themed:6750a4"));
+        assertNotEquals(
+            DockIconCache.renderKey(app, 48, DockIconCache.Badge.NONE, pack, "themed:6750a4"),
+            DockIconCache.renderKey(app, 48, DockIconCache.Badge.NONE, pack, "themed:00696d"));
+        // No tint is the shape every key had before themed icons existed.
+        assertEquals(
+            DockIconCache.renderKey(app, 48, DockIconCache.Badge.NONE, pack),
+            DockIconCache.renderKey(app, 48, DockIconCache.Badge.NONE, pack, ""));
+        assertEquals(
+            DockIconCache.renderKey(app, 48, DockIconCache.Badge.NONE, pack),
+            DockIconCache.renderKey(app, 48, DockIconCache.Badge.NONE, pack, null));
+    }
+
+    @Test
+    public void settingThemedTint_dropsWhatWasRenderedUntinted() {
+        DockIconCache cache = cacheWithMemoryClass(0);
+        LauncherAppEntry app = entry("a");
+
+        Drawable untinted = cache.icon(app, 48);
+        assertTrue(cache.sizeBytes() > 0);
+        assertEquals("", cache.themedToken());
+
+        assertTrue(cache.setThemedTint(true, 0xFF6750A4));
+        assertEquals("themed:6750a4", cache.themedToken());
+        assertEquals(0, cache.sizeBytes());
+
+        Drawable tinted = cache.icon(app, 48);
+        assertNotSame("the tinted render is a new render, not the untinted one", untinted, tinted);
+        assertSame(tinted, cache.peek(app, 48));
+
+        // Re-stating the same tint keeps the warm cache — the caller re-resolves on every
+        // styling sync, and throwing the cache away each time would re-render on every sync.
+        assertFalse(cache.setThemedTint(true, 0xFF6750A4));
+        assertTrue(cache.sizeBytes() > 0);
+        assertSame(tinted, cache.icon(app, 48));
+
+        // An alpha-only difference in the resolved colour is not a new treatment either.
+        assertFalse(cache.setThemedTint(true, 0x006750A4));
+        assertSame(tinted, cache.icon(app, 48));
+    }
+
+    @Test
+    public void turningThemedIconsOff_dropsWhatWasRenderedTinted() {
+        DockIconCache cache = cacheWithMemoryClass(0);
+        LauncherAppEntry app = entry("a");
+
+        assertTrue(cache.setThemedTint(true, 0xFF6750A4));
+        Drawable tinted = cache.icon(app, 48);
+
+        assertTrue(cache.setThemedTint(false, 0xFF6750A4));
+        assertEquals("", cache.themedToken());
+        assertEquals(0, cache.sizeBytes());
+        assertNotSame("off is its own treatment, with its own renders", tinted, cache.icon(app, 48));
+
+        // Off restated is uninformative, exactly as a pack identity restated is.
+        assertFalse(cache.setThemedTint(false, 0xFF6750A4));
+    }
+
+    /** A new tint is a new key, so a peek during transition never answers the old treatment. */
+    @Test
+    public void aPeekUnderANewTint_doesNotAnswerApendingRenderUnderTheOldOne() {
+        DockIconCache cache = cacheWithMemoryClass(0);
+        LauncherAppEntry app = entry("a");
+
+        cache.setThemedTint(true, 0xFF6750A4);
+        cache.icon(app, 48);
+        assertNotNull(cache.peek(app, 48));
+
+        cache.setThemedTint(true, 0xFF00696D);
+        assertNull("the new tint has rendered nothing yet", cache.peek(app, 48));
+    }
+
+    @Test
+    public void aRenderOverlappingAThemedTintChange_isNotStored() {
+        DockIconCache[] holder = new DockIconCache[1];
+        holder[0] = new DockIconCache(resources, 0, () -> defaultIcon, e -> {
+            holder[0].setThemedTint(true, 0xFF6750A4);
+            return new ColorDrawable(0xFF00FF00);
+        });
+        LauncherAppEntry app = new LauncherAppEntry(new AppRef("com.example.a", "Main"), "a", null);
+
+        holder[0].icon(app, 48);
+
+        assertEquals(0, holder[0].sizeBytes());
+    }
 }

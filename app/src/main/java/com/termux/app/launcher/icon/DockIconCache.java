@@ -10,9 +10,13 @@ import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
+import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.util.LruCache;
 
 import androidx.annotation.NonNull;
@@ -34,6 +38,10 @@ import com.termux.app.launcher.model.LauncherAppEntry;
  * icons live in the cache simultaneously at several sizes; a count-based cap would admit wildly
  * different amounts of pixel data depending on which sizes happen to be live.
  *
+ * <p>A theme tint (see {@link #setThemedTint}) is one more treatment the pixels carry, so it is
+ * in the key exactly as the icon pack is: a render made under the previous tint is unreachable
+ * once the tint moves, and setting the same tint again keeps a warm cache.</p>
+ *
  * <p>Hot path: {@link #icon} allocates nothing on a hit beyond the key string.
  *
  * <p>Threads: {@link #peek} is for the main thread, which binds what is already held and nothing
@@ -48,7 +56,7 @@ public final class DockIconCache {
      * Bumped whenever the render pipeline changes shape, so stale keys (and stale render
      * signatures upstream) never resurrect artwork from an older treatment.
      */
-    public static final int RENDER_PIPELINE_VERSION = 2;
+    public static final int RENDER_PIPELINE_VERSION = 3;
 
     private static final int SHADOW_COLOR = 0x47000000;
     /** Smallest icon budget we will hand out, even on a memory-starved device. */
@@ -89,6 +97,13 @@ public final class DockIconCache {
     @NonNull private final LruCache<String, Drawable> cache;
     /** Which icon packs produced the artwork behind the current renders. See {@link #renderKey}. */
     @NonNull private volatile String iconPackIdentity = "";
+    /**
+     * The theme tint the current renders were made under, as a {@link ThemedIconPolicy} token;
+     * empty while themed icons are off. See {@link #setThemedTint}.
+     */
+    @NonNull private volatile String themedToken = "";
+    /** The opaque tint colour behind {@link #themedToken}; meaningless while it is empty. */
+    private volatile int themedTintColor;
     /**
      * Bumped by every {@link #invalidateAll()}. A render on the worker notes it before starting and
      * stores its result only if it has not moved, so a render begun under the old treatment cannot
@@ -181,6 +196,38 @@ public final class DockIconCache {
     }
 
     /**
+     * Tells the cache to render themed icons in {@code tintColor} — or to stop, when
+     * {@code enabled} is false — and drops everything rendered under a different tint.
+     *
+     * <p>The tint is resolved by the caller in its own themed context (the theme's primary
+     * role), so this cache never reads a palette itself: whichever source is driving the theme
+     * — wallpaper colours or the launcher's own scheme — is the one the icons follow. A tint
+     * restated unchanged keeps the warm cache, which is what a caller that re-resolves on every
+     * styling sync relies on to stay free.
+     *
+     * @return true when the tint actually moved, and the cache was therefore dropped.
+     */
+    public boolean setThemedTint(boolean enabled, int tintColor) {
+        String next = ThemedIconPolicy.cacheToken(enabled, tintColor);
+        if (themedToken.equals(next)) {
+            // Same token: an alpha-only difference in the resolved colour is not a new
+            // treatment, so the warm cache stands and only the held colour is refreshed.
+            themedTintColor = tintColor;
+            return false;
+        }
+        themedToken = next;
+        themedTintColor = tintColor;
+        invalidateAll();
+        return true;
+    }
+
+    /** The tint token the current renders were keyed under; empty while themed icons are off. */
+    @NonNull
+    public String themedToken() {
+        return themedToken;
+    }
+
+    /**
      * The cache key for one render. Pure, so the identity rules can be tested without a cache:
      * the pipeline version, the badge and the pack treatment all change what the pixels look
      * like, and {@code iconPackIdentity} says which pack produced them.
@@ -193,10 +240,24 @@ public final class DockIconCache {
     @NonNull
     public static String renderKey(@NonNull LauncherAppEntry entry, int sizePx,
                                    @NonNull Badge badge, @Nullable String iconPackIdentity) {
+        return renderKey(entry, sizePx, badge, iconPackIdentity, "");
+    }
+
+    /**
+     * {@link #renderKey(LauncherAppEntry, int, Badge, String)} with the theme tint in the key:
+     * the tint changes what the pixels look like exactly as the pack and the badge do, so a
+     * render made under one tint must never be served under another.
+     */
+    @NonNull
+    public static String renderKey(@NonNull LauncherAppEntry entry, int sizePx,
+                                   @NonNull Badge badge, @Nullable String iconPackIdentity,
+                                   @Nullable String themedToken) {
+        String themed = themedToken == null ? "" : themedToken;
         return "glass" + RENDER_PIPELINE_VERSION
             + (badge == Badge.CLONE ? "c" : badge == Badge.LINUX ? "x" : "")
             + (entry.iconPackArtwork ? "p" : "")
             + "[" + (iconPackIdentity == null ? "" : iconPackIdentity) + "]"
+            + (themed.isEmpty() ? "" : "<" + themed + ">")
             + entry.appRef.stableId() + "@" + sizePx;
     }
 
@@ -220,18 +281,23 @@ public final class DockIconCache {
         }
         int startEpoch = epoch;
         String identity = iconPackIdentity;
+        String token = themedToken;
+        int tint = themedTintColor;
         Badge badge = badgeFor(entry);
-        String key = renderKey(entry, sizePx, badge, identity);
+        String key = renderKey(entry, sizePx, badge, identity, token);
         Drawable cached = cache.get(key);
         if (cached != null) {
             return cached;
         }
         LauncherIconStore.Artwork artwork = rawArtworkDetailed(entry);
         Drawable raw = artwork.drawable;
-        Drawable built = normalize(raw, sizePx, !entry.iconPackArtwork, badge);
+        ThemedIconPolicy.Mode themedMode = ThemedIconPolicy.modeFor(
+            !token.isEmpty(), monochromeLayer(raw) != null);
+        Drawable built = normalize(raw, sizePx, !entry.iconPackArtwork, badge, themedMode, tint);
         // A stand-in is rendered for now and never kept: the pack it waits for redraws it.
         if (built != null && !artwork.provisional
-            && startEpoch == epoch && identity.equals(iconPackIdentity)) {
+            && startEpoch == epoch && identity.equals(iconPackIdentity)
+            && token.equals(themedToken)) {
             cache.put(key, built);
         }
         return built != null ? built : raw;
@@ -245,7 +311,7 @@ public final class DockIconCache {
     @Nullable
     public Drawable peek(@NonNull LauncherAppEntry entry, int sizePx) {
         if (sizePx <= 0) return null;
-        return cache.get(renderKey(entry, sizePx, badgeFor(entry), iconPackIdentity));
+        return cache.get(renderKey(entry, sizePx, badgeFor(entry), iconPackIdentity, themedToken));
     }
 
     /**
@@ -308,6 +374,19 @@ public final class DockIconCache {
     @Nullable
     public Drawable normalize(@Nullable Drawable src, int sizePx, boolean tuneSaturation,
                               @NonNull Badge badge) {
+        return normalize(src, sizePx, tuneSaturation, badge, ThemedIconPolicy.Mode.OFF, 0);
+    }
+
+    /**
+     * {@link #normalize(Drawable, int, boolean, Badge)} under a theme treatment: a monochrome
+     * layer is drawn instead of the composited icon and then filled solid with {@code tintColor},
+     * and any other icon is mapped through the tint matrix. A themed render takes no saturation
+     * nudge — the tint matrix already spends the colour the nudge was tuning.
+     */
+    @Nullable
+    public Drawable normalize(@Nullable Drawable src, int sizePx, boolean tuneSaturation,
+                              @NonNull Badge badge, @NonNull ThemedIconPolicy.Mode themedMode,
+                              int tintColor) {
         if (src == null || sizePx <= 0) {
             return src;
         }
@@ -323,11 +402,22 @@ public final class DockIconCache {
         int bottom = Math.round(sizePx - inset);
         Rect iconRect = new Rect(left, top, Math.max(left + 1, right), Math.max(top + 1, bottom));
 
+        // The artwork to draw: the monochrome layer when the treatment asks for it and the icon
+        // ships one, the composited icon otherwise. An icon promised a layer it does not have
+        // falls back to the tinted composite rather than to nothing.
+        ThemedIconPolicy.Mode effectiveMode = themedMode;
+        Drawable themedSource = src;
+        if (effectiveMode == ThemedIconPolicy.Mode.MONOCHROME_LAYER) {
+            Drawable layer = monochromeLayer(src);
+            if (layer != null) themedSource = layer;
+            else effectiveMode = ThemedIconPolicy.Mode.TINTED;
+        }
+
         // Render the source at the footprint size so we can derive a silhouette shadow that follows
         // its native shape (adaptive icons draw their own masked bg+fg here, so shape is preserved).
         // Drawn from a copy where one is cheap: the source is the store's shared artwork, which the
         // main thread may be drawing at its own bounds while this runs on the worker.
-        Drawable drawable = drawingCopy(src);
+        Drawable drawable = drawingCopy(themedSource);
         Bitmap iconBmp = Bitmap.createBitmap(iconRect.width(), iconRect.height(), Bitmap.Config.ARGB_8888);
         Canvas iconCanvas = new Canvas(iconBmp);
         Rect oldBounds = new Rect(drawable.getBounds());
@@ -335,15 +425,23 @@ public final class DockIconCache {
         drawable.draw(iconCanvas);
         drawable.setBounds(oldBounds);
 
-        // Saturation nudge toward the glass vibrancy (match, not grey), then draw the icon.
+        // Saturation nudge toward the glass vibrancy (match, not grey), then draw the icon. A
+        // themed render spends its colour on the tint instead: the composited fallback through
+        // the tint matrix, the monochrome layer through the solid fill below.
         Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        if (tuneSaturation) {
+        if (effectiveMode == ThemedIconPolicy.Mode.TINTED) {
+            iconPaint.setColorFilter(
+                new ColorMatrixColorFilter(ThemedIconPolicy.tintColorMatrix(tintColor)));
+        } else if (effectiveMode == ThemedIconPolicy.Mode.OFF && tuneSaturation) {
             ColorMatrix saturate = new ColorMatrix();
             saturate.setSaturation(0.92f);
             iconPaint.setColorFilter(new ColorMatrixColorFilter(saturate));
         }
         artworkCanvas.drawBitmap(iconBmp, null, iconRect, iconPaint);
         iconBmp.recycle();
+        if (effectiveMode == ThemedIconPolicy.Mode.MONOCHROME_LAYER) {
+            drawSolidTint(artworkCanvas, sizePx, tintColor);
+        }
         if (badge == Badge.CLONE) drawCloneBadge(artworkCanvas, sizePx);
         else if (badge == Badge.LINUX) drawLinuxBadge(artworkCanvas, sizePx);
 
@@ -353,6 +451,34 @@ public final class DockIconCache {
         displayCanvas.drawBitmap(cleanArtwork, 0f, 0f,
             new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
         return new RenderedIconDrawable(resources, display, cleanArtwork);
+    }
+
+    /**
+     * The monochrome layer an adaptive icon ships for themed treatment, or null when it ships
+     * none. That layer exists only from API 33 and only on icons that declare one, so every
+     * other drawable — and every icon on an older release — answers null and the caller falls
+     * back to tinting the composited artwork.
+     */
+    @Nullable
+    @VisibleForTesting
+    static Drawable monochromeLayer(@Nullable Drawable source) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            && source instanceof AdaptiveIconDrawable) {
+            return ((AdaptiveIconDrawable) source).getMonochrome();
+        }
+        return null;
+    }
+
+    /**
+     * Fills what the monochrome layer drew with solid tint, keeping its alpha: the glyph was
+     * drawn to be coloured as one shape, so its shading — usually none — is not preserved the
+     * way the tinted composite preserves it.
+     */
+    private void drawSolidTint(@NonNull Canvas canvas, int sizePx, int tintColor) {
+        Paint paint = new Paint();
+        paint.setColor(0xFF000000 | (tintColor & 0xFFFFFF));
+        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
+        canvas.drawRect(0f, 0f, sizePx, sizePx, paint);
     }
 
     /**
