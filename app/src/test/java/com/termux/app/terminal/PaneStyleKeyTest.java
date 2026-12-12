@@ -32,6 +32,7 @@ public class PaneStyleKeyTest {
         Bitmap frame = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888);
         final Rect frameRect = new Rect(0, 0, 1080, 2412);
         int tint = 0x80102030;
+        int dimAlpha = PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA;
         boolean rim;
         int grain = 12;
         float radiusPx = 26f;
@@ -49,6 +50,7 @@ public class PaneStyleKeyTest {
         @NonNull @Override public Rect paneGlassBlurFrameRect() { return frameRect; }
         @Nullable @Override public ColorFilter paneGlassFrostFilter() { return null; }
         @Override public int paneGlassTintColor() { return tint; }
+        @Override public int paneGlassDimAlpha() { return dimAlpha; }
         @Override public boolean paneGlassRimWanted() { return rim; }
         @Nullable @Override public Drawable paneGlassGrainLayer() {
             grainLayersBuilt++;
@@ -104,6 +106,13 @@ public class PaneStyleKeyTest {
         style.tint = 0x00000000;
         assertNotEquals(base, PaneStyleKey.of(style));
         style.tint = 0x80102030;
+
+        // The Pane dim re-veils every slab, so it moves the key like any dress.
+        style.dimAlpha = 0;
+        assertNotEquals("no dim over the wallpaper", base, PaneStyleKey.of(style));
+        style.dimAlpha = 255;
+        assertNotEquals("the strongest dim", base, PaneStyleKey.of(style));
+        style.dimAlpha = PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA;
 
         // The preset's gradient rim is drawn by the pane, so a switch to it re-dresses the panes.
         style.rim = true;

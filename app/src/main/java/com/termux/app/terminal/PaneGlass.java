@@ -152,6 +152,10 @@ public final class PaneGlass {
         backdrop.setClearFrame(style.paneGlassClearFrame());
         backdrop.setVisibility(View.VISIBLE);
         backdrop.setVeilSource(terminalPane ? style : null);
+        // The Pane dim is a terminal pane's own: a wall page's slab keeps the shipped default,
+        // so it never dims another place's content.
+        backdrop.setPaneDimAlpha(terminalPane ? style.paneGlassDimAlpha()
+            : PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA);
         return true;
     }
 

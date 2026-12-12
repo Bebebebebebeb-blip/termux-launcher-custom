@@ -395,9 +395,89 @@ public class PaneGlassBackdropViewTest {
         assertEquals(0, android.graphics.Color.green(pixel));
         assertEquals(0, android.graphics.Color.blue(pixel));
 
+        // The user's Pane dim stands in for that floor: the default is the floor itself, 0
+        // asks for no dim over the video, and the strongest dim darkens the pane outright.
+        assertEquals("the untuned dim is the old floor", 88, backdrop.paneDimAlpha());
+        assertTrue("lowering the dim is a change", backdrop.setPaneDimAlpha(0));
+        assertFalse("restating it is not", backdrop.setPaneDimAlpha(0));
+        Bitmap undimmed = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        backdrop.draw(new Canvas(undimmed));
+        assertEquals("no dim of the user's own over the video", 0,
+            android.graphics.Color.alpha(undimmed.getPixel(50, 50)));
+        assertTrue("the strongest dim is a change", backdrop.setPaneDimAlpha(255));
+        Bitmap darkened = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        backdrop.draw(new Canvas(darkened));
+        assertEquals("the strongest dim stands over the video", 255,
+            android.graphics.Color.alpha(darkened.getPixel(50, 50)));
+        assertTrue("back to the default is a change", backdrop.setPaneDimAlpha(88));
+        Bitmap floored = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        backdrop.draw(new Canvas(floored));
+        assertEquals("and the floor is back", 88,
+            android.graphics.Color.alpha(floored.getPixel(50, 50)));
+
         assertTrue("stopping the passthrough is a change", backdrop.setVideoPassthrough(false));
         Bitmap frostedAgain = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
         backdrop.draw(new Canvas(frostedAgain));
         assertEquals("the frost is back", 0xFFFF0000, frostedAgain.getPixel(50, 50));
+    }
+
+    /** A style answering one measured veil, for the still-wallpaper dim below. */
+    private static final class MeasuredVeilStyle implements PaneSurfaceStyle {
+        private final int mVeil;
+
+        MeasuredVeilStyle(int veil) {
+            mVeil = veil;
+        }
+
+        @Override public boolean isPaneGlassActive() { return true; }
+        @Override public android.graphics.Bitmap paneGlassBlurFrame() { return null; }
+        @Override public Rect paneGlassBlurFrameRect() { return new Rect(); }
+        @Override public ColorFilter paneGlassFrostFilter() { return null; }
+        @Override public int paneGlassTintColor() { return android.graphics.Color.TRANSPARENT; }
+        @Override public int paneGlassVeil(Rect rootRect) { return mVeil; }
+        @Override public Drawable paneGlassGrainLayer() { return null; }
+        @Override public int paneGlassGrainStrength() { return 0; }
+        @Override public float paneGlassCornerRadiusPx() { return 0f; }
+        @Override public int paneGapDp() { return 0; }
+    }
+
+    /**
+     * Over a still wallpaper the measure is exact, so the Pane dim may only add to it: at and
+     * below the default the measured veil stands untouched, above it the excess darkens the
+     * pane up to opaque, and back at the default the measured veil is all there is again.
+     * Native graphics: the assertion is on drawn pixels.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void paneDimOverAStillOnlyAddsAboveTheDefault() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root = new FrameLayout(activity);
+        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
+        root.addView(backdrop);
+        activity.setContentView(root);
+        root.measure(0, 0);
+        root.layout(0, 0, 100, 100);
+        backdrop.layout(0, 0, 100, 100);
+        backdrop.setGlass(null, new Rect(0, 0, 100, 100), android.graphics.Color.TRANSPARENT,
+            null, 0, 0f, null);
+        backdrop.setVeilSource(new MeasuredVeilStyle(0x40000000));
+
+        assertEquals("the measured veil at the default dim", 0x40,
+            android.graphics.Color.alpha(drawnPixel(backdrop)));
+        backdrop.setPaneDimAlpha(0);
+        assertEquals("and at no dim: the measure is never lowered", 0x40,
+            android.graphics.Color.alpha(drawnPixel(backdrop)));
+        backdrop.setPaneDimAlpha(255);
+        assertEquals("the strongest dim darkens a still outright", 255,
+            android.graphics.Color.alpha(drawnPixel(backdrop)));
+        backdrop.setPaneDimAlpha(88);
+        assertEquals("back at the default the measured veil stands alone", 0x40,
+            android.graphics.Color.alpha(drawnPixel(backdrop)));
+    }
+
+    private static int drawnPixel(PaneGlassBackdropView backdrop) {
+        Bitmap still = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        backdrop.draw(new Canvas(still));
+        return still.getPixel(50, 50);
     }
 }

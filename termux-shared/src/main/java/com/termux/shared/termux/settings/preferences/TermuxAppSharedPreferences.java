@@ -3723,6 +3723,24 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             level.value, false);
     }
 
+    /**
+     * How strongly a terminal pane is dimmed over the wallpaper behind it, as an alpha
+     * (0 to 255). The default is the veil floor live video has always stood on, so an unset
+     * pane looks exactly as it did before the setting existed.
+     */
+    public int getTerminalPaneDimAlpha() {
+        return DataUtils.clamp(SharedPreferenceUtils.getInt(mSharedPreferences,
+            TERMUX_APP.KEY_TERMINAL_PANE_DIM_ALPHA,
+            TERMUX_APP.DEFAULT_VALUE_TERMINAL_PANE_DIM_ALPHA),
+            TERMUX_APP.MIN_TERMINAL_PANE_DIM_ALPHA, TERMUX_APP.MAX_TERMINAL_PANE_DIM_ALPHA);
+    }
+
+    public void setTerminalPaneDimAlpha(int value) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_PANE_DIM_ALPHA,
+            DataUtils.clamp(value, TERMUX_APP.MIN_TERMINAL_PANE_DIM_ALPHA,
+                TERMUX_APP.MAX_TERMINAL_PANE_DIM_ALPHA), false);
+    }
+
     /** The shipped theme templates the user has turned on, by template id. */
     @NonNull
     public java.util.Set<String> getThemeTemplatesEnabled() {

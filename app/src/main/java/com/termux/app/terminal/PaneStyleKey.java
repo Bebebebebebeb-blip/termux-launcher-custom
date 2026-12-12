@@ -25,6 +25,7 @@ public final class PaneStyleKey {
     @NonNull private final Rect mFrameRect;
     @Nullable private final ColorFilter mFrostFilter;
     private final int mTint;
+    private final int mDimAlpha;
     private final boolean mRim;
     private final boolean mOpeningLine;
     private final int mGrainStrength;
@@ -43,6 +44,7 @@ public final class PaneStyleKey {
         mFrameRect = new Rect(style.paneGlassBlurFrameRect());
         mFrostFilter = style.paneGlassFrostFilter();
         mTint = style.paneGlassTintColor();
+        mDimAlpha = style.paneGlassDimAlpha();
         mRim = style.paneGlassRimWanted();
         mOpeningLine = style.paneOpeningLine();
         mGrainStrength = style.paneGlassGrainStrength();
@@ -71,6 +73,7 @@ public final class PaneStyleKey {
             && mFrameRect.equals(that.mFrameRect)
             && mFrostFilter == that.mFrostFilter
             && mTint == that.mTint
+            && mDimAlpha == that.mDimAlpha
             && mRim == that.mRim
             && mOpeningLine == that.mOpeningLine
             && mGrainStrength == that.mGrainStrength
@@ -86,8 +89,9 @@ public final class PaneStyleKey {
     @Override
     public int hashCode() {
         return Objects.hash(mGlass, mBorder, System.identityHashCode(mFrame), mFrameRect,
-            System.identityHashCode(mFrostFilter), mTint, mRim, mOpeningLine, mGrainStrength, mCornerRadiusPx,
-            mCornerRadiusDp, mGapDp, System.identityHashCode(mWallBehind), mWallBehindColor,
-            mRefraction, System.identityHashCode(mClearFrame));
+            System.identityHashCode(mFrostFilter), mTint, mDimAlpha, mRim, mOpeningLine,
+            mGrainStrength, mCornerRadiusPx, mCornerRadiusDp, mGapDp,
+            System.identityHashCode(mWallBehind), mWallBehindColor, mRefraction,
+            System.identityHashCode(mClearFrame));
     }
 }

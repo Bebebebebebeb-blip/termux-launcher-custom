@@ -59,6 +59,7 @@ public class AppearanceSnapshotTest {
         preferences.setWallpaperBackdropDim(60);
         SoftWallpaper.set(preferences, true);
         preferences.setTerminalContrastLevel("harder");
+        preferences.setTerminalPaneDimAlpha(200);
         preferences.setTerminalCursorTrailStyle("comet");
         preferences.setTerminalRetroEffect("crt_amber");
         // Layout mode's Corners and Margin.
@@ -88,6 +89,8 @@ public class AppearanceSnapshotTest {
         assertEquals(0, preferences.getWallpaperBackdropDim());
         assertFalse(SoftWallpaper.isOn(preferences));
         assertEquals("default", preferences.getTerminalContrastLevel().value);
+        assertEquals(TERMUX_APP.DEFAULT_VALUE_TERMINAL_PANE_DIM_ALPHA,
+            preferences.getTerminalPaneDimAlpha());
         assertEquals("default", preferences.getTerminalCursorTrailStyle());
         assertEquals("none", preferences.getTerminalRetroEffect());
     }

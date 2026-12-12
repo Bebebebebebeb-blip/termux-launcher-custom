@@ -91,7 +91,7 @@ public class AppearanceLooksTest {
         assertEquals(Arrays.asList(Control.GLASS, Control.OPACITY, Control.TINT,
             Control.ICON_SIZE, Control.APP_ICONS), AppearanceLooks.controls(Target.DOCK));
         assertEquals(Arrays.asList(Control.GLASS, Control.OPACITY, Control.TINT,
-            Control.CONTRAST), AppearanceLooks.controls(Target.TERMINAL));
+            Control.CONTRAST, Control.PANE_DIM), AppearanceLooks.controls(Target.TERMINAL));
         assertEquals(Arrays.asList(Control.GLASS, Control.OPACITY, Control.TINT),
             AppearanceLooks.controls(Target.STATUS));
         for (Target target : Target.values()) {
@@ -166,6 +166,8 @@ public class AppearanceLooksTest {
         assertEquals(3, Control.APP_ICONS.min);
         assertEquals(10, Control.APP_ICONS.max);
         assertEquals("three stops", 2, Control.CONTRAST.max);
+        assertEquals("Pane dim: no dim at all", 0, Control.PANE_DIM.min);
+        assertEquals("Pane dim: fully dark", 255, Control.PANE_DIM.max);
         for (Control control : Control.values()) {
             assertEquals(control.name(), control.min, control.clamp(control.min - 50));
             assertEquals(control.name(), control.max, control.clamp(control.max + 50));
@@ -414,6 +416,23 @@ public class AppearanceLooksTest {
         assertEquals(AppearanceLooks.BLUR_MAX_DP, AppearanceLooks.blurDp(80));
         assertEquals("the cap is 48 dp, which Clear's 44 sits under", 48, AppearanceLooks.BLUR_MAX_DP);
         assertEquals(44, AppearanceLooks.blurDp(44));
+    }
+
+    /**
+     * Pane dim is stored as an alpha so the shipped default is exact, and shown as a percent:
+     * the default 88 reads 35%, the ends read 0% and 100%.
+     */
+    @Test
+    public void paneDimIsAnAlphaShownAsAPercent() {
+        assertEquals(TERMUX_APP.DEFAULT_VALUE_TERMINAL_PANE_DIM_ALPHA,
+            AppearanceLooks.paneDimAlpha(TERMUX_APP.DEFAULT_VALUE_TERMINAL_PANE_DIM_ALPHA));
+        assertEquals(0, AppearanceLooks.paneDimAlpha(-5));
+        assertEquals(255, AppearanceLooks.paneDimAlpha(300));
+        assertEquals(0, AppearanceLooks.paneDimPercent(0));
+        assertEquals(35, AppearanceLooks.paneDimPercent(
+            TERMUX_APP.DEFAULT_VALUE_TERMINAL_PANE_DIM_ALPHA));
+        assertEquals(100, AppearanceLooks.paneDimPercent(255));
+        assertEquals(100, AppearanceLooks.paneDimPercent(300));
     }
 
     @Test

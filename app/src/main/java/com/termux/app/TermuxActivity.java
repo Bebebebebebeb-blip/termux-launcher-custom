@@ -3698,6 +3698,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.terminal.PaneGlass.dimTerminalInk(foreground)).veil;
             }
 
+            @Override public int paneGlassDimAlpha() {
+                // The user's Pane dim, as an alpha; the preference's default is the veil
+                // floor live video always stood on, so an untuned pane is unchanged.
+                return mPreferences != null ? mPreferences.getTerminalPaneDimAlpha()
+                    : com.termux.app.terminal.PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA;
+            }
+
             @Override public boolean paneGlassRimWanted() {
                 // Every look wears the dock's gradient rim; over a slab whose program draws its
                 // own edge, the pane's border yields to that edge (PaneRim.SlabEdge).

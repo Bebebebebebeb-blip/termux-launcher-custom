@@ -1749,6 +1749,20 @@ public final class TermuxPreferenceConstants {
         public static final String DEFAULT_VALUE_TERMINAL_CONTRAST_LEVEL = "default";
 
         /**
+         * How strongly a terminal pane is dimmed over the wallpaper behind it, as an alpha
+         * (0 to 255). The default is the veil floor live video has always stood on, so a pane
+         * nobody has tuned looks exactly as it did before the setting existed; 0 asks for no
+         * dim of the user's own over moving video, and 255 for the strongest.
+         */
+        public static final String KEY_TERMINAL_PANE_DIM_ALPHA = "terminal_pane_dim_alpha";
+
+        public static final int DEFAULT_VALUE_TERMINAL_PANE_DIM_ALPHA = 88;
+
+        public static final int MIN_TERMINAL_PANE_DIM_ALPHA = 0;
+
+        public static final int MAX_TERMINAL_PANE_DIM_ALPHA = 255;
+
+        /**
          * Defines the key for which shipped theme templates the user has turned on, as a set of
          * template ids. Templates the user drops into ~/.termux/theme-templates are not listed here:
          * they apply because they are there.
