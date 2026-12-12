@@ -1994,6 +1994,13 @@ public class TerminalPaneController {
         return index < 0 ? null : leaves.get(index);
     }
 
+    /** The tiled pane across the active pane's edge in {@code dir}, or null when it cannot swap. */
+    @Nullable
+    private Leaf swapNeighbourOfActive(@NonNull PaneSwapPolicy.Direction dir) {
+        if (mActiveWindow == null || mActiveWindow.active == null) return null;
+        return swapNeighbourOf(mActiveWindow.active, dir);
+    }
+
     /** Every tiled leaf's frame, with {@code source}'s own entry left null for it to skip. */
     @NonNull
     private List<RectF> tiledRects(@NonNull List<Leaf> leaves, @NonNull Leaf source) {
@@ -4496,7 +4503,7 @@ public class TerminalPaneController {
         @Nullable private Drawable mAutoTilingOffIcon;
 
         /** The pad button for one direction, its arrow glyph, and what TalkBack calls it. */
-        private static int swapActionForDirection(@NonNull PaneSwapPolicy.Direction dir) {
+        private int swapActionForDirection(@NonNull PaneSwapPolicy.Direction dir) {
             switch (dir) {
                 case LEFT: return ACTION_SWAP_LEFT;
                 case RIGHT: return ACTION_SWAP_RIGHT;
@@ -4506,7 +4513,7 @@ public class TerminalPaneController {
         }
 
         @Nullable
-        private static PaneSwapPolicy.Direction swapDirectionForAction(int action) {
+        private PaneSwapPolicy.Direction swapDirectionForAction(int action) {
             switch (action) {
                 case ACTION_SWAP_LEFT: return PaneSwapPolicy.Direction.LEFT;
                 case ACTION_SWAP_RIGHT: return PaneSwapPolicy.Direction.RIGHT;
@@ -4517,7 +4524,7 @@ public class TerminalPaneController {
         }
 
         @NonNull
-        private static String swapArrow(@NonNull PaneSwapPolicy.Direction dir) {
+        private String swapArrow(@NonNull PaneSwapPolicy.Direction dir) {
             switch (dir) {
                 case LEFT: return "←";
                 case RIGHT: return "→";
@@ -4526,7 +4533,7 @@ public class TerminalPaneController {
             }
         }
 
-        private static int swapDescriptionRes(@NonNull PaneSwapPolicy.Direction dir) {
+        private int swapDescriptionRes(@NonNull PaneSwapPolicy.Direction dir) {
             switch (dir) {
                 case LEFT: return R.string.pane_corner_tab_swap_left_description;
                 case RIGHT: return R.string.pane_corner_tab_swap_right_description;
