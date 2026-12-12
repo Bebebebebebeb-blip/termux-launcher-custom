@@ -750,6 +750,16 @@ public class TerminalPaneController {
     }
 
     /**
+     * Whether the window on screen is arranged as free windows. A lone floating pane — the
+     * scratchpad, or one pane lifted with {@code pane.toggle_float} — is not this: its
+     * window still tiles, so the desktop stays off. This is the one answer the wall reads
+     * to decide whether the Home desktop stands behind the panes.
+     */
+    public boolean isActiveWindowFree() {
+        return isWindowFree(mActiveWindow);
+    }
+
+    /**
      * Adopt the persisted mode, e.g. at start-up. Converts the window on screen now and leaves
      * the rest to {@link #showWindow}; fires no {@link Host#onFreeWindowsChanged}, because the
      * host is the one calling this with the value it already persisted.

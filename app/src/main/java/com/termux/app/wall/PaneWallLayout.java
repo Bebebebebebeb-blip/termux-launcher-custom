@@ -208,6 +208,12 @@ public final class PaneWallLayout extends ViewGroup {
     private boolean mReducedMotion;
     private boolean mGesturesEnabled = true;
     /**
+     * The Widgets page pinned at translation 0 behind the Terminal page, so a free window's
+     * panes float over the real desktop. Requested here; only in force while the install has
+     * a Widgets page on the wall (see {@link #isDesktopPinned}).
+     */
+    private boolean mDesktopPinned;
+    /**
      * Whether the last {@link #applyPagePositions} call reported the Terminal page off screen, or
      * {@code null} before the first call, so that first call always tells the listener where it
      * stands rather than only on a change from some assumed starting state.
@@ -538,6 +544,39 @@ public final class PaneWallLayout extends ViewGroup {
         return mGesturesEnabled;
     }
 
+    /**
+     * Whether the Widgets page stands pinned behind the Terminal page right now: requested,
+     * and the wall actually has that page to show. Without a Widgets page there is no desktop
+     * to pin and free windows keep today's look over the wallpaper.
+     */
+    public boolean isDesktopPinned() {
+        return mDesktopPinned && mPages.contains(PaneWallPage.WIDGETS)
+            && mPageViews.get(PaneWallPage.WIDGETS) != null;
+    }
+
+    /**
+     * Pin the Widgets page behind the Terminal page, or take it back off. While pinned the
+     * wall's record stays on the Terminal page — the terminal keeps its keyboard, its dock
+     * lift and its focus, and the desktop is only what shows in the gaps between the free
+     * panes — so paging away is refused ({@link #goTo} answers false to every page but the
+     * Terminal) and the border drag cannot page, while the border's keyboard and status
+     * swipes keep working exactly as they do unpinned. Pinning from another page brings the
+     * wall back to the Terminal at once, without a slide: entering free mode is the change,
+     * not a journey to it.
+     *
+     * @return whether the desktop is pinned now
+     */
+    public boolean setDesktopPinned(boolean pinned) {
+        mDesktopPinned = pinned;
+        if (isDesktopPinned()
+                && (mCurrent != PaneWallPage.TERMINAL || mOffsetPx != 0f)) {
+            goTo(PaneWallPage.TERMINAL, false);
+        }
+        applyPagePositions();
+        publishBackExclusion();
+        return isDesktopPinned();
+    }
+
     // ---- Navigation ------------------------------------------------------------------------
 
     /** Go to {@code page}, sliding unless {@code animate} is false or motion is reduced. */
@@ -551,6 +590,10 @@ public final class PaneWallLayout extends ViewGroup {
      */
     private boolean goTo(@NonNull PaneWallPage page, boolean animate, float velocityPxPerSec) {
         if (!mPages.contains(page)) return false;
+        // While the desktop stands pinned behind the terminal there is nowhere to page to:
+        // the free panes stay with the terminal page they float over. Refused, not queued,
+        // so a tile, a key or wall.go learns nothing happened.
+        if (isDesktopPinned() && page != PaneWallPage.TERMINAL) return false;
         interruptDrag();
         // The wall is about to move: a keyboard still settling from a swipe lands first, and a
         // status bar fold under a finger goes back.
@@ -594,7 +637,7 @@ public final class PaneWallLayout extends ViewGroup {
      * @param fingerX where that finger pressed, in the wall's coordinates
      */
     private void beginDrag(boolean plank, float fingerX) {
-        if (!mGesturesEnabled) return;
+        if (!mGesturesEnabled || isDesktopPinned()) return;
         Trace.beginSection("Wall.beginDrag");
         try {
             // A keyboard still settling from a swipe lands before the wall moves.
@@ -849,7 +892,9 @@ public final class PaneWallLayout extends ViewGroup {
     private void armBorderDrag(@NonNull MotionEvent event) {
         releaseBorderDrag();
         if (!mGesturesEnabled) return;
-        boolean canPage = mPages.size() > 1;
+        // Pinned, the border still carries the keyboard and status swipes; it just cannot
+        // page — there is no page to go to while the desktop stands behind the terminal.
+        boolean canPage = mPages.size() > 1 && !isDesktopPinned();
         boolean keyboardSwipe = mListener != null && mListener.isBorderKeyboardSwipeEnabled();
         boolean statusSwipe = mListener != null && mListener.isBorderStatusSwipeEnabled();
         if (!canPage && !keyboardSwipe && !statusSwipe) return;
@@ -986,7 +1031,7 @@ public final class PaneWallLayout extends ViewGroup {
      *         gesture is swallowed
      */
     private boolean takeBorderDrag(float fingerX) {
-        if (!mGesturesEnabled || mPages.size() <= 1) {
+        if (!mGesturesEnabled || mPages.size() <= 1 || isDesktopPinned()) {
             mBorderDrag.abandon();
             syncBorderGlow();
             return false;
@@ -1961,11 +2006,24 @@ public final class PaneWallLayout extends ViewGroup {
             // On a ring each page is placed the shorter way round from the current one, so the
             // page past the outer edge is already waiting on the other side when a drag reaches
             // for it.
-            float x = PaneWallPolicy.relativePosition(mPages, mCurrent, entry.getKey())
-                * (float) width + mOffsetPx
-                + (entry.getKey() == mNudgePage ? mNudgePx : 0f);
+            // Pinned, the Widgets page stands at the terminal's own rest — translation 0,
+            // behind it — instead of a width to its left: it is the desktop the free panes
+            // float over, shown in their gaps, not a place the wall has paged to.
+            boolean pinnedWidgets = entry.getKey() == PaneWallPage.WIDGETS && isDesktopPinned();
+            float x = pinnedWidgets ? 0f
+                : PaneWallPolicy.relativePosition(mPages, mCurrent, entry.getKey())
+                    * (float) width + mOffsetPx
+                    + (entry.getKey() == mNudgePage ? mNudgePx : 0f);
             view.setTranslationX(x);
             boolean onScreen = width <= 0 || Math.abs(x) < width;
+            if (pinnedWidgets) {
+                boolean wasOnScreen = view.getVisibility() == VISIBLE;
+                view.setVisibility(VISIBLE);
+                view.setAlpha(1f);
+                // As any page coming back: laid out again before it is drawn.
+                if (!wasOnScreen && !isInLayout()) view.requestLayout();
+                continue;
+            }
             if (entry.getKey() == PaneWallPage.TERMINAL) {
                 view.setVisibility(VISIBLE);
                 view.setAlpha(onScreen ? 1f : 0f);
@@ -2086,7 +2144,7 @@ public final class PaneWallLayout extends ViewGroup {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
         Rect left = new Rect();
         Rect right = new Rect();
-        if (mGesturesEnabled && mPages.size() > 1) {
+        if (mGesturesEnabled && mPages.size() > 1 && !isDesktopPinned()) {
             int stretch = Math.round(SIDE_BACK_EXCLUSION_DP
                 * getResources().getDisplayMetrics().density);
             centredStretch(BorderDrag.Border.LEFT, stretch, left);

@@ -79,6 +79,24 @@ public class WidgetPaneFrameBorderTest {
         assertNull(page.getForeground());
     }
 
+    @Test
+    public void theSlabIsUndimmedWhileThePageIsThePinnedDesktop() {
+        // The Pane dim belongs to the little floating panes. While this page stands behind
+        // them as their desktop its slab draws with no dim veil at all — and a re-dress,
+        // which restates the wall page's shipped default, must not bring it back.
+        WidgetPaneFrame page = page(activity());
+        page.applyStyle(new Style(true, true));
+        assertEquals(PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA, page.backdropDimAlpha());
+
+        page.setBackdropUndimmed(true);
+        assertEquals(0, page.backdropDimAlpha());
+        page.applyStyle(new Style(true, true));
+        assertEquals("still undimmed after a re-dress", 0, page.backdropDimAlpha());
+
+        page.setBackdropUndimmed(false);
+        assertEquals(PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA, page.backdropDimAlpha());
+    }
+
     /** A style with nothing but the two switches and a radius. */
     private static final class Style implements PaneSurfaceStyle {
         private final boolean mGlass;
