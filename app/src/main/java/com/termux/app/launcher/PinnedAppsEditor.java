@@ -65,6 +65,11 @@ import java.util.Set;
  */
 public final class PinnedAppsEditor {
 
+    /** Single-pick mode: the user taps one app and it is handed back, nothing is pinned. */
+    public interface PickListener {
+        void onAppPicked(@NonNull LauncherAppEntry entry);
+    }
+
     /**
      * What the editor tells the first-run tour: that it came up, and what it left behind.
      *
@@ -91,6 +96,9 @@ public final class PinnedAppsEditor {
     private final Context context;
     @Nullable private final Runnable onSaved;
     @Nullable private final Listener listener;
+    /** Single-pick mode (the widgets page's "Add app icon"): list only, one tap, no pins. */
+    private final boolean pickMode;
+    @Nullable private final PickListener pickListener;
     /** Whether this editor has written the pinned list at all. */
     private boolean wrote;
     private final LauncherConfigRepository repository;
@@ -116,9 +124,17 @@ public final class PinnedAppsEditor {
 
     private PinnedAppsEditor(@NonNull Context context, @Nullable Runnable onSaved,
                              @Nullable Listener listener) {
+        this(context, onSaved, listener, false, null);
+    }
+
+    private PinnedAppsEditor(@NonNull Context context, @Nullable Runnable onSaved,
+                             @Nullable Listener listener, boolean pickMode,
+                             @Nullable PickListener pickListener) {
         this.context = context;
         this.onSaved = onSaved;
         this.listener = listener;
+        this.pickMode = pickMode;
+        this.pickListener = pickListener;
         this.repository = LauncherConfigRepository.getInstance(context);
         this.usageStats = LauncherUsageStatsStore.getInstance(context);
         this.density = context.getResources().getDisplayMetrics().density;
@@ -130,6 +146,16 @@ public final class PinnedAppsEditor {
     /** Builds and shows the editor. Loads the app list (async if needed) before presenting. */
     public static void show(@NonNull Context context, @Nullable Runnable onSaved) {
         show(context, onSaved, null);
+    }
+
+    /**
+     * The same app list as a single pick: search and tap one app, and it is handed to
+     * {@code pickListener} as the sheet closes. Writes no pins. The widgets page uses this to
+     * place an app-icon tile, reusing this catalogue-backed list rather than growing another.
+     */
+    public static void showPicker(@NonNull Context context,
+                                  @NonNull PickListener pickListener) {
+        new PinnedAppsEditor(context, null, null, true, pickListener).open();
     }
 
     /** The same editor, watched: the dock passes the tour's listener, Settings passes none. */
@@ -160,6 +186,7 @@ public final class PinnedAppsEditor {
             appByStableId.put(entry.appRef.stableId(), entry);
         }
         orderedSelected.clear();
+        if (pickMode) return; // A pick writes no pins, so the dock's never enter it.
         Set<String> seen = new LinkedHashSet<>();
         for (PinnedItem item : repository.loadPinnedItems()) {
             String stable = stableIdForPinnedItem(item);
@@ -178,15 +205,18 @@ public final class PinnedAppsEditor {
         root.addView(new BottomSheetDragHandleView(context), new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        root.addView(textView("Edit pinned apps",
+        root.addView(textView(pickMode ? "Add app icon" : "Edit pinned apps",
             com.google.android.material.R.attr.textAppearanceHeadlineSmall, colorText, false));
         TextView subtitle = textView(
-            "Choose apps, drag to reorder, or create a folder from the selected pins.",
+            pickMode ? "Choose an app to place on this page."
+                : "Choose apps, drag to reorder, or create a folder from the selected pins.",
             com.google.android.material.R.attr.textAppearanceBodyMedium, colorSubtle, false);
         subtitle.setPadding(0, dp(6), 0, dp(16));
         root.addView(subtitle);
 
-        root.addView(sectionHeader("Pinned order"));
+        TextView pinnedOrderHeader = sectionHeader("Pinned order");
+        pinnedOrderHeader.setVisibility(pickMode ? View.GONE : View.VISIBLE);
+        root.addView(pinnedOrderHeader);
 
         final PinnedOrderAdapter orderAdapter = new PinnedOrderAdapter();
         RecyclerView orderedRecycler = new RecyclerView(context);
@@ -227,6 +257,7 @@ public final class PinnedAppsEditor {
         });
         touchHelper.attachToRecyclerView(orderedRecycler);
         orderAdapter.touchHelper = touchHelper;
+        orderedRecycler.setVisibility(pickMode ? View.GONE : View.VISIBLE);
         root.addView(orderedRecycler, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(160)));
 
         // Most used section.
@@ -234,7 +265,7 @@ public final class PinnedAppsEditor {
         final LinearLayout mostUsedRow = new LinearLayout(context);
         TextView mostUsedHeader = sectionHeader("Most used");
         mostUsedHeader.setPadding(0, dp(18), 0, dp(8));
-        if (!mostUsed.isEmpty()) {
+        if (!pickMode && !mostUsed.isEmpty()) {
             root.addView(mostUsedHeader);
             mostUsedRow.setOrientation(LinearLayout.HORIZONTAL);
             HorizontalScrollView scroller = new HorizontalScrollView(context);
@@ -273,6 +304,11 @@ public final class PinnedAppsEditor {
         final Runnable[] refreshAll = new Runnable[1];
         listView.setOnItemClickListener((parent, view, position, id) -> {
             if (position < 0 || position >= filtered.size()) return;
+            if (pickMode) {
+                if (pickListener != null) pickListener.onAppPicked(filtered.get(position));
+                dialog.dismiss();
+                return;
+            }
             toggleApp(filtered.get(position));
             refreshAll[0].run();
         });
@@ -314,11 +350,13 @@ public final class PinnedAppsEditor {
         folderAction.setIconResource(R.drawable.ic_create_new_folder_24);
         folderAction.setContentDescription("Create folder from selection");
         folderAction.setCheckable(true);
+        folderAction.setVisibility(pickMode ? View.GONE : View.VISIBLE);
 
         MaterialButton cancel = textButton("Close");
         cancel.setOnClickListener(v -> dialog.dismiss());
         final MaterialButton save = new MaterialButton(context);
         save.setText("Done");
+        save.setVisibility(pickMode ? View.GONE : View.VISIBLE);
 
         final Runnable refreshFolderUi = () -> {
             save.setText(folderMode[0] ? "Create" : "Done");
@@ -428,6 +466,7 @@ public final class PinnedAppsEditor {
     }
 
     private void persist() {
+        if (pickMode) return;
         wrote = true;
         List<PinnedItem> result = new ArrayList<>();
         if (folderMode[0]) {
@@ -503,6 +542,7 @@ public final class PinnedAppsEditor {
             icon.setImageDrawable(LauncherAppDataProvider.artworkFor(context, entry));
             label.setText(entry.label);
             check.setChecked(isPinned(entry));
+            check.setVisibility(pickMode ? View.GONE : View.VISIBLE);
             row.setBackground(check.isChecked() ? M3.surface(context,
                 com.google.android.material.R.attr.shapeAppearanceCornerMedium,
                 M3.color(context, com.google.android.material.R.attr.colorSecondaryContainer,
