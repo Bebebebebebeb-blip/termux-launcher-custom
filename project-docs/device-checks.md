@@ -879,3 +879,12 @@ under twenty items; past that, the oldest are re-judged first.
   judge whether that reads as the intended ~200 ms. TalkBack reads "name, second line, actions
   hidden" and offers Show/Hide. Typing in the layout editor with the phone's keyboard shrinks the
   XML field above it · pong, by hand.
+
+### Theme icon-pack token vs the Material You render mode (12-13)
+- 2026-12-13 · Agent (follow-up glue commit owed) · A theme's stored icon style does not yet
+  drive the render mode by itself: the renderer follows the global Material You switch, so a
+  theme saved with Glass icons still monochromises while Material You is on, and a theme saved
+  with System icons draws stock artwork while it is off. The morning follow-up wires the active
+  theme's pack kind into the icon mode decision (system → monochrome layer, glass → tinted,
+  original → off, none → today's behaviour); check on pong that each theme's icons follow the
+  theme across drawer, dock, Widgets grid and suggestions, in both global looks.

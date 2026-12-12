@@ -2,11 +2,31 @@
 > The same launcher, with the author's own ideas on top.
 >
 > What differs from upstream:
+> - **Live video wallpapers** — set from the theme picker (Ctrl+Alt+T) or
+>   `launcherctl wallpaper set --home/--lock`; the picker also lists the videos on your
+>   device with poster thumbnails. The video plays through glass panes and the Widgets
+>   page — the pane dim is its veil, and a dim of 0 clears it entirely. Switching looks
+>   (Material You ↔ Liquid Glass) over a live wallpaper keeps it playing.
+> - **Material You Expressive** — capsule shapes and emphasized motion across the dock,
+>   panels, status strip and Widgets page, and real system themed icons (the apps'
+>   monochrome layer in the system accent; apps without one keep their original art).
+>   Every keybind announces itself on a pill as it runs, and the `?` hint panel lists
+>   every configured bind.
+> - **Liquid Glass** — blurred transparency on the theme picker, notice pill and glass
+>   slabs.
+> - **Panes** — a per-pane dim slider; at a dim of 0 the pinned Widgets desktop shows
+>   cleanly through free windows. Free-window mode (`pane.toggle_free_windows`,
+>   Ctrl+Alt+Shift+F) floats windows over that desktop.
+> - **Home screen** — app icons as tiles on the Widgets grid (long-press → *Add app
+>   icon*). Themes carry their own icon pack (built-in styles or an installed pack) and
+>   their own configs (e.g. a fastfetch config), applied together with the theme.
 > - `pane.open` accepts `float=true` and opens the pane as a floating window.
 > - Binds with a user `--label` show up in the compact Ctrl+Alt hint strip.
 > - [`extras/themes`](extras/themes): a wallpaper theme switcher on Ctrl+Alt+T.
 >
-> Planned: 16:9 wallpapers, time-of-day wallpaper switching, Russian localization.
+> Development happens on `feat/build-next`; CI ("Build nightly") runs the unit tests and
+> builds the arm64 staging APK. Install it over an existing build to keep your data and
+> sessions.
 
 <p align="center">
   <img src="screenshots/banner.webp" alt="Termux Launcher showing seven authentic Android screens: terminal home, split panes, widgets, voice dictation, Dawn notes, tlstore, and the app drawer" width="100%">
