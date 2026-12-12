@@ -1,6 +1,7 @@
 package com.termux.app.themes;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.ContentUris;
 import android.content.Context;
@@ -40,8 +41,14 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.chrome.LiveWallpaperFiles;
+import com.termux.app.launcher.data.IconPackRepository;
+import com.termux.app.launcher.data.LauncherAppDataProvider;
+import com.termux.app.launcher.data.LauncherIconResolver;
+import com.termux.app.launcher.model.IconPackInfo;
 import com.termux.app.terminal.TerminalHost;
 import com.termux.launcherctl.DeviceControlRoutes;
+import com.termux.shared.logger.Logger;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -151,6 +158,15 @@ public final class ThemePickerDialog {
         grid.setAdapter(adapter);
         grid.setOnItemClickListener((parent, view, position, id) ->
             choose(activity, dialog, shown.get(position), themes, host));
+        // A theme card held a moment offers its icon choice instead of applying: the folder
+        // themes are the ones with somewhere to store it, a loose picture keeps its bare card.
+        grid.setOnItemLongClickListener((parent, view, position, id) -> {
+            ThemePickerEntries.Entry entry = shown.get(position);
+            if (entry.kind != ThemePickerEntries.Kind.THEME || entry.theme == null
+                || entry.theme.directory == null) return false;
+            chooseIconPack(activity, entry.theme, adapter::notifyDataSetChanged);
+            return true;
+        });
         box.addView(grid, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         panel.addView(box, new LinearLayout.LayoutParams(
@@ -282,6 +298,9 @@ public final class ThemePickerDialog {
         IO.execute(() -> {
             final boolean ok = DeviceControlRoutes.applyWallpaperFile(app,
                 theme.wallpaper.getAbsolutePath());
+            // The wallpaper landed: the theme's icons and configs follow in the same moment.
+            // Best-effort by design — a failure here is logged and the apply stands.
+            if (ok) applyThemeExtras(app, theme);
             MAIN.post(() -> {
                 Toast.makeText(activity,
                     ok ? "Theme: " + theme.name : "Could not apply " + theme.name,
@@ -291,6 +310,103 @@ public final class ThemePickerDialog {
                 if (ok && !activity.isFinishing() && !activity.isDestroyed()) {
                     MAIN.postDelayed(activity::recreate, 400);
                 }
+            });
+        });
+    }
+
+    /**
+     * What a landed theme carries with it, on the apply's own background thread: the active
+     * theme the resolver follows, its config payloads written to their mapped targets, and
+     * the artwork caches told — the picker's scheduled recreate then redraws everything under
+     * the new choice. Every step is best-effort: the home screen and its wallpaper stand
+     * whatever fails here, which is logged and left at that. A theme with no choice and no
+     * configs still records itself active, so picking it after a packed theme restores the
+     * resolution the settings name.
+     */
+    private static void applyThemeExtras(@NonNull Context app,
+                                         @NonNull ThemeStore.Theme theme) {
+        try {
+            TermuxAppSharedPreferences preferences =
+                TermuxAppSharedPreferences.build(app, false);
+            if (preferences != null) {
+                preferences.setActiveThemeName(theme.name);
+                preferences.setActiveThemeIconPackToken(theme.iconPack.serialize());
+            }
+            ThemeConfigs.Result configs =
+                ThemeConfigs.apply(theme, ThemeConfigs.configRoot());
+            for (String failure : configs.failures) {
+                Logger.logWarn("ThemePicker",
+                    "Could not write theme config " + failure + " for " + theme.name);
+            }
+            String pack = theme.iconPack.externalPackage();
+            if (pack != null) new LauncherIconResolver(app).warmPack(pack);
+            LauncherAppDataProvider provider = LauncherAppDataProvider.peekInstance();
+            if (provider != null) provider.invalidateIconArtwork(true);
+        } catch (RuntimeException e) {
+            Logger.logError("ThemePicker",
+                "Could not apply the extras of " + theme.name);
+        }
+    }
+
+    /**
+     * The icon choice list for one theme card: my current pack, the built-in styles, then
+     * every installed pack by its own name. The packs are discovered off the main thread;
+     * choosing one warms it, stores it in the theme folder, refreshes the card under its
+     * name, and — when this theme is the active one — moves the icons at once.
+     */
+    private static void chooseIconPack(@NonNull Activity activity,
+                                       @NonNull ThemeStore.Theme theme,
+                                       @NonNull Runnable onStored) {
+        final Context app = activity.getApplicationContext();
+        IO.execute(() -> {
+            final List<ThemeIconPack> choices = new ArrayList<>();
+            final List<String> labels = new ArrayList<>();
+            choices.add(ThemeIconPack.NONE);
+            labels.add(ThemePickerEntries.iconPackChoiceLabel(ThemeIconPack.NONE));
+            for (ThemeIconPack style : new ThemeIconPack[] {
+                    ThemeIconPack.ORIGINAL, ThemeIconPack.SYSTEM, ThemeIconPack.GLASS}) {
+                choices.add(style);
+                labels.add(ThemePickerEntries.iconPackChoiceLabel(style));
+            }
+            for (IconPackInfo pack : new IconPackRepository(app).discoverIconPacks()) {
+                choices.add(ThemeIconPack.external(pack.packageName));
+                labels.add(pack.label);
+            }
+            MAIN.post(() -> {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                new AlertDialog.Builder(activity)
+                    .setTitle("Icons for " + theme.name)
+                    .setItems(labels.toArray(new String[0]), (dialog, which) -> {
+                        final ThemeIconPack choice = choices.get(which);
+                        IO.execute(() -> {
+                            String external = choice.externalPackage();
+                            if (external != null) {
+                                new LauncherIconResolver(app).warmPack(external);
+                            }
+                            boolean stored = ThemeStore.setIconPack(theme, choice);
+                            MAIN.post(() -> {
+                                if (!stored) {
+                                    Toast.makeText(activity, "Could not save that choice",
+                                        Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                TermuxAppSharedPreferences preferences =
+                                    TermuxAppSharedPreferences.build(app, false);
+                                if (preferences != null
+                                    && theme.name.equals(preferences.getActiveThemeName())) {
+                                    preferences.setActiveThemeIconPackToken(
+                                        choice.serialize());
+                                    LauncherAppDataProvider provider =
+                                        LauncherAppDataProvider.peekInstance();
+                                    if (provider != null) {
+                                        provider.invalidateIconArtwork(true);
+                                    }
+                                }
+                                onStored.run();
+                            });
+                        });
+                    })
+                    .show();
             });
         });
     }
@@ -389,6 +505,11 @@ public final class ThemePickerDialog {
             } else if (entry.isCurrentLiveVideo()) {
                 state.setVisibility(View.VISIBLE);
                 state.setText(mActivity.getString(R.string.wallpaper_picker_live_video_current));
+            } else if (entry.theme != null) {
+                // What the theme carries with it; a bare picture's line stays gone.
+                String carried = ThemePickerEntries.themeStateLine(entry.theme);
+                state.setVisibility(carried.isEmpty() ? View.GONE : View.VISIBLE);
+                state.setText(carried);
             } else {
                 state.setVisibility(View.GONE);
             }

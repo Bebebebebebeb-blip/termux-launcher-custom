@@ -152,6 +152,49 @@ final class ThemePickerEntries {
     }
 
     /**
+     * What choosing {@code pack} reads in the icon-choice list, external packs included by
+     * their own labels there: the settings' pack by default, then the built-in styles.
+     */
+    @NonNull
+    static String iconPackChoiceLabel(@NonNull ThemeIconPack pack) {
+        switch (pack.kind) {
+            case ORIGINAL: return "Original icons";
+            case SYSTEM: return "System icons";
+            case GLASS: return "Glass icons";
+            default: return "Use my current icon pack";
+        }
+    }
+
+    /**
+     * The line under a theme card's name saying what rides along with it: its icon choice
+     * when it makes one (an external pack reads plainly as "Icon pack"; its name stands in
+     * the choice list that sets it) and each config kind it carries, joined with " · ".
+     * Empty when the theme is a bare picture, as most are.
+     */
+    @NonNull
+    static String themeStateLine(@NonNull ThemeStore.Theme theme) {
+        List<String> parts = new ArrayList<>();
+        switch (theme.iconPack.kind) {
+            case ORIGINAL: parts.add(iconPackChoiceLabel(theme.iconPack)); break;
+            case SYSTEM: parts.add(iconPackChoiceLabel(theme.iconPack)); break;
+            case GLASS: parts.add(iconPackChoiceLabel(theme.iconPack)); break;
+            case EXTERNAL: parts.add("Icon pack"); break;
+            default: break;
+        }
+        List<String> kinds = new ArrayList<>();
+        for (ThemeConfigs.Payload payload : theme.configs) {
+            if (!kinds.contains(payload.kind)) kinds.add(payload.kind);
+        }
+        for (String kind : kinds) parts.add(kind + " config");
+        StringBuilder line = new StringBuilder();
+        for (String part : parts) {
+            if (line.length() > 0) line.append(" · ");
+            line.append(part);
+        }
+        return line.toString();
+    }
+
+    /**
      * The cards a search keeps: every card for a blank query, else those whose label contains
      * the query, case-insensitively. "live" and "video" both keep the Live video card by its
      * label alone, and a video file is found by its name.
