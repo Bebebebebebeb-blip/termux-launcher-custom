@@ -406,6 +406,21 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         // Done applies what the cards hold; the page has nothing above or under them but the strip.
         mPhoto.setOnClickListener(v -> pickPhoto());
 
+        // The hub row: the editor's other pages, one tap each, through the same Listener doors
+        // the shared pill uses. Wallpapers need no door: this page is the wallpaper page.
+        View hubLook = mRoot.findViewById(R.id.wallpaper_picker_hub_look);
+        View hubLayout = mRoot.findViewById(R.id.wallpaper_picker_hub_layout);
+        View hubIcons = mRoot.findViewById(R.id.wallpaper_picker_hub_icons);
+        if (hubLook != null) hubLook.setOnClickListener(v -> {
+            if (!mReleased) mListener.onOpenLook();
+        });
+        if (hubLayout != null) hubLayout.setOnClickListener(v -> {
+            if (!mReleased) mListener.onOpenLayout();
+        });
+        if (hubIcons != null) hubIcons.setOnClickListener(v -> {
+            if (!mReleased) mListener.onOpenIcons();
+        });
+
         mPagerLayout = new LinearLayoutManager(context, RecyclerView.HORIZONTAL, false);
         mPager.setLayoutManager(mPagerLayout);
         mPager.setAdapter(new CardAdapter());
