@@ -148,6 +148,14 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         /** Dresses all the chrome again from the current state, the way a launch does. */
         void redressChrome();
         void refreshTerminalWindowBar();
+        /**
+         * Re-resolves the rendered-icon tint from the stored rendering mode: Material You mode
+         * forces the dynamic tint on, glass leaves it to the themed-icons preference. Called
+         * when the mode switch writes through and after every bulk restore (Undo, Discard, a
+         * Look), so the icons always show the mode the snapshot would restore. A tint restated
+         * unchanged is free and re-renders nothing.
+         */
+        default void refreshDockIconTint() {}
         /** Rebuilds the terminal palette if the contrast level moved (Legibility drives both). */
         void refreshTerminalPalette();
         /**
@@ -2154,6 +2162,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             // The same dress a launch gives, as for Style: nothing decided under the old mode is
             // carried over, and every dock-path rebuild reads the mode fresh from the factory.
             mHost.redressChrome();
+            // The icons are part of the mode's dress: Material You tints them dynamically,
+            // glass hands them back to the themed-icons preference.
+            mHost.refreshDockIconTint();
             applyStructuralPreview();
             syncDirty();
         }
@@ -4012,6 +4023,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         mHost.refreshPaneLayout();
         mHost.applyTerminalSurfaceAppearance();
         mHost.refreshTerminalWindowBar();
+        // An Undo can restore the rendering mode under a showing canvas: the icon tint
+        // follows the restored mode, and stands down when it did not move.
+        mHost.refreshDockIconTint();
         mHost.refreshTerminalPalette();
         mHost.applyTerminalMotionLook();
         SoftWallpaper.apply(mHost.findView(R.id.wallpaper_backdrop), prefs);

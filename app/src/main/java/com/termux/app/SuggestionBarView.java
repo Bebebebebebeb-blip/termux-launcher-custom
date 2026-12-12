@@ -86,6 +86,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.notice.AppNotice;
 import com.termux.R;
@@ -1008,19 +1009,29 @@ public final class SuggestionBarView extends GridLayout
     }
 
     /**
-     * Re-resolves the theme's primary colour in this view's theme and hands it to the rendered
-     * cache. Resolution goes through {@code colorPrimary}, which the activity's theme already
-     * points at whichever palette is driving the chrome — wallpaper colours or the terminal
-     * scheme — so no palette is read here. A tint restated unchanged is free; a moved tint drops
+     * Re-resolves the icon tint in this view's theme and hands it to the rendered cache. In
+     * glass mode that is the themed-icons preference's shipped behaviour: {@code colorPrimary},
+     * which the activity's theme already points at whichever palette is driving the chrome —
+     * wallpaper colours or the terminal scheme — so no palette is read here. In Material You
+     * mode the mode itself forces the tint on (see {@link MaterialYouSurface#iconTintApplies})
+     * and the role is the dock fill's quiet on-colour ({@link
+     * MaterialYouSurface#iconTintAttr}), resolved the same way, so a wallpaper or scheme move
+     * re-tints through this same call. A tint restated unchanged is free; a moved tint drops
      * only the rendered cache (the raw artwork in the store did not change) and rebinds what is
-     * showing, leaving everything off screen to render on its next bind.
+     * showing, leaving everything off screen to render on its next bind. The cache is the one
+     * the drawer binds through too, so drawer icons follow the dock's treatment here for free.
      */
     public void refreshThemedIconTint() {
-        int tint = themedIconsEnabled
-            ? MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary,
-                ContextCompat.getColor(getContext(), R.color.termux_primary))
+        TermuxAppSharedPreferences preferences =
+            TermuxAppSharedPreferences.build(getContext(), false);
+        boolean materialYou = MaterialYouSurface.isMaterialYou(preferences);
+        boolean tintApplies = MaterialYouSurface.iconTintApplies(themedIconsEnabled, materialYou);
+        int tint = tintApplies
+            ? MaterialColors.getColor(this, MaterialYouSurface.iconTintAttr(materialYou),
+                ContextCompat.getColor(getContext(), materialYou
+                    ? R.color.termux_on_surface_variant : R.color.termux_primary))
             : 0;
-        if (!iconCache.setThemedTint(themedIconsEnabled, tint)) return;
+        if (!iconCache.setThemedTint(tintApplies, tint)) return;
         invalidateRenderedIconCaches();
         lastSurfaceRenderSignature = 0;
         scheduleCatalogRefreshRender();

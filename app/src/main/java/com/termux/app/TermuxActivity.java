@@ -12229,6 +12229,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             else TermuxActivity.this.refreshTerminalWindowBar();
         }
 
+        @Override public void refreshDockIconTint() {
+            if (mSuggestionBarView != null) mSuggestionBarView.refreshThemedIconTint();
+        }
+
         @Override public void applyTerminalMotionLook() {
             TermuxActivity.this.applyTrailStyleAndRetroEffect();
             TermuxActivity.this.applyCursorTrailEnabledToPanes();
