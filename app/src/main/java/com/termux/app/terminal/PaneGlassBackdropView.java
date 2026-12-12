@@ -139,8 +139,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      * veil at a floored alpha, since it was measured against the poster, not the moving picture.
      */
     private boolean mVideoPassthrough;
-    /** The least veil alpha drawn over live video: half the terminal background under the ink. */
-    private static final int VIDEO_PASSTHROUGH_MIN_VEIL_ALPHA = 128;
+    /** The least veil alpha drawn over live video: a third of the terminal background under the ink. */
+    private static final int VIDEO_PASSTHROUGH_MIN_VEIL_ALPHA = 88;
     /** True until the aim has been written for the frame, the program and the place drawn now. */
     private boolean mAimStale = true;
     private int mLastWidth = -1;

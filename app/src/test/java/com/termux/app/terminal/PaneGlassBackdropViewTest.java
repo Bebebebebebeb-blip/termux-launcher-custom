@@ -389,7 +389,7 @@ public class PaneGlassBackdropViewTest {
         Bitmap live = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
         backdrop.draw(new Canvas(live));
         int pixel = live.getPixel(50, 50);
-        assertEquals("only the floored veil stands over the video", 128,
+        assertEquals("only the floored veil stands over the video", 88,
             android.graphics.Color.alpha(pixel));
         assertEquals(0, android.graphics.Color.red(pixel));
         assertEquals(0, android.graphics.Color.green(pixel));
