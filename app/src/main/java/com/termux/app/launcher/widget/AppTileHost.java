@@ -12,6 +12,7 @@ import com.termux.app.launcher.icon.AsyncIconBinder;
 import com.termux.app.launcher.icon.DockIconCache;
 import com.termux.app.launcher.icon.LauncherIconStore;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.launcher.widget.builtin.BuiltinWidgetHost;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetStyle;
 import com.termux.app.material.M3;
 

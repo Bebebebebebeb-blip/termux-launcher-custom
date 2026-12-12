@@ -233,8 +233,19 @@ public final class KeybindHintPresenter {
         mSurface = surface;
         mScheduler = scheduler;
         mHints = hints;
-        mLabels = labels != null ? labels
-            : (toolName, bindingLabel, actions) -> registryLabel(toolName, bindingLabel, actions);
+        mLabels = labels != null ? labels : new KeybindHintModel.Labels() {
+            @Override @NonNull public String labelFor(@NonNull String toolName,
+                                                      @Nullable String bindingLabel) {
+                return registryLabel(toolName, bindingLabel);
+            }
+
+            @Override @NonNull public String labelFor(@NonNull String toolName,
+                    @Nullable String bindingLabel,
+                    @NonNull java.util.List<com.termux.app.terminal.TerminalBindingConfig.Action>
+                        actions) {
+                return registryLabel(toolName, bindingLabel, actions);
+            }
+        };
     }
 
     // ---------------------------------------------------------------- driving
