@@ -135,8 +135,9 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private float mCornerMaskPathRadius;
     /**
      * A live wallpaper is playing under this slab: the poster's frosted frame and the grain are
-     * skipped so the video itself shows through the pane, while the tint and the veil stay — the
-     * veil at a floored alpha, since it was measured against the poster, not the moving picture.
+     * skipped so the video itself shows through the pane, while the tint, the veil and the rim
+     * stay — the veil at a floored alpha, since it was measured against the poster, not the
+     * moving picture, and gone altogether at a Pane dim of 0 (see {@link #passthroughVeilColor}).
      */
     private boolean mVideoPassthrough;
     /**
@@ -315,7 +316,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
 
     /**
      * Whether the live wallpaper under this slab shows through it: no frosted poster frame, no
-     * grain — the tint, the veil (floored, see {@link #passthroughVeilColor}) and the rim stay.
+     * grain — the tint, the veil (floored above a dim of 0, see {@link #passthroughVeilColor})
+     * and the rim stay.
      * Idempotent; a change tells the border and invalidates, never re-dresses.
      *
      * @return true when the mode actually flipped
@@ -336,8 +338,9 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     /**
      * How strongly this slab dims what is behind it, as an alpha (0 to 255): the user's Pane
      * dim, clamped. Over live video it stands in for the floor the measured veil was once
-     * raised to ({@link #passthroughVeilColor}); over a still it can only add to the measured
-     * veil ({@link #stillVeilColor}). Idempotent; a change invalidates, never re-dresses.
+     * raised to, and 0 removes the veil altogether ({@link #passthroughVeilColor}); over a
+     * still it can only add to the measured readability floor, which 0 does not lower
+     * ({@link #stillVeilColor}). Idempotent; a change invalidates, never re-dresses.
      *
      * @return true when the dim actually moved
      */
@@ -727,11 +730,17 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      * measure was taken over the poster (a live frame cannot be sampled into the blur cache), so
      * over a bright moving picture it can under-veil; the user's dim stands in for the floor
      * this used to raise every veil to, and still defaults to it, so an untuned pane is
-     * unchanged. A dim of 0 asks for no dim of the user's own — only the measured veil, if any,
-     * stands over the video. A transparent measured veil floors to black, which only shows
-     * where the terminal itself paints nothing — an opaque pane background covers it either way.
+     * unchanged.
+     *
+     * <p>At a dim of 0 there is no veil at all, measured or otherwise: 0 removes your dimming
+     * over the video entirely, even where the poster measurement would have asked for one.
+     * Any dim above 0 keeps the old rule — the measured veil, raised to the dim if that is
+     * stronger. Over a still wallpaper this is different; see {@link #stillVeilColor}. A
+     * transparent measured veil floors to black, which only shows where the terminal itself
+     * paints nothing — an opaque pane background covers it either way.
      */
     private int passthroughVeilColor() {
+        if (mDimAlpha == 0) return android.graphics.Color.TRANSPARENT;
         int alpha = Math.max(android.graphics.Color.alpha(mVeilColor), mDimAlpha);
         return (alpha << 24) | (mVeilColor & 0x00FFFFFF);
     }
@@ -741,9 +750,13 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      * it asks for more than the shipped default. The measure is exact over a still — it was
      * sampled from the very picture under the pane — so lowering it to meet a smaller dim would
      * break the contrast it guarantees, and at or below the default the measured veil stands
-     * exactly as it always did. Above the default, the excess is spread over what is left of
-     * the alpha range, so the strongest dim still reaches fully opaque without a jump at the
-     * default. A slab nobody measures (a wall page's) carries no veil over a still at all.
+     * exactly as it always did. This is the deliberate asymmetry with live video
+     * ({@link #passthroughVeilColor}): there a dim of 0 removes your dimming over the video
+     * entirely, but over a still the measured veil is a readability floor measured from the
+     * picture itself, not your dimming, so the slider never lowers it — not even at 0. Above the
+     * default, the excess is spread over what is left of the alpha range, so the strongest dim
+     * still reaches fully opaque without a jump at the default. A slab nobody measures (a wall
+     * page's) carries no veil over a still at all.
      */
     private int stillVeilColor() {
         if (mVeilSource == null || mDimAlpha <= DEFAULT_PANE_DIM_ALPHA) return mVeilColor;

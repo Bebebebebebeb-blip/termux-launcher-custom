@@ -76,8 +76,11 @@ Permissions & services**; until then they render flat.
 over a busy picture. It starts at the level panes have always carried, and bringing it back there
 restores that look. Lower it for a clearer view of the wallpaper, raise it for a quieter pane; the
 panes darken as you move it. Over a still picture it never trades your text's measured contrast for
-a lighter pane — there it only darkens beyond the starting level. Over a moving wallpaper it is
-the dim itself, so it can go all the way down.
+a lighter pane — there it only darkens beyond the starting level, and even at 0 that measured
+contrast still stands. Over a live video wallpaper it is the dim itself, so it can go all the way
+down: at 0 there is no dimming at all over the video, which shows undimmed through the pane — text
+can be hard to read over a bright picture, and that is your choice. Any amount above 0 brings
+back the dimmed look.
 
 ## Cursor trail and terminal effect
 

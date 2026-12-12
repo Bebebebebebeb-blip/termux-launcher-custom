@@ -396,13 +396,13 @@ public class PaneGlassBackdropViewTest {
         assertEquals(0, android.graphics.Color.blue(pixel));
 
         // The user's Pane dim stands in for that floor: the default is the floor itself, 0
-        // asks for no dim over the video, and the strongest dim darkens the pane outright.
+        // removes the veil over the video altogether, and the strongest dim darkens outright.
         assertEquals("the untuned dim is the old floor", 88, backdrop.paneDimAlpha());
         assertTrue("lowering the dim is a change", backdrop.setPaneDimAlpha(0));
         assertFalse("restating it is not", backdrop.setPaneDimAlpha(0));
         Bitmap undimmed = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
         backdrop.draw(new Canvas(undimmed));
-        assertEquals("no dim of the user's own over the video", 0,
+        assertEquals("no veil at all over the video", 0,
             android.graphics.Color.alpha(undimmed.getPixel(50, 50)));
         assertTrue("the strongest dim is a change", backdrop.setPaneDimAlpha(255));
         Bitmap darkened = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
@@ -472,6 +472,42 @@ public class PaneGlassBackdropViewTest {
             android.graphics.Color.alpha(drawnPixel(backdrop)));
         backdrop.setPaneDimAlpha(88);
         assertEquals("back at the default the measured veil stands alone", 0x40,
+            android.graphics.Color.alpha(drawnPixel(backdrop)));
+    }
+
+    /**
+     * Over live video a Pane dim of 0 means no dimming at all — not even the measured veil,
+     * which was taken over the poster and would otherwise stand at its full alpha. Any dim
+     * above 0 keeps the old rule. Over a still the opposite holds (the test above): the
+     * measured veil is a floor the slider cannot lower, even at 0. Native graphics: the
+     * assertion is on drawn pixels.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void paneDimZeroOverLiveVideoRemovesEvenTheMeasuredVeil() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root = new FrameLayout(activity);
+        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
+        root.addView(backdrop);
+        activity.setContentView(root);
+        root.measure(0, 0);
+        root.layout(0, 0, 100, 100);
+        backdrop.layout(0, 0, 100, 100);
+        backdrop.setGlass(null, new Rect(0, 0, 100, 100), android.graphics.Color.TRANSPARENT,
+            null, 0, 0f, null);
+        backdrop.setVeilSource(new MeasuredVeilStyle(0xC0000000));
+        backdrop.setVideoPassthrough(true);
+
+        assertEquals("at the default dim the measured veil stands over the video", 0xC0,
+            android.graphics.Color.alpha(drawnPixel(backdrop)));
+        backdrop.setPaneDimAlpha(0);
+        assertEquals("at no dim there is no veil at all, measured or otherwise", 0,
+            android.graphics.Color.alpha(drawnPixel(backdrop)));
+        backdrop.setPaneDimAlpha(1);
+        assertEquals("any dim above 0 brings the measured veil back", 0xC0,
+            android.graphics.Color.alpha(drawnPixel(backdrop)));
+        backdrop.setPaneDimAlpha(255);
+        assertEquals("and a dim stronger than the measure stands in its place", 255,
             android.graphics.Color.alpha(drawnPixel(backdrop)));
     }
 

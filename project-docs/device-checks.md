@@ -21,12 +21,13 @@ under twenty items; past that, the oldest are re-judged first.
   flick and the corner tab swap nothing (and a maximised or lone tiled pane still offers no
   swap), with the keyboard up and down · emulator or pong over adb, with the developer's
   go-ahead.
-- 2026-12-12 · branch feat/build-next (feat/pane-dim merged in) · On pong with a short H.264
-  video set on Home: Appearance › Look › Custom, Terminal tapped, **Pane dim** at 0, at the
-  starting level and at the strongest · passes when the panes darken at once at each stop
-  (none of your own over the video at 0, the old floored look back at the start, fully dark at
-  the strongest), text stays readable at the start and the strongest, the dim holds one pane
-  and split and with the keyboard up and down, and Done then a reopen finds the same stop ·
+- 2026-12-12 · branch feat/build-next (feat/pane-dim merged in, then feat/pane-dim-zero) · On
+  pong with a short H.264 video set on Home: Appearance › Look › Custom, Terminal tapped,
+  **Pane dim** at 0, at the starting level and at the strongest · passes when the panes darken
+  at once at each stop (the video undimmed through the pane at 0 — text may be hard to read
+  over it, and that is the user's choice — the old floored look back at the start, fully dark
+  at the strongest), text stays readable at the start and the strongest, the dim holds one
+  pane and split and with the keyboard up and down, and Done then a reopen finds the same stop ·
   pong over adb, with the developer's go-ahead.
 - 2026-12-12 · branch feat/build-tiles (feat/livewall-icons + feat/pane-swap combined) · On pong
   with a short H.264 video set on Home and Themed icons on: the video shows through the pane
