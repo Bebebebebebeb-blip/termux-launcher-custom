@@ -64,6 +64,15 @@ under twenty items; past that, the oldest are re-judged first.
   Docked frame sheet behind the desktop is separately owed a look here), text stays readable in
   the windows, toggling back to tiled restores the tiled ground, and the keyboard up and down
   changes neither · pong over adb, with the developer's go-ahead.
+- 2026-12-12 · branch fix/free-desktop-pin · On pong or the emulator with the Widgets page
+  switched off (`app_launcher_widget_pane_enabled=false`): turn **Free windows** on · passes
+  when the Home desktop — widgets and app shortcuts — stands behind the floating windows
+  anyway (built lazily on first need), swiping or a place tile still cannot page anywhere
+  while free and the Widgets page is no place to swipe to with free windows off either, a
+  widget in a gap takes taps and long-presses, and Free windows off puts the tiled terminal
+  page back exactly as it was; in the terminal-only mode free windows show no desktop
+  (wallpaper only) and build no Widgets page · emulator or pong over adb, with the
+  developer's go-ahead.
 - 2026-12-12 · branch feat/build-tiles (feat/livewall-icons + feat/pane-swap combined) · On pong
   with a short H.264 video set on Home and Themed icons on: the video shows through the pane
   glass with text readable at the floored veil, one pane and split, keyboard up and down,

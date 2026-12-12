@@ -163,10 +163,45 @@ public class PaneWallLayoutTest {
     @Test
     public void thereIsNoDesktopToPinWithoutAWidgetsPage() {
         build(Robolectric.buildActivity(Activity.class).setup().get(), false, false);
+        wall.setPageView(PaneWallPage.WIDGETS, null);
         assertFalse(wall.setDesktopPinned(true));
         assertFalse(wall.isDesktopPinned());
         assertEquals(Collections.singletonList(PaneWallPage.TERMINAL), wall.pages());
         assertEquals(0f, terminal.getTranslationX(), EPS);
+    }
+
+    /**
+     * The desktop-only page: built and registered, but the Widgets place is not one of the
+     * wall's places (the place switched off). The pin wins over the not-a-place GONE rule
+     * while it stands — the page shows behind the terminal at the terminal's rest — and
+     * paging to it stays refused for both reasons. Unpinned, the page is GONE again,
+     * exactly the state a switched-off place's view parks in.
+     */
+    @Test
+    public void aDesktopOnlyWidgetsPagePinsWithoutBecomingAPlace() {
+        build(Robolectric.buildActivity(Activity.class).setup().get(), false, false);
+        assertEquals(Collections.singletonList(PaneWallPage.TERMINAL), wall.pages());
+        assertEquals("not a place, so its view parks GONE", View.GONE, widgets.getVisibility());
+
+        assertTrue(wall.setDesktopPinned(true));
+        assertTrue(wall.isDesktopPinned());
+        assertEquals(0f, widgets.getTranslationX(), EPS);
+        assertEquals(View.VISIBLE, widgets.getVisibility());
+        assertEquals(1f, widgets.getAlpha(), EPS);
+        assertEquals(PaneWallPage.TERMINAL, wall.currentPage());
+        assertTrue(wall.isPageOnScreen(PaneWallPage.WIDGETS));
+
+        assertFalse("nowhere to page to: not a place, and pinned besides",
+            wall.goTo(PaneWallPage.WIDGETS, false));
+        assertFalse(wall.goBy(1, false));
+        assertFalse(wall.goBy(-1, false));
+        assertEquals(PaneWallPage.TERMINAL, wall.currentPage());
+
+        assertFalse(wall.setDesktopPinned(false));
+        assertFalse(wall.isDesktopPinned());
+        assertEquals("unpinned, the not-a-place GONE state is restored exactly",
+            View.GONE, widgets.getVisibility());
+        assertFalse(wall.goTo(PaneWallPage.WIDGETS, false));
     }
 
     @Test

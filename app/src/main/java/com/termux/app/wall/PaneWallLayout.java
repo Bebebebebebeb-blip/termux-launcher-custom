@@ -547,11 +547,15 @@ public final class PaneWallLayout extends ViewGroup {
     /**
      * Whether the Widgets page stands pinned behind the Terminal page right now: requested,
      * and the wall actually has that page to show. Without a Widgets page there is no desktop
-     * to pin and free windows keep today's look over the wallpaper.
+     * to pin and free windows keep today's look over the wallpaper. The page need not be one
+     * of the wall's places ({@link #pages()}): a Widgets page built only to stand as the free
+     * windows' desktop — the Widgets place switched off — pins exactly the same way, and
+     * {@link #applyPagePositions} lets the pin win over the not-a-place GONE rule while it
+     * stands. Keeping terminal-only installs out of the pin is the caller's business (the
+     * controller refuses it there); this layout only knows whether a page is built to show.
      */
     public boolean isDesktopPinned() {
-        return mDesktopPinned && mPages.contains(PaneWallPage.WIDGETS)
-            && mPageViews.get(PaneWallPage.WIDGETS) != null;
+        return mDesktopPinned && mPageViews.get(PaneWallPage.WIDGETS) != null;
     }
 
     /**
@@ -1999,7 +2003,13 @@ public final class PaneWallLayout extends ViewGroup {
         int width = getWidth();
         for (Map.Entry<PaneWallPage, View> entry : mPageViews.entrySet()) {
             View view = entry.getValue();
-            if (!mPages.contains(entry.getKey())) {
+            // A pinned Widgets page shows even where the Widgets place itself is not one of
+            // the wall's places (built only as the free windows' desktop): the pin wins over
+            // the not-a-place rule, but only while it stands — unpinned, the page is GONE
+            // again exactly as a switched-off place is.
+            boolean pinnedDesktopPage = entry.getKey() == PaneWallPage.WIDGETS
+                && isDesktopPinned();
+            if (!mPages.contains(entry.getKey()) && !pinnedDesktopPage) {
                 view.setVisibility(GONE);
                 continue;
             }

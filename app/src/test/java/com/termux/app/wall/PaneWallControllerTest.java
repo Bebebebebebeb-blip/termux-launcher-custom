@@ -181,6 +181,53 @@ public class PaneWallControllerTest {
         assertEquals(PaneWallPage.WIDGETS, controller.currentPage());
     }
 
+    /**
+     * The desktop-only page: the Widgets place is switched off, so the page is built (by the
+     * activity, lazily) only to stand behind the free windows. It pins without ever becoming
+     * a place: not in {@link #pages()}, unreachable by paging, and GONE again the moment it
+     * unpins — while its slab still carries no Pane dim for exactly as long as it stands.
+     */
+    @Test public void theDesktopPinsWithoutTheWidgetsPlace() {
+        host.widgets = false;
+        controller.refreshPages();
+        assertFalse(controller.pages().contains(PaneWallPage.WIDGETS));
+
+        controller.attachWidgetsPage(LayoutInflater.from(activity));
+        assertTrue(controller.setDesktopPinned(true));
+        assertTrue(controller.isDesktopPinned());
+        assertFalse("still not a place", controller.pages().contains(PaneWallPage.WIDGETS));
+        View widgets = wall.pageView(PaneWallPage.WIDGETS);
+        assertEquals(View.VISIBLE, widgets.getVisibility());
+        assertEquals(0, controller.widgetsPage().backdropDimAlpha());
+        assertFalse(controller.goTo(PaneWallPage.WIDGETS, false));
+        assertFalse(controller.goTo("widgets"));
+
+        assertFalse(controller.setDesktopPinned(false));
+        assertFalse(controller.isDesktopPinned());
+        assertEquals("unpinned, a page that is no place parks GONE",
+            View.GONE, widgets.getVisibility());
+        assertEquals("and its slab wears the shipped dim again",
+            com.termux.app.terminal.PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA,
+            controller.widgetsPage().backdropDimAlpha());
+    }
+
+    /**
+     * Terminal-only is the one refusal: no home surfaces, so no desktop behind free windows
+     * and no pin even with a page built — and switching to terminal-only while pinned takes
+     * the pin off with the places.
+     */
+    @Test public void terminalOnlyNeverPinsTheDesktop() {
+        controller.attachWidgetsPage(LayoutInflater.from(activity));
+        assertTrue(controller.setDesktopPinned(true));
+
+        host.terminalOnly = true;
+        controller.refreshPages();
+        assertFalse("the mode switch takes the pin off", controller.isDesktopPinned());
+        assertFalse(controller.setDesktopPinned(true));
+        assertFalse(controller.isDesktopPinned());
+        assertEquals(Collections.singletonList(PaneWallPage.TERMINAL), controller.pages());
+    }
+
     @Test public void pinningFromTheWidgetsPageHandsTheWallToTheTerminal() {
         controller.attachWidgetsPage(LayoutInflater.from(activity));
         assertTrue(controller.goTo(PaneWallPage.WIDGETS, false));

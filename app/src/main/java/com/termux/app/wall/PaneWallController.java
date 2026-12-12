@@ -133,6 +133,10 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         mWall.setReducedMotion(mHost.reducedMotion());
         mWall.setPages(PaneWallPolicy.availablePages(mHost.isTerminalOnly(),
             mHost.isWidgetsEnabled(), mHost.isDisplayEnabled()));
+        // Terminal-only has no home surfaces at all — no desktop behind free windows either,
+        // the fallback free windows keep everywhere else: wallpaper only, and no Widgets page
+        // is ever built for it. A pin left standing from before the switch comes off here.
+        if (mHost.isTerminalOnly()) mWall.setDesktopPinned(false);
         // A place coming or going can end a pin (no Widgets page, no desktop): the page's
         // slab follows the pin that is actually in force now.
         if (mWidgetsPage != null) mWidgetsPage.setBackdropUndimmed(mWall.isDesktopPinned());
@@ -142,15 +146,17 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * Stand the Widgets page behind the terminal as the free windows' desktop, or take it
      * back off. Only in force with a Widgets page built and on the wall; without one there
      * is no desktop to show and this answers false — free windows then keep the look they
-     * have today. While pinned the page's slab carries no Pane dim (see
-     * {@link WidgetPaneFrame#setBackdropUndimmed}); the floating panes' own slabs are
+     * have today. The page need not be one of the wall's places: with the Widgets place
+     * switched off the page is still built (lazily, by the activity) to stand as the desktop
+     * only, never paged to. Terminal-only is the one refusal: no home surfaces, so no
+     * desktop and no page built for one. While pinned the page's slab carries no Pane dim
+     * (see {@link WidgetPaneFrame#setBackdropUndimmed}); the floating panes' own slabs are
      * dressed by the terminal controller and keep theirs.
      *
      * @return whether the desktop is pinned now
      */
     public boolean setDesktopPinned(boolean pinned) {
-        boolean effective = pinned && hasWidgetsPage()
-            && mWall.pages().contains(PaneWallPage.WIDGETS);
+        boolean effective = pinned && hasWidgetsPage() && !mHost.isTerminalOnly();
         boolean pinnedNow = mWall.setDesktopPinned(effective);
         if (mWidgetsPage != null) mWidgetsPage.setBackdropUndimmed(pinnedNow);
         return pinnedNow;

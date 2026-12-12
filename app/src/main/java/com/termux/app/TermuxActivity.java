@@ -20268,6 +20268,47 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private float mTerminalFrameLineAlpha = 1f;
 
     /**
+     * Whether the Widgets page was built only to stand as the free windows' desktop: the
+     * Widgets place itself is switched off, so no place, tile or switcher names it, and the
+     * page exists purely to be pinned behind the terminal. Set once, when that lazy build
+     * happens; the normal built-at-startup page never needs it.
+     */
+    private boolean mFreeDesktopWidgetsBuilt;
+
+    /**
+     * Build the Widgets page as the free windows' desktop, on first need, where the Widgets
+     * place itself is switched off. The whole chain the start-up path builds when the place
+     * is on — widget host, page, grid controller — because a page frame alone shows an empty
+     * grid with nothing bound to it. Terminal-only builds nothing: it has no home surfaces,
+     * so its free windows keep the fallback (wallpaper only, no desktop) exactly as before.
+     * The page built here is not a place: {@link #availableWallPages()} and the wall's pages
+     * still follow the preference, so nothing pages to it; it only ever stands pinned.
+     */
+    private void ensureFreeDesktopWidgetsPageBuilt() {
+        if (mPaneWallController == null || mFreeDesktopWidgetsBuilt
+            || mPaneWallController.hasWidgetsPage() || isWidgetsPageWanted()
+            || (mPreferences != null
+                && com.termux.app.launcher.LauncherUseCaseMode.isTerminalOnly(mPreferences))) {
+            return;
+        }
+        mFreeDesktopWidgetsBuilt = true;
+        if (mWidgetHostController == null) {
+            mWidgetHostController =
+                new com.termux.app.launcher.widget.LauncherWidgetHostController(this);
+            applyWidgetGridPreference();
+        }
+        attachWidgetsPage();
+        createWidgetPaneController();
+        // Built after onStart already ran, so the host's listening and provider reconcile —
+        // and the pane's first render against them — are started here instead of waiting
+        // for the next foregrounding. Both are idempotent against their activity callbacks.
+        if (isVisible()) {
+            if (mWidgetHostController != null) mWidgetHostController.onStart();
+            if (mWidgetPaneController != null) mWidgetPaneController.onStart();
+        }
+    }
+
+    /**
      * Stand the real Home desktop behind the free windows, or take it away. Keyed on the
      * window on screen being a free window — never on a pane merely floating in a tiled
      * one — and called from every pane render and from the free-mode switch itself, which
@@ -20275,10 +20316,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * switching, and the persisted mode adopted at start-up. The wall's record stays on
      * the Terminal page throughout, so the terminal's keyboard, dock and focus geometry
      * are exactly as they were; only what shows in the gaps between the panes changes.
-     * Without a Widgets page there is no desktop to show and nothing is pinned.
+     * Without a Widgets page there is no desktop to show and nothing is pinned; with the
+     * Widgets place switched off the page is built lazily for this instead
+     * ({@link #ensureFreeDesktopWidgetsPageBuilt}).
      */
     private void syncFreeDesktopBehindWindows() {
         if (mPaneWallController == null || mPaneController == null) return;
+        if (mPaneController.isActiveWindowFree()) ensureFreeDesktopWidgetsPageBuilt();
         boolean pinned = mPaneWallController.setDesktopPinned(
             mPaneController.isActiveWindowFree());
         if (pinned == mFreeDesktopPinned) return;
@@ -22214,7 +22258,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void createWidgetPaneController() {
         View view = findViewById(R.id.widget_pane);
         // Terminal-only installs keep the status pane (clock, status) but not the widget grid.
-        if (view != null && !isWidgetsPageWanted()) {
+        // A page built only as the free windows' desktop (the Widgets place switched off)
+        // gets its controller too: without one the pinned desktop is an empty grid.
+        if (view != null && !isWidgetsPageWanted() && !mFreeDesktopWidgetsBuilt) {
             view.setVisibility(View.GONE);
             return;
         }
@@ -22224,10 +22270,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             (com.termux.app.launcher.widget.WidgetPaneView) view, mWidgetHostController,
             new com.termux.app.launcher.widget.WidgetPaneController.Host() {
                 @Override public boolean reducedMotion() { return isReducedMotionEnabled(); }
-                // The widget grid lives on the wall's Widgets page, and nowhere else.
+                // The widget grid lives on the wall's Widgets page, and nowhere else. Pinned
+                // as the free windows' desktop it rests on screen exactly as on its own
+                // place, so sizes reach its providers there too.
                 @Override public boolean isWidgetSurfaceShowing() {
-                    return mPaneWallController != null && mPaneWallController.currentPage()
-                        == com.termux.app.wall.PaneWallPage.WIDGETS;
+                    return mPaneWallController != null
+                        && (mPaneWallController.isDesktopPinned()
+                            || mPaneWallController.currentPage()
+                                == com.termux.app.wall.PaneWallPage.WIDGETS);
                 }
                 @Override public void captureWidgetSurfaceOrigin() {
                     // The page is where it was and where it will be; there is nothing to keep.
