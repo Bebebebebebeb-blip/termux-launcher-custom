@@ -331,6 +331,70 @@ public class KeybindHintModelTest {
         assertFalse("a bind no chip prints is not the strip's to light", lit.containsKey("u"));
     }
 
+    /**
+     * Arrows bound to pane.swap must not be read by token position as windows, sessions or
+     * resize: the four merge into one swap chip, in reading order, on either layer.
+     */
+    @Test
+    public void stripNamesSwapArrowsAsSwapOnBothLayers() {
+        Map<String, Hint> base = hints("enter", "pane.split",
+            "left", "pane.swap", "down", "pane.swap", "up", "pane.swap", "right", "pane.swap");
+        List<KeybindHintModel.StripChip> baseChips = KeybindHintModel.stripChips(base, false);
+
+        assertEquals(2, baseChips.size());
+        assertEquals("new pane", baseChips.get(0).label);
+        assertEquals("←↓↑→", baseChips.get(1).caps);
+        assertEquals("swap pane", baseChips.get(1).label);
+        assertEquals("left", baseChips.get(1).colorToken);
+        assertEquals(Arrays.asList("left", "down", "up", "right"), baseChips.get(1).tokens);
+
+        Map<String, Hint> shifted = hints("c", "session.new", "p", "view.palette",
+            "left", "pane.swap", "down", "pane.swap", "up", "pane.swap", "right", "pane.swap");
+        List<KeybindHintModel.StripChip> shiftChips =
+            KeybindHintModel.stripChips(shifted, true);
+
+        assertEquals(3, shiftChips.size());
+        assertEquals("new session", shiftChips.get(0).label);
+        assertEquals("←↓↑→", shiftChips.get(1).caps);
+        assertEquals("swap pane", shiftChips.get(1).label);
+        assertEquals("palette", shiftChips.get(2).label);
+    }
+
+    /** Only the arrows actually swapped join the swap chip; the curated chips keep the rest. */
+    @Test
+    public void stripLeavesUnswappedArrowsToTheirCuratedChips() {
+        Map<String, Hint> hints = hints(
+            "left", "pane.swap", "right", "window.next",
+            "up", "session.previous", "down", "session.next");
+        List<KeybindHintModel.StripChip> chips = KeybindHintModel.stripChips(hints, false);
+
+        assertEquals(3, chips.size());
+        assertEquals("←", chips.get(0).caps);
+        assertEquals("swap pane", chips.get(0).label);
+        assertEquals("→", chips.get(1).caps);
+        assertEquals("↑ ↓", chips.get(2).caps);
+
+        // And the keyboard lights the swapped arrow under the strip, coloured as a pane key.
+        Map<String, Integer> lit = KeybindHintModel.stripLitTokens(hints, false,
+            group -> group == KeybindGroupPalette.Group.PANES ? 0xFF111111 : 0xFF222222);
+        assertEquals(Integer.valueOf(0xFF111111), lit.get("left"));
+    }
+
+    /** The full legend already run-merges a tool's arrows; pane.swap is one row there too. */
+    @Test
+    public void legendMergesSwapArrowsIntoOneRow() {
+        Map<String, Hint> hints = new LinkedHashMap<>();
+        for (String token : new String[] {"left", "down", "up", "right"})
+            hints.put(token, new Hint("pane.swap", "Swap pane"));
+
+        KeybindHintModel.Legend legend =
+            KeybindHintModel.entriesFor(hints, none(), false, LABELS, new FakeColors());
+
+        assertEquals(1, legend.entryCount());
+        assertEquals("←↓↑→", legend.groups.get(KeybindGroupPalette.Group.PANES).get(0).cap);
+        assertEquals("Swap pane", legend.groups.get(KeybindGroupPalette.Group.PANES).get(0).label);
+    }
+
     @Test
     public void prefixLabel_spellsTheChordAHumanHolds() {
         assertEquals("Ctrl+Alt", KeybindHintModel.prefixLabel("ctrl+alt+"));
