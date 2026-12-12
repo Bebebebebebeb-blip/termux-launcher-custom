@@ -54,6 +54,7 @@ import com.termux.view.KittyCursorTrail;
 import com.termux.view.TerminalView;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -1927,7 +1928,8 @@ public class TerminalPaneController {
      * pane, or when nothing borders that edge.
      */
     public boolean swapActivePaneTowards(@NonNull PaneSwapPolicy.Direction dir) {
-        Leaf target = swapNeighbourOfActive(dir);
+        if (mActiveWindow == null || mActiveWindow.active == null) return false;
+        Leaf target = swapNeighbourOf(mActiveWindow.active, dir);
         if (target == null) return false;
         mInteractionOverlay.dismissControls();
         swapSessions(mActiveWindow.active, target);
@@ -1936,21 +1938,62 @@ public class TerminalPaneController {
         return true;
     }
 
-    /** The tiled pane across the active pane's edge in {@code dir}, or null when it cannot swap. */
+    /**
+     * Swap {@code source}'s shell with the pane across its edge in {@code dir}, whichever pane is
+     * focused: the corner tab swaps the pane it hangs off, not necessarily the active one.
+     *
+     * @return the leaf now holding {@code source}'s shell — the target's cell — so a tab can
+     * follow the shell it was opened on, or null when the swap cannot happen and nothing changed.
+     * The caller owns the tree notification, as {@link #swapActivePaneTowards}'s does.
+     */
     @Nullable
-    private Leaf swapNeighbourOfActive(@NonNull PaneSwapPolicy.Direction dir) {
+    Leaf swapLeafTowards(@NonNull Leaf source, @NonNull PaneSwapPolicy.Direction dir) {
+        Leaf target = swapNeighbourOf(source, dir);
+        if (target == null) return null;
+        swapSessions(source, target);
+        return target;
+    }
+
+    /**
+     * The edges of {@code source} a swap arrow may honestly be drawn for: empty for a lone,
+     * maximized or floating pane, and for a pane with nothing across an edge.
+     */
+    @NonNull
+    EnumSet<PaneSwapPolicy.Direction> swapDirectionsFor(@Nullable Leaf source) {
+        if (source == null || mActiveWindow == null || mMaximizedLeaf != null
+            || mActiveWindow.floating.contains(source)) {
+            return EnumSet.noneOf(PaneSwapPolicy.Direction.class);
+        }
+        List<Leaf> leaves = leavesOf(mActiveWindow.root);
+        if (leaves.size() < 2 || !leaves.contains(source)) {
+            return EnumSet.noneOf(PaneSwapPolicy.Direction.class);
+        }
+        RectF sourceRect = tiledPaneRect(source);
+        if (sourceRect == null) return EnumSet.noneOf(PaneSwapPolicy.Direction.class);
+        return PaneSwapPolicy.directionsWithNeighbour(sourceRect, tiledRects(leaves, source),
+            dp(paneGapDp()) + dp(SWAP_EDGE_SLACK_DP));
+    }
+
+    /** The tiled pane across {@code source}'s edge in {@code dir}, or null when it cannot swap. */
+    @Nullable
+    private Leaf swapNeighbourOf(@NonNull Leaf source, @NonNull PaneSwapPolicy.Direction dir) {
         if (mActiveWindow == null || mMaximizedLeaf != null) return null;
-        Leaf source = mActiveWindow.active;
-        if (source == null || mActiveWindow.floating.contains(source)) return null;
+        if (mActiveWindow.floating.contains(source)) return null;
         List<Leaf> leaves = leavesOf(mActiveWindow.root);
         if (leaves.size() < 2 || !leaves.contains(source)) return null;
         RectF sourceRect = tiledPaneRect(source);
         if (sourceRect == null) return null;
-        List<RectF> rects = new ArrayList<>(leaves.size());
-        for (Leaf leaf : leaves) rects.add(leaf == source ? null : tiledPaneRect(leaf));
-        int index = PaneSwapPolicy.neighbourAcross(sourceRect, rects, dir,
+        int index = PaneSwapPolicy.neighbourAcross(sourceRect, tiledRects(leaves, source), dir,
             dp(paneGapDp()) + dp(SWAP_EDGE_SLACK_DP));
         return index < 0 ? null : leaves.get(index);
+    }
+
+    /** Every tiled leaf's frame, with {@code source}'s own entry left null for it to skip. */
+    @NonNull
+    private List<RectF> tiledRects(@NonNull List<Leaf> leaves, @NonNull Leaf source) {
+        List<RectF> rects = new ArrayList<>(leaves.size());
+        for (Leaf leaf : leaves) rects.add(leaf == source ? null : tiledPaneRect(leaf));
+        return rects;
     }
 
     /**
