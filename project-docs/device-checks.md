@@ -13,6 +13,15 @@ over; an item two releases old is re-judged and dropped if nothing rides on it. 
 under twenty items; past that, the oldest are re-judged first.
 
 ## Agent
+- 2026-12-12 · branch feat/m3-expressive · On the emulator or pong: Appearance editor, flip
+  Surface to **Material You** — the dock repaints flat tonal at once (Docked square,
+  Floating a rounded card), the preview follows live, Done keeps it, and Undo/Discard bring
+  Liquid glass back exactly; switching while the in-app keyboard is up must not disturb the
+  keyboard's reveal, and terminal panes are unchanged either way. With Material You on and
+  the themed-icons setting off, dock (and drawer) icons render monochrome-tinted to the
+  palette; flip back to Liquid glass and the original icons return (the themed-icons
+  preference decides again); change the wallpaper palette with Material You on and the tint
+  follows without a restart · emulator or pong over adb, with the developer's go-ahead.
 - 2026-12-12 · branch feat/free-move · In free windows on the emulator or pong: drag each free
   window by its top strip (anywhere along it, not only the top-leading corner) and by the
   centred pill, resize by the bottom-trailing corner, tap the pill and press its expanded

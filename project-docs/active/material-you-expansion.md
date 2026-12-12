@@ -1,7 +1,9 @@
 # Material You expansion — a second rendering mode beside Liquid Glass
 
-Status: design + contained dock-only prototype (this branch, `design/material-you`).
-Written against `main` at `d1bfa7917`.
+Status: design + contained dock-only prototype, rebased onto `feat/build-next` at
+`b7d51e4b7` as `feat/m3-expressive` (§10 records what that branch adds). Phase 0 is done
+(rebased); Phase 1's switch is done and its frost stand-down is deferred (§10); Phases 2–6
+are untouched. Written originally against `main` at `d1bfa7917`.
 
 ## Constraint (developer, overriding any "replace glass" reading)
 
@@ -97,18 +99,20 @@ them.
 
 ### Where it lives in the UI
 
-In the **Appearance editor**, as the first control, above the Look slider (working name
-"Surface", user copy: *Liquid glass / Material You*, one-sentence hint: "Material You dresses
-the launcher in your wallpaper or scheme colours, without the glass."). Rationale:
+In the **Appearance editor**, as the first control, above the Look slider — shipped on
+`feat/m3-expressive` with the decided labels (D6) *Liquid glass* / *Material You* and no
+explanatory paragraph. Rationale:
 
 - It is a surface-look decision, and Appearance is where every other surface-look decision
   lives; Settings would split "how the terminal behaves" from "how chrome is painted".
 - The editor already owns snapshot/dirty/Undo semantics. The mode joins
   `AppearanceSnapshot` (field, capture, restore, signature — done in the prototype) so
   flipping it is undoable and counts as unsaved changes exactly like a slider move.
-- In Material You mode the Glass/Look controls stay visible but disabled (they describe the
-  other mode's paint). Hiding them would make the return trip undiscoverable and would
-  break the editor's layout stability at large font scales.
+- In Material You mode the Glass/Look controls stay visible. Whether they are *disabled*
+  while Material You shows is D5, still open: this slice ships them enabled and untouched
+  (the developer's call for this slice), because disabling is a presentation decision that
+  can land later without changing any stored value. Hiding them would make the return trip
+  undiscoverable and would break the editor's layout stability at large font scales.
 
 The segmented control takes `minWidth=0` + autosize and single-line ellipsised labels —
 the standard density/font-scale defence (AGENTS.md, "Hit every surface").
@@ -193,6 +197,7 @@ Consequences to hold onto:
 | Canvas slab behind panes | `colorSurfaceContainerLowest` | — (terminal draws its own scheme colours) | focused pane: `colorPrimary` (today's active-colour rule, now a role) |
 | Drawer plane / palette / editor sheets | `colorSurfaceContainerLow` plane, `scrim` behind sheets | `colorOnSurface` | `outlineVariant` |
 | Chips, suggestion bar, A–Z | `colorSecondaryContainer` family as today, resolved as roles | `colorOnSecondaryContainer` | — |
+| Dock app icons (rendered cache) | — (tint, not a fill) | `colorOnSurfaceVariant` in Material You mode (§10); `colorPrimary` in glass under the themed-icons pref | — |
 
 ## 4. Per-surface design
 
@@ -280,8 +285,8 @@ keyboard-up/down case above.
 
 | Phase | Surface(s) | Work | Risk |
 |---|---|---|---|
-| 0 — prototype (this branch) | Dock tint funnel only | Pref + `MaterialYouSurface` + `GlassSurfaceFactory.dockSurface` branch + snapshot + unit test. No UI; frost behind the dock still captured and now covered by an opaque fill | Low. Default is glass; the branch is unreachable without the pref. Known wart: wasted frost draws behind the opaque dock until Phase 1 |
-| 1 — switch + dock done | Appearance editor switch; dock, frame gutter, nav strip, off-dock plank | Editor segmented control + Done→`redressFromState()`; mode in every rebuild key; `WallpaperFrostPainter`/`ChromeSpec` stand the dock's backdrop down in Material You mode; `ChromeShade` polarity from the role | Medium. The rebuild-key audit is the whole risk: a missed key serves stale paint from the other mode. Mitigation: grep every `List<Object> key` rebuild site and assert mode inclusion in tests |
+| 0 — prototype (done, rebased) | Dock tint funnel only | Pref + `MaterialYouSurface` + `GlassSurfaceFactory.dockSurface` branch + snapshot + unit test. No UI; frost behind the dock still captured and now covered by an opaque fill. Cherry-picked clean onto `feat/build-next` (`b7d51e4b7`) with no conflict resolutions needed | Low. Default is glass; the branch is unreachable without the pref. Known wart: wasted frost draws behind the opaque dock until Phase 1's stand-down lands |
+| 1 — switch + dock done (**switch done; frost deferred**) | Appearance editor switch; dock, frame gutter, nav strip, off-dock plank; dock icons | Editor segmented control shipped (`feat/m3-expressive`): writes live, `redressChrome()` + structural preview on the tap, snapshot carries the mode for Done/Undo. Rebuild-key audit done (§10): no key needed the mode. **Deferred:** `WallpaperFrostPainter`/`ChromeSpec` stand the dock's backdrop down — the stand-down spans the live blur view, the decor-nav backdrop and off-dock frost, so it is not the factory branch and lands as its own slice; until then the opaque dock sits over still-captured frost, accepted and stated. `ChromeShade` polarity from the role also remains. Dynamic dock-icon tint shipped with the switch (§10) | Medium. The rebuild-key audit was the whole risk and came back empty (§10); the remaining Phase-1 risk sits in the deferred frost slice, not in the switch |
 | 2 — status | Status strip, window bar, system-bar extension, A–Z/extra-keys ink | `statusBarSurface` funnel; drop band measurement in Material You mode | Low-medium. Clock/ chip contrast on `surfaceContainerLow` across static palettes — verify on emulator, light + dark |
 | 3 — keyboard | Capsule, keys, under-keyboard card/strip | Role fills per §4; pressed/disabled state layers via `M3` | Medium. Keyboard-up/down seam and reveal timing; must re-verify the gate's three fail-safes fire identically (they are mode-independent by construction) |
 | 4 — canvas | Pane slabs, Home floats, Display frame | Flat slab behind `PaneGlassBackdropView` sites; role-based focus/attention colours | Medium. Transparent-terminal-background interaction (D2); split-pane radius clamps |
@@ -296,7 +301,8 @@ This design branch is off `main` per the task brief and is **not** a release pat
 
 ## 6. Prototype on this branch
 
-Contained, dock only, unreachable by default:
+Contained, dock only, unreachable by default (the switch, dynamic icons and Expressive
+tokens that later landed on `feat/m3-expressive` are §10's record, not this section's):
 
 - `termux-shared/.../TermuxPreferenceConstants.java` — `KEY_SURFACE_RENDERING_MODE`,
   `SURFACE_RENDERING_GLASS`/`SURFACE_RENDERING_MATERIAL_YOU`, default `glass`.
@@ -361,30 +367,133 @@ Rules cited are `docs/agents/performance.md`.
 | Inherited and detached | Yes | Mode is above inheritance: it gates *whether* glass values are consulted at all; detached glass cells are preserved verbatim for the return trip |
 | Reverse states | Yes | Switch works both ways live (§2); glass prefs never rewritten in Material You mode |
 | Themes and scheme incl. `LauncherSchemeTheme.isSchemeChromeActive()` | Yes | §3: roles resolve through the same three palettes; new code must not bypass the scheme predicate |
-| Density and font scale | Yes | Paint-only change; editor control sizing per §2 |
+| Density and font scale | Yes | Paint-only change; the shipped switch segments are `minWidth=0`, single-line ellipsised and autosized (§2, §10); the icon tint changes colour only — icon size and footprint are untouched |
 | Editions | No identity change | No applicationId, bootstrap, manifest, signing or ABI impact; the pref key is edition-neutral, so main/nix-edition/io-vaj-package need no per-edition decision beyond the normal `pre`→`dev`→edition merge flow |
 | System IME | No | No new show-keyboard path (§4) |
 
-## 9. Open decisions for the developer
+## 9. Decisions
 
-- **D1 — Switch placement.** Appearance editor top row (proposed) vs a Settings entry under
-  Look. Editor keeps Undo/dirty semantics for free; Settings is more discoverable for
-  someone who never opens the editor.
+Decided (shipped on `feat/m3-expressive` unless noted):
+
+- **D1 — Switch placement: the Appearance editor's top row.** It keeps the editor's
+  snapshot/Done/Undo semantics for free (the mode simply joined the snapshot), which a
+  Settings entry would have had to rebuild. Settled.
+- **D3 — Floating elevation: tonal only.** No M3 shadow under Floating cards; tonal
+  separation carries it, as §4 proposed. Settled for this slice.
+- **D6 — Naming: "Liquid glass" / "Material You".** The shipped labels. Settled.
+
+Still open:
+
+- **(former D1 alternative, for the record)** A Settings entry remains more discoverable for
+  someone who never opens the editor; if that ever outweighs free Undo, it is a second
+  control over the same pref, not a move.
 - **D2 — Transparent terminal background in Material You mode.** Opaque
   `surfaceContainerLowest` slab behind a transparent terminal shows a flat colour where
   glass showed blurred wallpaper. Accept, or keep the canvas on glass even in Material You
   mode (mode becomes per-surface availability, forever)?
-- **D3 — Floating elevation.** Tonal-only (proposed) vs a real M3 shadow under Floating
-  cards. Shadow is an extra offscreen pass on the home screen; tonal matches Android's
-  own dock treatment.
 - **D4 — Phase 6 cache policy.** Release held blur frames at rest in Material You mode
   (saves ~1 MB/radius, costs a reblur on return to glass) or keep them for an instant
   round trip?
-- **D5 — Editor presentation in Material You mode.** Disable the Glass/Look controls
-  (proposed) or replace the Look page with Material You options (container step, stroke
-  on/off)? The latter is new settings surface; the former ships the mode with zero new
-  knobs.
-- **D6 — Naming in user copy.** "Liquid glass" vs the Looks' own vocabulary (Clear/Mist/
-  Tint/Solid are *Looks within* glass mode). The switch labels must not imply Tint-the-Look
-  and Material You are the same thing — they differ exactly in that Tint still samples the
-  blurred frame.
+- **D5 — Editor presentation in Material You mode.** Disable the Glass/Look controls, or
+  replace the Look page with Material You options (container step, stroke on/off)? The
+  latter is new settings surface; the former ships the mode with zero new knobs. This slice
+  does neither — controls stay enabled in both modes (§2) — so D5 remains open and owed a
+  decision before the mode is presented as finished.
+
+## 10. What landed on `feat/m3-expressive`: the switch, Expressive tokens, dynamic icons
+
+Rebased by cherry-pick onto current `feat/build-next` (`b7d51e4b7`, verified as the tip
+before branching): the prototype and its design-doc commits applied cleanly, no conflict
+resolutions needed. On top of that, this section's slice:
+
+### The Phase-1 switch
+
+- A segmented control — *Liquid glass* | *Material You* (D6) — stands as the Appearance
+  editor's first control, above the Look slider, in `appearance_editor_panel.xml`. It
+  follows the snapshot/Done/Undo semantics every other control already had: the mode was
+  already in `AppearanceSnapshot`, so the tap writes the pref live, counts as unsaved
+  changes through the existing signature comparison, Done keeps it, and Undo/Discard
+  restore it. The tap re-dresses whole (`redressChrome()` + structural preview), exactly
+  as a Style change does. No other control is disabled in either mode (D5 deferred, §2).
+- Segments are `minWidth=0`, single-line ellipsised with uniform autosize (14sp → 10sp),
+  the standard Large-text defence; panel-fit tests at the existing seams assert the toggle
+  fits, is two equal 48dp targets over the slider, and that restating the mode reports
+  nothing.
+- **Rebuild-key audit (the Phase-1 risk).** Every `dockSurface(...)` caller rebuilds its
+  drawable on a chrome apply that `redressChrome()` re-runs, and the factory reads the
+  mode fresh on every build — there is no per-surface drawable key on the dock path to
+  miss. The one explicit rebuild key in the area, the frame-gutter key, guards a direct
+  `GlassStack.build` that never reads the factory's mode branch, so it correctly gains
+  nothing; migrating the gutter itself is the deferred frost slice, not this one. Verified
+  by grepping every `dockSurface` caller and the key lists, not by running.
+- **Frost stand-down: deferred, explicitly.** Standing the dock's backdrop down in
+  Material You mode is not the factory branch: it spans the live blur view, the decor-nav
+  strip backdrop and off-dock frost, under `WallpaperFrostPainter`/`ChromeSpec`. Until
+  that slice lands, the mode's opaque dock draws over still-captured frost — wasted work
+  behind an opaque fill, never a wrong pixel. Blur frames are likewise not cleared on
+  switching modes (§2), so the return to glass stays instant.
+
+### Dynamic icons (part of the Material You identity)
+
+In Material You mode, rendered app icons take the dynamic tint regardless of the
+themed-icons preference — the mode is the opt-in. The existing machinery carries it with
+no new cache: `DockIconCache.setThemedTint` already keys renders by the resolved tint
+colour and invalidates only the rendered cache, and `SuggestionBarView.refreshThemedIconTint()`
+is the one place that resolves it. What changed is only the decision, named beside the
+mode predicate in `MaterialYouSurface`:
+
+- `iconTintApplies(themedIconsEnabled, materialYou)` — glass: the preference, byte-identical
+  to today; Material You: always on.
+- `iconTintAttr(materialYou)` — glass: `colorPrimary` (shipped behaviour); Material You:
+  `colorOnSurfaceVariant`, the on-colour paired with the dock's `surfaceContainer` fill,
+  one step quieter than the `colorOnSurface` its labels take. Resolved through the view's
+  theme like every role in §3, so it follows the wallpaper palette, the scheme when it
+  drives chrome, and the static baseline — a wallpaper move re-tints through the existing
+  colours-changed refresh, no new caller.
+- Raw artwork is untouched: the tint is render-time only (monochrome layer solid, or the
+  luminance tint matrix), the budgeted `DockIconCache`/`LauncherIconStore` paths are
+  reused, and a mode switch costs one rendered-cache drop — bounded exactly as a tint
+  change already was. Icon size/footprint do not change; colour only.
+- Switching live: the editor reaches the tint through a default `Host` method called on
+  the mode write and after bulk restores, so Done keeps the tinted icons and Undo/Discard
+  restore the originals under the same snapshot semantics as the switch itself. On
+  return to glass the preference decides again, exactly as before.
+- The drawer follows for free: it binds through the same `DockIconCache` instance and
+  token, so dock and drawer can never disagree. The drawer/palette *planes* (their
+  fills, scrims and cards) remain Phase 5; only the icons they show are part of this
+  slice. Editor preset tiles likewise stay glass previews for now.
+
+Tests at the existing seams: the decision/addressed-role and per-slot token predicates in
+`MaterialYouSurfaceTest` (all four pref × mode combinations, so glass-mode invariance is
+asserted, not assumed); render-level proofs in `ThemedIconRenderTest` (Material You tints
+with the pref off; the raw bitmap's pixels are unchanged after a tinted render); the
+snapshot round-trip in `AppearanceSnapshotTest`; panel fit/restate in
+`AppearanceEditorPanelFitBase`. Nothing here has run — no Android SDK on this host;
+running them is owed on CI (§6's list, extended with these classes).
+
+### Expressive tokens, named but not yet consumed (Phase 1b)
+
+`MaterialYouSurface` also names the Material 3 Expressive layer, grounded in
+m3.material.io's easing-and-duration tokens & specs (fetched 2026-12-12):
+
+- **Shape** — `expressiveCornerRadiusDp(slot, floatingDock)`: Docked dock/status rest
+  square (0; the decided rule, deliberately not unified with Floating), Floating's cards
+  take the extra-large corner (28dp, `md.sys.shape.corner.extra-large`), the keyboard
+  capsule the same in both styles, the canvas slab the large corner (16dp). Chips and
+  pills take the full shape, which their existing half-height capsule cap already
+  expresses and no dp token can. **Not consumed yet:** the dock's clip is its host's
+  outline, not the fill's, and Layout owns the shipped radii (§4) — wiring a token in
+  today would do nothing visible or silently override a user's corner. Consumption
+  (floor vs replacement) is the Phase-1b decision, owed a device check.
+- **Motion** — the emphasized set (`md.sys.motion.easing.emphasized`
+  cubic-bezier(0.2, 0, 0, 1), its decelerate (0.05, 0.7, 0.1, 1) and accelerate
+  (0.3, 0, 0.8, 0.15) companions) and durations medium2/medium4/long2 (300/400/500ms),
+  as named constants in `MaterialYouSurface`. There is no consuming code yet, and that is
+  stated in the javadoc rather than disguised: Material You mode animates nothing today
+  (a switch is an instant repaint) and existing motion is the shared `Motion`
+  vocabulary this mode must not silently re-curve. M3's expressive update now points at
+  a spring physics system for components; the easing/duration tokens above remain the
+  transition vocabulary and are what a future Material You transition will take.
+
+Both token sets ship with predicate tests (`MaterialYouSurfaceTest`) so the values and
+the Docked/Floating split are pinned before anything consumes them.
