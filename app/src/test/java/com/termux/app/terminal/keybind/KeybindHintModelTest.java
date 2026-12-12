@@ -412,6 +412,53 @@ public class KeybindHintModelTest {
         assertEquals("Swap pane", legend.groups.get(KeybindGroupPalette.Group.PANES).get(0).label);
     }
 
+    // ------------------------------------------------------------------ the full reference
+
+    /**
+     * The reference is the whole keymap, so it is never capped the way the prefix legend is:
+     * thirty binds stay thirty rows even though {@link KeybindHintModel#MAX_ENTRIES} is 24, caps
+     * spell the whole sequence, and a modal bind carries its mode before its chord. Nothing
+     * here lights a key — a full sequence is not one cap.
+     */
+    @Test
+    public void referenceLegendListsEveryBindUncappedGroupedAndUnlit() {
+        List<KeybindHintModel.ReferenceBind> binds = new ArrayList<>();
+        for (int i = 0; i < 29; i++) {
+            binds.add(new KeybindHintModel.ReferenceBind(
+                "ctrl+alt+k" + i, "",
+                i % 2 == 0 ? "pane.split_vertical" : "window.new", "Action " + i));
+        }
+        binds.add(new KeybindHintModel.ReferenceBind(
+            "ctrl+alt+space>p", "", "app.command_palette", "Command palette"));
+        KeybindHintModel.Legend legend =
+            KeybindHintModel.referenceLegend(binds, new FakeColors());
+
+        assertEquals(30, legend.entryCount());
+        assertTrue(legend.entryCount() > KeybindHintModel.MAX_ENTRIES);
+        assertTrue("a reference row is a whole sequence, so it lights nothing",
+            legend.litTokens.isEmpty());
+        assertTrue(legend.groups.containsKey(KeybindGroupPalette.Group.PANES));
+        assertTrue(legend.groups.containsKey(KeybindGroupPalette.Group.WINDOWS));
+        assertTrue(legend.groups.containsKey(KeybindGroupPalette.Group.APP));
+
+        List<KeybindHintModel.Entry> app = legend.groups.get(KeybindGroupPalette.Group.APP);
+        assertEquals(1, app.size());
+        assertEquals("Ctrl+Alt+Space  ›  P", app.get(0).cap);
+        assertEquals("Command palette", app.get(0).label);
+    }
+
+    @Test
+    public void referenceLegendPrefixesAModalBindWithItsMode() {
+        KeybindHintModel.Legend legend = KeybindHintModel.referenceLegend(
+            Collections.singletonList(new KeybindHintModel.ReferenceBind(
+                "h", "panes", "send_text", "Send text")),
+            new FakeColors());
+
+        KeybindHintModel.Entry entry = flat(legend).get(0);
+        assertEquals("panes: H", entry.cap);
+        assertEquals("Send text", entry.label);
+    }
+
     @Test
     public void prefixLabel_spellsTheChordAHumanHolds() {
         assertEquals("Ctrl+Alt", KeybindHintModel.prefixLabel("ctrl+alt+"));

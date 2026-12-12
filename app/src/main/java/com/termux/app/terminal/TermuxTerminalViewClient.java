@@ -581,17 +581,19 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         if (match == null)
             return swallowUnbound; // unbound Ctrl+Alt stroke: swallowed, as before
 
-        boolean handled = runMatch(resolver, dispatcher, match);
+        RunOutcome outcome = runMatch(resolver, dispatcher, match);
         // Several actions change nothing visible on their own - a rename prompt on a pane already
         // named, a layout cycle between two similar layouts - and without the read-out the stroke
-        // and a dead key look the same.
-        if (handled)
+        // and a dead key look the same. The pill names what ran (every action of a multi-action
+        // binding, in plain words); a stroke that ran nothing — a failed send, a refused tool —
+        // keeps the refusal it already raised instead of a false confirmation.
+        if (outcome.ran)
             AppNotice.readout(mContext, mContext.getString(R.string.terminal_key_binding_ran,
                 TerminalKeyBindingResolver.displaySequence(match.stroke),
                 bindingDisplayName(match)));
         resolver.afterMatch(match);
         refreshKeyModeUi(resolver);
-        return handled;
+        return outcome.consumed;
     }
 
     /**
@@ -615,35 +617,48 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     /** What to call the binding that just ran: its own label, else the action's title. */
     @NonNull
     private String bindingDisplayName(@NonNull TerminalKeyBindingResolver.Match match) {
-        if (match.label != null && !match.label.isEmpty()) return match.label;
-        LauncherToolRegistry.ToolMetadata tool =
-            LauncherToolRegistry.getInstance().getTool(match.toolName);
-        if (tool != null && tool.titleRes != 0) return mContext.getString(tool.titleRes);
-        return match.toolName;
+        return KeybindActionLabel.forMatch(mContext, match);
+    }
+
+    /**
+     * What running a binding did, kept as two answers because they are not the same: whether
+     * the stroke was consumed (the terminal must not also type it) and whether anything
+     * actually ran (the pill may only confirm what ran). A failed send consumes its stroke —
+     * typing it into the shell would be worse — but confirms nothing.
+     */
+    private static final class RunOutcome {
+        boolean consumed;
+        boolean ran;
     }
 
     /** Runs every action of a resolved binding, in the order the config declared them. */
-    private boolean runMatch(@NonNull TerminalKeyBindingResolver resolver,
-                             @NonNull TerminalActionDispatcher dispatcher,
-                             @NonNull TerminalKeyBindingResolver.Match match) {
-        boolean handled = false;
+    private RunOutcome runMatch(@NonNull TerminalKeyBindingResolver resolver,
+                                @NonNull TerminalActionDispatcher dispatcher,
+                                @NonNull TerminalKeyBindingResolver.Match match) {
+        RunOutcome outcome = new RunOutcome();
         for (TerminalBindingConfig.Action action : match.actions) {
             if (action.type == TerminalBindingConfig.ActionType.PUSH_MODE) {
-                handled |= resolver.pushMode(action.value);
+                boolean pushed = resolver.pushMode(action.value);
+                outcome.consumed |= pushed;
+                outcome.ran |= pushed;
                 continue;
             }
             if (action.type == TerminalBindingConfig.ActionType.POP_MODE) {
-                handled |= resolver.popMode();
+                boolean popped = resolver.popMode();
+                outcome.consumed |= popped;
+                outcome.ran |= popped;
                 continue;
             }
             if (action.type == TerminalBindingConfig.ActionType.SEND_TEXT) {
                 TerminalSession session = mHost.currentSession();
                 if (session == null) {
                     Logger.logWarn(LOG_TAG, "Binding " + match.stroke + " cannot send text: no session");
+                    refuseCouldNotRun(match);
                 } else {
                     session.write(action.value);
+                    outcome.ran = true;
                 }
-                handled = true;
+                outcome.consumed = true;
                 continue;
             }
             if (action.type == TerminalBindingConfig.ActionType.SEND_KEY) {
@@ -653,10 +668,12 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 if (encoded == null) {
                     Logger.logWarn(LOG_TAG, "Binding " + match.stroke
                         + " cannot encode send-key " + action.value);
+                    refuseCouldNotRun(match);
                 } else {
                     session.write(encoded);
+                    outcome.ran = true;
                 }
-                handled = true;
+                outcome.consumed = true;
                 continue;
             }
 
@@ -671,12 +688,21 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 AppNotice.refusal(mContext, mContext.getString(R.string.terminal_key_binding_failed,
                     TerminalKeyBindingResolver.displaySequence(match.stroke),
                     message.isEmpty() ? action.value : message));
-                handled = true;
+                outcome.consumed = true;
                 continue;
             }
-            handled |= result.optBoolean("handled", true);
+            boolean handled = result.optBoolean("handled", true);
+            outcome.consumed |= handled;
+            outcome.ran |= handled;
         }
-        return handled;
+        return outcome;
+    }
+
+    /** The refusal a binding whose send had nowhere to go raises, in the failed format. */
+    private void refuseCouldNotRun(@NonNull TerminalKeyBindingResolver.Match match) {
+        AppNotice.refusal(mContext, mContext.getString(R.string.terminal_key_binding_failed,
+            TerminalKeyBindingResolver.displaySequence(match.stroke),
+            mContext.getString(R.string.terminal_key_binding_could_not_run)));
     }
 
     /** Arguments the stroke implies, overridden by the ones the config spelled out. */

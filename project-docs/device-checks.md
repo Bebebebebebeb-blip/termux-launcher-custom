@@ -632,6 +632,24 @@ under twenty items; past that, the oldest are re-judged first.
 - 2026-12-13 · feat/home-grid-icons · Font scale 1.3×: tile labels ellipsize to one line, no
   clipping or overlap with the icon, and the "Add app icon" list stays readable · pong, by hand
   (`wm font_scale 1.3`, force-stop after changing it).
+### Material You chrome and keybind pills (12-13)
+- 2026-12-13 · branch feat/m3-chrome-binds · With Material You rendering on: run a few bound
+  chords (a pane split, a `--label` bind if you have one, a multi-action bind of two map lines,
+  a send-text/send-key bind) and confirm each raises the short pill naming what ran, rapid
+  repeats coalesce into one pill instead of stacking, and plain typing never raises it ·
+  pong, by hand.
+- 2026-12-13 · branch feat/m3-chrome-binds · Material You restyle at a glance: the dock (apps
+  row included), the status strip, the Widgets page frame and its tab, the `?` hint panel, and
+  a notice pill read as flat tonal surfaces from the palette — the notice pill a capsule — while
+  Docked still rests square at the screen edges and Floating keeps its card corners ·
+  pong, by hand.
+- 2026-12-13 · branch feat/m3-chrome-binds · Toggle Material You off again (back to Liquid
+  glass) and confirm dock, status, Widgets, hint panel and pill return to the glass look
+  exactly, with no leftover flat fill or square pill · pong, by hand.
+- 2026-12-13 · branch feat/m3-chrome-binds · Material You with the in-app keyboard up and
+  down: the dock lift, the flush-dock absorption and the status strip's edge all behave as in
+  glass, and the held-prefix hint strip and `?` table still list every configured bind ·
+  pong, by hand.
 
 ### Free windows feel (12-12)
 - 2026-12-12 · feat/free-windows on feat/build-next · On pong with two and three panes: do

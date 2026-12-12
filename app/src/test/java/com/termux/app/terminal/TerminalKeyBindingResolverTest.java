@@ -9,6 +9,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -546,6 +547,92 @@ public class TerminalKeyBindingResolverTest {
         assertEquals("ctrl+alt+v", match.stroke);
         assertEquals("clipboard.paste", match.toolName);
         assertEquals(LauncherToolRegistry.BindingCondition.SPLITS_OFF, match.condition);
+    }
+
+    // ---------------------------------------------------------------- full reference
+
+    private static List<TerminalKeyBindingResolver.ReferenceEntry> referenceFor(
+            TerminalKeyBindingResolver resolver, String sequence, String mode) {
+        List<TerminalKeyBindingResolver.ReferenceEntry> found = new ArrayList<>();
+        for (TerminalKeyBindingResolver.ReferenceEntry entry : resolver.referenceEntries())
+            if (entry.sequence.equals(sequence) && entry.mode.equals(mode)) found.add(entry);
+        return found;
+    }
+
+    /**
+     * The {@code ?} table is built from this enumeration, so it has to be the whole configured
+     * keymap: root defaults including multi-stroke chords, leader aliases, every mode's table,
+     * and both conditional alternates of a contested stroke as separate rows.
+     */
+    @Test
+    public void referenceEntries_listRootModesLeaderAliasesAndConditionalAlternates() {
+        installModal("leader ctrl+space\n"
+            + "map --new-mode panes --timeout 5 --on-unknown passthrough ctrl+alt+g\n"
+            + "map --mode panes h send-text left\n"
+            + "map --mode panes escape pop-mode\n");
+
+        // The contested stroke appears twice, once per condition that can hold.
+        List<TerminalKeyBindingResolver.ReferenceEntry> v =
+            referenceFor(resolver, "ctrl+alt+v", "");
+        assertEquals(2, v.size());
+        boolean splitOn = false;
+        boolean pasteOff = false;
+        for (TerminalKeyBindingResolver.ReferenceEntry entry : v) {
+            if (entry.condition == LauncherToolRegistry.BindingCondition.SPLITS_ON
+                    && "pane.split_vertical".equals(entry.toolName)) splitOn = true;
+            if (entry.condition == LauncherToolRegistry.BindingCondition.SPLITS_OFF
+                    && "clipboard.paste".equals(entry.toolName)) pasteOff = true;
+        }
+        assertTrue("the splits-on alternate is listed", splitOn);
+        assertTrue("the splits-off alternate is listed", pasteOff);
+
+        // Multi-stroke root chords and their leader aliases are rows of their own.
+        assertEquals(1, referenceFor(resolver, "ctrl+alt+space>p", "").size());
+        assertEquals(1, referenceFor(resolver, "ctrl+space>p", "").size());
+        assertEquals(2, referenceFor(resolver, "ctrl+space>v", "").size());
+
+        // The mode push in the root keymap, and the mode's own table beside it.
+        assertEquals(1, referenceFor(resolver, "ctrl+alt+g", "").size());
+        assertEquals(1, referenceFor(resolver, "h", "panes").size());
+        assertEquals(1, referenceFor(resolver, "escape", "panes").size());
+
+        // Root first, then modes; nothing unmapped is ever listed as a binding.
+        List<TerminalKeyBindingResolver.ReferenceEntry> all = resolver.referenceEntries();
+        assertEquals("", all.get(0).mode);
+        assertEquals("panes", all.get(all.size() - 1).mode);
+        for (TerminalKeyBindingResolver.ReferenceEntry entry : all)
+            assertFalse("unmap".equals(entry.toolName));
+    }
+
+    /** An {@code unmap} line binds nothing, so the reference must not list the stroke at all. */
+    @Test
+    public void referenceEntries_excludeUnmappedSequences() {
+        TerminalBindingConfig.Result config = TerminalBindingConfig.parse(
+            "unmap ctrl+alt+v\n", LauncherToolRegistry.getInstance(), true);
+        assertTrue(config.errors.toString(), config.errors.isEmpty());
+        TerminalKeyBindingResolver.installConfigForTesting(config);
+        resolver = TerminalKeyBindingResolver.getInstance();
+
+        assertTrue(referenceFor(resolver, "ctrl+alt+v", "").isEmpty());
+        // The rest of the keymap is still enumerated.
+        assertFalse(referenceFor(resolver, "ctrl+alt+c", "").isEmpty());
+    }
+
+    /**
+     * The no-pill seam: the dispatcher confirms a bind only on a MATCH, so a plain typing key
+     * and an unbound chord — both advancing to NONE here — can never raise the pill, while a
+     * bound chord matches.
+     */
+    @Test
+    public void plainTypingAndUnboundStrokesAdvanceToNone_boundChordsMatch() {
+        assertEquals(TerminalKeyBindingResolver.Step.Kind.NONE,
+            resolver.advance(key(KeyEvent.KEYCODE_A, 0), SPLITS_ON).kind);
+        assertNull(resolver.resolve(key(KeyEvent.KEYCODE_A, 0), SPLITS_ON));
+        assertEquals(TerminalKeyBindingResolver.Step.Kind.NONE,
+            resolver.advance(key(KeyEvent.KEYCODE_0, CTRL_ALT), SPLITS_ON).kind);
+
+        assertEquals(TerminalKeyBindingResolver.Step.Kind.MATCH,
+            resolver.advance(key(KeyEvent.KEYCODE_V, CTRL_ALT), SPLITS_ON).kind);
     }
 
     // ---------------------------------------------------------------- helpers

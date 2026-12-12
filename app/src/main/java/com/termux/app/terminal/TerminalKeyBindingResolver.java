@@ -140,17 +140,74 @@ public final class TerminalKeyBindingResolver {
         @NonNull public final String toolName;
         /** The binding's {@code --label}, or null to fall back to the action's own title. */
         @Nullable public final String label;
+        /**
+         * Every action the claim runs, in order — what lets a legend name a non-tool binding
+         * (enter a mode, send a key) in plain words instead of its diagnostic id. Empty for a
+         * hint built without a claim behind it.
+         */
+        @NonNull public final List<TerminalBindingConfig.Action> actions;
 
         public Hint(@NonNull String toolName, @Nullable String label) {
+            this(toolName, label, Collections.emptyList());
+        }
+
+        public Hint(@NonNull String toolName, @Nullable String label,
+                    @NonNull List<TerminalBindingConfig.Action> actions) {
             this.toolName = toolName;
             this.label = label;
+            this.actions = Collections.unmodifiableList(new ArrayList<>(actions));
         }
 
         /** Part of the popup's repopulate signature, so a renamed binding redraws the legend. */
         @NonNull
         @Override
         public String toString() {
-            return label == null ? toolName : toolName + "=" + label;
+            StringBuilder result = new StringBuilder(toolName);
+            if (label != null) result.append('=').append(label);
+            for (TerminalBindingConfig.Action action : actions)
+                result.append('|').append(action.type).append(':').append(action.value);
+            return result.toString();
+        }
+    }
+
+    /**
+     * One configured claim on one sequence, as the full reference lists it: the root keymap's
+     * every sequence (multi-stroke and leader aliases included), then every mode's table.
+     * Conditional alternates on the same stroke are separate entries — the reference documents
+     * what the config binds, not only what would fire right now.
+     */
+    public static final class ReferenceEntry {
+        /** The normalized sequence, e.g. {@code ctrl+alt+shift+left} or {@code ctrl+space>p}. */
+        @NonNull public final String sequence;
+        /** Empty for the root keymap; the mode name for a modal binding. */
+        @NonNull public final String mode;
+        @NonNull public final String toolName;
+        @Nullable public final String label;
+        @NonNull public final List<TerminalBindingConfig.Action> actions;
+        @NonNull public final LauncherToolRegistry.BindingCondition condition;
+
+        ReferenceEntry(@NonNull String sequence, @NonNull String mode, @NonNull Claim claim) {
+            this(sequence, mode, claim.toolName, claim.label, claim.actions, claim.condition);
+        }
+
+        public ReferenceEntry(@NonNull String sequence, @NonNull String mode,
+                              @NonNull String toolName, @Nullable String label,
+                              @NonNull List<TerminalBindingConfig.Action> actions,
+                              @NonNull LauncherToolRegistry.BindingCondition condition) {
+            this.sequence = sequence;
+            this.mode = mode;
+            this.toolName = toolName;
+            this.label = label;
+            this.actions = actions;
+            this.condition = condition;
+        }
+
+        /** Part of the reference signature, so a rebound key redraws the table. */
+        @NonNull
+        @Override
+        public String toString() {
+            return mode + ':' + sequence + ':' + condition.label + ':' + toolName
+                + (label == null ? "" : "=" + label);
         }
     }
 
@@ -414,9 +471,47 @@ public final class TerminalKeyBindingResolver {
                 }
             }
             if (claim == null || "unmap".equals(claim.toolName)) continue;
-            hints.put(suffix, new Hint(claim.toolName, claim.label));
+            hints.put(suffix, new Hint(claim.toolName, claim.label, claim.actions));
         }
         return hints;
+    }
+
+    /**
+     * Every effective binding the resolver holds: the root keymap (defaults, user overrides and
+     * leader aliases, multi-stroke sequences included) followed by each mode's table, one entry
+     * per claim — conditional alternates on one stroke each get their own row, and an
+     * {@code unmap} claim, which binds nothing, gets none. Sorted root-first, then by mode,
+     * sequence and condition, so the reference reads in a stable order that only moves when the
+     * bindings do. This is the enumeration the {@code ?} table is built from; nothing is
+     * invented here that {@link #advance} could not resolve.
+     */
+    @NonNull
+    public List<ReferenceEntry> referenceEntries() {
+        List<ReferenceEntry> entries = new ArrayList<>();
+        collectReference(entries, "", bindings);
+        for (Map.Entry<String, Map<String, List<Claim>>> mode : modalBindings.entrySet()) {
+            collectReference(entries, mode.getKey(), mode.getValue());
+        }
+        Collections.sort(entries, (a, b) -> {
+            int byMode = a.mode.compareTo(b.mode);
+            if (byMode != 0) return byMode;
+            int bySequence = a.sequence.compareTo(b.sequence);
+            if (bySequence != 0) return bySequence;
+            int byCondition = a.condition.label.compareTo(b.condition.label);
+            if (byCondition != 0) return byCondition;
+            return a.toolName.compareTo(b.toolName);
+        });
+        return Collections.unmodifiableList(entries);
+    }
+
+    private static void collectReference(@NonNull List<ReferenceEntry> out, @NonNull String mode,
+                                         @NonNull Map<String, List<Claim>> table) {
+        for (Map.Entry<String, List<Claim>> entry : table.entrySet()) {
+            for (Claim claim : entry.getValue()) {
+                if ("unmap".equals(claim.toolName)) continue;
+                out.add(new ReferenceEntry(entry.getKey(), mode, claim));
+            }
+        }
     }
 
     /** The configured tmux-style prefix stroke, or null when the file declares none. */

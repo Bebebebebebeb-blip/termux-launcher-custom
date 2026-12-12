@@ -1,8 +1,10 @@
 package com.termux.app.chrome;
 
 import android.content.Context;
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
 import android.view.animation.Interpolator;
 import android.view.animation.PathInterpolator;
@@ -34,9 +36,10 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
  * frame; a surface still on glass keeps asking, which is why capture stays alive until the
  * last glass surface in the mode is migrated.</p>
  *
- * <p>Only the dock is built today (the prototype seam in {@link GlassSurfaceFactory#dockSurface});
- * {@link #roleAttrFor} already names every slot's role so the later surfaces join by filling
- * their builder in, not by inventing a second mapping.</p>
+ * <p>The dock, the status strip and the canvas slab are built here (the seams in
+ * {@link GlassSurfaceFactory#dockSurface} and {@link GlassSurfaceFactory#statusBarSurface});
+ * {@link #roleAttrFor} names every slot's role so the later surfaces join by filling their
+ * builder in, not by inventing a second mapping.</p>
  *
  * <p>Two further decisions live here because they are mode decisions, not paint: the dynamic
  * icon tint ({@link #iconTintApplies} / {@link #iconTintAttr} / {@link #systemIconTintColor}),
@@ -96,6 +99,80 @@ public final class MaterialYouSurface {
         fill.setDither(true);
         fill.setStroke(Math.max(1, strokeWidthPx), SchemeTone.withAlpha(outlineColor, 0.5f));
         return fill;
+    }
+
+    /**
+     * The status strip in Material You mode: one opaque {@code surfaceContainerLow} fill (the
+     * {@link SurfaceSlot#STATUS} role) with the same hairline the dock wears. Square where the
+     * strip is flush and rounded only where {@code cornerRadiusPx} and {@code strokeEdges} say
+     * the surface actually leaves the edge — a docked bar's outer corners stay square, exactly
+     * as the glass rim's edge rule left them. The stroke, when only some edges keep it, runs
+     * along those edges alone (see {@link OpenEdgeDrawable}), so no line crosses the seam where
+     * the behind-status extension continues the slab.
+     */
+    @NonNull
+    public static Drawable status(@NonNull Context context, int strokeWidthPx, int outlineColor,
+                                  float cornerRadiusPx, int strokeEdges) {
+        GradientDrawable fill = new GradientDrawable();
+        fill.setColor(M3.surfaceContainerLow(context));
+        fill.setDither(true);
+        fill.setCornerRadii(cornerRadii(cornerRadiusPx, strokeEdges));
+        int edges = strokeEdges & ChromeEdgeRule.ALL;
+        if (edges == ChromeEdgeRule.NONE || strokeWidthPx <= 0) return fill;
+        GradientDrawable hairline = new GradientDrawable();
+        hairline.setColor(Color.TRANSPARENT);
+        hairline.setCornerRadii(cornerRadii(cornerRadiusPx, strokeEdges));
+        hairline.setStroke(Math.max(1, strokeWidthPx),
+            SchemeTone.withAlpha(outlineColor, 0.5f));
+        if (edges == ChromeEdgeRule.ALL) {
+            fill.setStroke(Math.max(1, strokeWidthPx),
+                SchemeTone.withAlpha(outlineColor, 0.5f));
+            return fill;
+        }
+        int reachPx = Math.round(Math.max(0f, cornerRadiusPx) + context.getResources()
+            .getDisplayMetrics().density * 2f);
+        return new LayerDrawable(new Drawable[] {
+            fill, new OpenEdgeDrawable(hairline, ChromeEdgeRule.ALL & ~edges, reachPx)});
+    }
+
+    /**
+     * A wall page's frame in Material You mode: one opaque {@code surfaceContainerLowest} fill
+     * (the {@link SurfaceSlot#CANVAS} role — the ground the pane stands in), hairline included,
+     * cut at the radius the pane itself is cut at. No frost is sampled behind it, so it is the
+     * flat counterpart of the glass slab the page wears in glass mode.
+     */
+    @NonNull
+    public static Drawable canvas(@NonNull Context context, int strokeWidthPx, int outlineColor,
+                                  float cornerRadiusPx) {
+        GradientDrawable fill = new GradientDrawable();
+        fill.setColor(M3.surfaceContainerLowest(context));
+        fill.setDither(true);
+        fill.setCornerRadius(Math.max(0f, cornerRadiusPx));
+        if (strokeWidthPx > 0)
+            fill.setStroke(Math.max(1, strokeWidthPx),
+                SchemeTone.withAlpha(outlineColor, 0.5f));
+        return fill;
+    }
+
+    /**
+     * Per-corner radii for a surface keeping {@code strokeEdges}: a corner rounds only where
+     * both edges meeting at it are kept, so a flush edge stays flush to the screen corner.
+     * Order is top-left, top-right, bottom-right, bottom-left (x and y per corner).
+     */
+    @NonNull
+    static float[] cornerRadii(float cornerRadiusPx, int strokeEdges) {
+        float radius = Math.max(0f, cornerRadiusPx);
+        int edges = strokeEdges & ChromeEdgeRule.ALL;
+        float topLeft = (edges & ChromeEdgeRule.LEFT) != 0 && (edges & ChromeEdgeRule.TOP) != 0
+            ? radius : 0f;
+        float topRight = (edges & ChromeEdgeRule.TOP) != 0 && (edges & ChromeEdgeRule.RIGHT) != 0
+            ? radius : 0f;
+        float bottomRight = (edges & ChromeEdgeRule.RIGHT) != 0
+            && (edges & ChromeEdgeRule.BOTTOM) != 0 ? radius : 0f;
+        float bottomLeft = (edges & ChromeEdgeRule.BOTTOM) != 0
+            && (edges & ChromeEdgeRule.LEFT) != 0 ? radius : 0f;
+        return new float[] {topLeft, topLeft, topRight, topRight,
+            bottomRight, bottomRight, bottomLeft, bottomLeft};
     }
 
     // ------------------------------------------------------------------ dynamic icon tint

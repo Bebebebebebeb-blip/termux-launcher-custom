@@ -10,14 +10,18 @@ import static org.robolectric.Shadows.shadowOf;
 import android.content.Context;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.R;
+import com.termux.app.terminal.TerminalKeyBindingResolver;
 import com.termux.app.terminal.TerminalKeyBindingResolver.Hint;
 import com.termux.app.terminal.inappkeyboard.TerminalModifiers;
+import com.termux.launcherctl.LauncherToolRegistry;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -177,6 +181,8 @@ public class KeybindHintPresenterTest {
     private static final class FakeHints implements KeybindHintPresenter.Hints {
         final Map<String, Map<String, Hint>> tables = new HashMap<>();
         final List<String> asked = new ArrayList<>();
+        /** The complete enumeration the full table draws from; empty keeps the prefix legend. */
+        final List<TerminalKeyBindingResolver.ReferenceEntry> reference = new ArrayList<>();
 
         FakeHints bind(String prefix, String... tokenToolPairs) {
             Map<String, Hint> hints = new LinkedHashMap<>();
@@ -191,6 +197,11 @@ public class KeybindHintPresenterTest {
             asked.add(prefix);
             Map<String, Hint> hints = tables.get(prefix);
             return hints != null ? hints : Collections.emptyMap();
+        }
+
+        @Override
+        public List<TerminalKeyBindingResolver.ReferenceEntry> referenceEntries() {
+            return reference;
         }
     }
 
@@ -541,6 +552,57 @@ public class KeybindHintPresenterTest {
         assertNotNull(mSurface.cardOutsideTap);
         // The full table also lists the plain Ctrl strokes alongside the prefixed ones.
         assertTrue(mHints.asked.contains("ctrl+"));
+    }
+
+    /** Every label the shown card carries, so a test can read the table the user would read. */
+    private static String allText(View view) {
+        StringBuilder out = new StringBuilder();
+        if (view instanceof TextView) out.append(((TextView) view).getText()).append('\n');
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) out.append(allText(group.getChildAt(i)));
+        }
+        return out.toString();
+    }
+
+    /**
+     * When the source enumerates the whole keymap, the {@code ?} table draws that enumeration —
+     * multi-stroke chords spelled whole, modal binds under their mode, conditional alternates
+     * as separate rows with plain condition suffixes — instead of the held prefix's legend,
+     * while the held prefix's caps remain the ones that light.
+     */
+    @Test
+    public void theFullTableDrawsTheCompleteReferenceWhenTheSourceOffersOne() {
+        mHints.reference.add(new TerminalKeyBindingResolver.ReferenceEntry(
+            "ctrl+alt+space>p", "", "app.command_palette", "Command palette",
+            Collections.emptyList(), LauncherToolRegistry.BindingCondition.ALWAYS));
+        mHints.reference.add(new TerminalKeyBindingResolver.ReferenceEntry(
+            "h", "panes", "send_text", null,
+            Collections.emptyList(), LauncherToolRegistry.BindingCondition.ALWAYS));
+        mHints.reference.add(new TerminalKeyBindingResolver.ReferenceEntry(
+            "ctrl+alt+v", "", "pane.split_vertical", "Split pane vertically",
+            Collections.emptyList(), LauncherToolRegistry.BindingCondition.SPLITS_ON));
+        mHints.reference.add(new TerminalKeyBindingResolver.ReferenceEntry(
+            "ctrl+alt+v", "", "clipboard.paste", "Paste",
+            Collections.emptyList(), LauncherToolRegistry.BindingCondition.SPLITS_OFF));
+        hold();
+
+        mPresenter.toggleFullPopup();
+
+        assertTrue(mSurface.cardWide);
+        String text = allText(mSurface.cardContent);
+        assertTrue(text, text.contains("Ctrl+Alt+Space  ›  P"));
+        assertTrue(text, text.contains("Command palette"));
+        assertTrue(text, text.contains("panes: H"));
+        assertTrue(text, text.contains("Split pane vertically ("
+            + mSurface.context.getString(R.string.keybind_condition_splits_on) + ")"));
+        assertTrue(text, text.contains("Paste ("
+            + mSurface.context.getString(R.string.keybind_condition_splits_off) + ")"));
+        // Reference rows are whole sequences and light nothing; the held prefix's caps still do.
+        assertNotNull(mSurface.highlights);
+        assertTrue(mSurface.highlights.containsKey("v"));
+        assertFalse(mSurface.highlights.containsKey("ctrl+alt+space>p"));
+        assertNull(mSurface.pulseToken);
     }
 
     @Test

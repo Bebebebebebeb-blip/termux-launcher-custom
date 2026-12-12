@@ -23,13 +23,17 @@ import com.termux.app.chrome.CornerHoldArbiter;
 import com.termux.app.chrome.CornerTabGlyphs;
 import com.termux.app.chrome.CornerZones;
 import com.termux.app.chrome.GlassAnchor;
+import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.haptics.Haptics;
+import com.termux.app.material.M3;
 import com.termux.app.terminal.PaneContentFrame;
 import com.termux.app.terminal.PaneGlass;
 import com.termux.app.terminal.PaneGlassBackdropView;
 import com.termux.app.terminal.PaneBorderStyle;
 import com.termux.app.terminal.PaneRim;
+import com.termux.app.terminal.PaneShape;
 import com.termux.app.terminal.PaneSurfaceStyle;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.view.HoldTiming;
 
 /**
@@ -668,7 +672,29 @@ public final class WidgetPaneFrame extends PaneContentFrame {
         mStyle = style;
         float density = getResources().getDisplayMetrics().density;
         float requestedRadiusPx = PaneGlass.radiusPx(style, density);
-        boolean glass = PaneGlass.apply(style, this, mGlass, requestedRadiusPx);
+        // Material You mode: the page's frame is the flat canvas fill instead of the glass
+        // slab — the backdrop stands down (nothing is sampled behind an opaque fill) and the
+        // frame itself carries the fill and its hairline, cut at the same radius the slab
+        // was. The shape, the tab's place and the border fallbacks below are the dress
+        // seam's own, unchanged; only the material under them differs. Glass mode clears
+        // the fill and re-feeds the slab exactly as it always did.
+        boolean materialYou = MaterialYouSurface.isMaterialYou(
+            TermuxAppSharedPreferences.build(getContext(), false));
+        boolean glass;
+        if (materialYou) {
+            if (mGlass != null) {
+                mGlass.setVeilSource(null);
+                mGlass.setVisibility(View.GONE);
+            }
+            float radiusPx = PaneShape.radiusForBounds(requestedRadiusPx,
+                getWidth(), getHeight());
+            setBackground(MaterialYouSurface.canvas(getContext(),
+                Math.round(density), M3.outlineVariant(getContext()), radiusPx));
+            glass = true;
+        } else {
+            setBackground(null);
+            glass = PaneGlass.apply(style, this, mGlass, requestedRadiusPx);
+        }
         if (mBackdropUndimmed && mGlass != null) mGlass.setPaneDimAlpha(0);
         // The video's passthrough is this page's own too: a dress re-feeds the slab, and
         // must not bring the frost back over a playing video.
@@ -679,23 +705,28 @@ public final class WidgetPaneFrame extends PaneContentFrame {
         // (BorderDrag) has the same line to find here as on the terminal. Off both, no line.
         boolean border = glass || PaneRim.plainBorderWanted(style);
         float radiusPx = border ? requestedRadiusPx : 0f;
-        float strokePx = glass ? com.termux.app.GlassRimRenderer.strokePx(density)
+        // In Material You mode the canvas fill's own hairline is the frame line (1dp, the
+        // width the tab sits inside below); there is no lit rim to draw over a flat fill.
+        float strokePx = materialYou ? Math.max(1f, Math.round(density))
+            : glass ? com.termux.app.GlassRimRenderer.strokePx(density)
             : border ? PaneRim.stockStrokePx(density) : 0f;
         // The tab is part of the page's own outline: it sits flush in the corner it came out of,
         // inside the rim's line, and that line is its outer edge. Its material is its own fixed
         // recipe, the app's wallpaper blur under a panel scrim, the same on every screen; with no
-        // line there is nothing for it to sit inside.
+        // line there is nothing for it to sit inside. In Material You mode it takes no pane
+        // glass — a null style is the tab dressed plain, over the flat canvas.
         if (mControls != null) {
             mControls.setPaneBorder(radiusPx, strokePx);
-            PaneGlass.dressTab(style, mControls);
+            PaneGlass.dressTab(materialYou ? null : style, mControls);
         }
         // A page is never a divided pane, so its radius is the surface's own. The frame clips to
         // it under any line, as the lone terminal pane's host does under the plain border: a
         // widget's square corner poking past the arc reads as the frame being broken.
         setPaneShape(radiusPx, border);
         // The page is alone on screen while it shows, so it wears the shared rim, the same
-        // border as the status bar, dock and keyboard, never the focus colour.
-        if (border) mRim.apply(this, glass, radiusPx, PaneBorderStyle.lone(), style);
+        // border as the status bar, dock and keyboard, never the focus colour. The Material
+        // You canvas already carries its hairline, so no rim is laid over it.
+        if (!materialYou && border) mRim.apply(this, glass, radiusPx, PaneBorderStyle.lone(), style);
         else mRim.clear(this);
     }
 
