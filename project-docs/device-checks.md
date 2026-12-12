@@ -13,6 +13,15 @@ over; an item two releases old is re-judged and dropped if nothing rides on it. 
 under twenty items; past that, the oldest are re-judged first.
 
 ## Agent
+- 2026-12-12 · branch feat/appearance-upgrade (Appearance hub + elements) · On the emulator or
+  pong: Appearance › Layout › Elements lists every hideable element for the orientation shown,
+  at 360dp wide too, and hiding/showing AZ, Apps, Status and Extra keys lands at once and
+  survives Done, Undo and a reopen (and Hidden tiles still agrees); rotating keeps each
+  orientation's own states. Appearance › Overview's Look/Layout/Icon pack row shrinks the
+  wallpaper cards a little (tightest in landscape) and each button opens its page, keyboard up
+  and down. Appearance › Icon pack's Themed icons switch shows the Settings state, flips the
+  pref, and the icons retint on closing the editor (Docked and Floating) · emulator or pong over
+  adb, with the developer's go-ahead.
 - 2026-12-12 · branch feat/livewall-icons (live video wallpaper, pane-glass passthrough, themed
   icons) · On pong with a short H.264 video set on Home: the video plays behind the panes and
   shows through their glass (poster frost and grain skipped) while text stays readable at the
