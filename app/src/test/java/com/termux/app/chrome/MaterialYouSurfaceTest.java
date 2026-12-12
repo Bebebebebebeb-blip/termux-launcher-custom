@@ -103,6 +103,29 @@ public class MaterialYouSurfaceTest {
     }
 
     /**
+     * The system pairing a Material You monochrome glyph takes: the dynamic scheme's primary
+     * tones from the wallpaper palette — tone 40 by day, tone 80 by night — one resource a
+     * polarity, so a night flip is a different colour and re-keys the rendered cache.
+     */
+    @Test
+    public void theSystemGlyphTint_isThePrimaryPairingForThePolarity() {
+        assertEquals(android.R.color.system_accent1_600,
+            MaterialYouSurface.systemAccentColorResId(false));
+        assertEquals(android.R.color.system_accent1_200,
+            MaterialYouSurface.systemAccentColorResId(true));
+    }
+
+    /**
+     * Below API 31 there is no system palette to read, and this suite runs on API 28: the
+     * resolver answers 0 (the caller's cue to fall back to the scheme tint) without touching a
+     * resource that does not exist there, rather than failing the refresh that asks.
+     */
+    @Test
+    public void theSystemGlyphTint_isUnavailableBelowApi31() {
+        assertEquals(0, MaterialYouSurface.systemIconTintColor(context));
+    }
+
+    /**
      * Expressive shape tokens per slot, with the Docked/Floating rule kept un-unified: Docked
      * rests square so its token is 0, Floating's cards take the extra-large corner, the
      * keyboard capsule one in both styles, the canvas slab the large one.

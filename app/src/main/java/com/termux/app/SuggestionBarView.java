@@ -1013,10 +1013,14 @@ public final class SuggestionBarView extends GridLayout
      * glass mode that is the themed-icons preference's shipped behaviour: {@code colorPrimary},
      * which the activity's theme already points at whichever palette is driving the chrome —
      * wallpaper colours or the terminal scheme — so no palette is read here. In Material You
-     * mode the mode itself forces the tint on (see {@link MaterialYouSurface#iconTintApplies})
-     * and the role is the dock fill's quiet on-colour ({@link
-     * MaterialYouSurface#iconTintAttr}), resolved the same way, so a wallpaper or scheme move
-     * re-tints through this same call. A tint restated unchanged is free; a moved tint drops
+     * mode the mode itself forces the treatment on (see {@link MaterialYouSurface#iconTintApplies}):
+     * an icon that ships a monochrome layer is drawn solid in the system palette's accent
+     * ({@link MaterialYouSurface#systemIconTintColor}), falling back to the dock fill's quiet
+     * on-colour ({@link MaterialYouSurface#iconTintAttr}) below API 31, under a scheme driving
+     * chrome, or when the palette will not resolve; an icon without a layer keeps its original
+     * artwork there (see {@link com.termux.app.launcher.icon.ThemedIconPolicy}). A wallpaper,
+     * scheme or mode move re-resolves through this same call, and the cache token names mode and
+     * source beside the colour, so a moved tint — or a flipped source at the same colour — drops
      * only the rendered cache (the raw artwork in the store did not change) and rebinds what is
      * showing, leaving everything off screen to render on its next bind. The cache is the one
      * the drawer binds through too, so drawer icons follow the dock's treatment here for free.
@@ -1026,12 +1030,20 @@ public final class SuggestionBarView extends GridLayout
             TermuxAppSharedPreferences.build(getContext(), false);
         boolean materialYou = MaterialYouSurface.isMaterialYou(preferences);
         boolean tintApplies = MaterialYouSurface.iconTintApplies(themedIconsEnabled, materialYou);
-        int tint = tintApplies
-            ? MaterialColors.getColor(this, MaterialYouSurface.iconTintAttr(materialYou),
-                ContextCompat.getColor(getContext(), materialYou
-                    ? R.color.termux_on_surface_variant : R.color.termux_primary))
-            : 0;
-        if (!iconCache.setThemedTint(tintApplies, tint)) return;
+        int tint = 0;
+        boolean systemTint = false;
+        if (tintApplies) {
+            if (materialYou) {
+                tint = MaterialYouSurface.systemIconTintColor(getContext());
+                systemTint = tint != 0;
+            }
+            if (!systemTint) {
+                tint = MaterialColors.getColor(this, MaterialYouSurface.iconTintAttr(materialYou),
+                    ContextCompat.getColor(getContext(), materialYou
+                        ? R.color.termux_on_surface_variant : R.color.termux_primary));
+            }
+        }
+        if (!iconCache.setThemedTint(tintApplies, tint, materialYou, systemTint)) return;
         invalidateRenderedIconCaches();
         lastSurfaceRenderSignature = 0;
         scheduleCatalogRefreshRender();
