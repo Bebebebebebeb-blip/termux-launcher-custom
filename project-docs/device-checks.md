@@ -13,6 +13,12 @@ over; an item two releases old is re-judged and dropped if nothing rides on it. 
 under twenty items; past that, the oldest are re-judged first.
 
 ## Agent
+- 2026-12-12 · feat/pane-swap (ae25b4bb9..61a110986) · the corner-tab swap pad, the
+  `Ctrl+Alt+Space` then `Arrow` bind and its hint-strip chip · passes when a split pane's pad
+  shows only the arrows with a neighbour plus Back, an arrow swaps and the tab follows the
+  shell, Back swaps nothing, a lone pane's tab has no swap, a maximised pane's tab drops it,
+  and the held leader's strip reads `←↓↑→ swap pane` while the arrows swap · pong over adb
+  with the go-ahead, or emulator tl16.
 - 2026-11-01 · rel/1.2.2 backport · Seen on emulator tl16 2026-11-01: fresh 1.2.1 to 1.2.2 upgrade,
   Nix fresh bootstrap, segmented pills, dock hold and unpin, drawer folder pull, hardware keys in
   search, punctuation-free selection. Still owed: two extra-key pages turn one page per swipe;
@@ -420,6 +426,11 @@ under twenty items; past that, the oldest are re-judged first.
   read that as the bug.)
 
 ## Developer
+### Pane swap pad feel (12-12)
+- 2026-12-12 · feat/pane-swap · On pong with two and three panes: is the swap button's
+  two-arrow mark obvious next to Move, are the pad's arrows easy thumb targets in every
+  corner, and does swap sit where you expect between Move and Maximise · pong, by hand.
+
 ### Hardware keyboard shortcuts (10-25)
 - 2026-10-23 · #148 (commit "fix(keys): Ctrl+Shift+V pastes…") · a Bluetooth keyboard on the
   Surface: copy text in another app, Ctrl+Shift+V in a terminal window pastes it (confirmation
