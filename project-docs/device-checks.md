@@ -44,6 +44,12 @@ under twenty items; past that, the oldest are re-judged first.
   at the strongest), text stays readable at the start and the strongest, the dim holds one
   pane and split and with the keyboard up and down, and Done then a reopen finds the same stop ·
   pong over adb, with the developer's go-ahead.
+- 2026-12-12 · branch feat/pane-dim-each · On pong with a video wallpaper set on Home and two
+  panes as **Free windows** over it: raise **Pane dim** to the strongest · passes when only the
+  little windows darken and the video between and around them stays at full brightness (the
+  Docked frame sheet behind the desktop is separately owed a look here), text stays readable in
+  the windows, toggling back to tiled restores the tiled ground, and the keyboard up and down
+  changes neither · pong over adb, with the developer's go-ahead.
 - 2026-12-12 · branch feat/build-tiles (feat/livewall-icons + feat/pane-swap combined) · On pong
   with a short H.264 video set on Home and Themed icons on: the video shows through the pane
   glass with text readable at the floored veil, one pane and split, keyboard up and down,

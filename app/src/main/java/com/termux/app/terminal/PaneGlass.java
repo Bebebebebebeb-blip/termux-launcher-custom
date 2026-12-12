@@ -152,10 +152,11 @@ public final class PaneGlass {
         backdrop.setClearFrame(style.paneGlassClearFrame());
         backdrop.setVisibility(View.VISIBLE);
         backdrop.setVeilSource(terminalPane ? style : null);
-        // The Pane dim is a terminal pane's own: a wall page's slab keeps the shipped default,
-        // so it never dims another place's content.
-        backdrop.setPaneDimAlpha(terminalPane ? style.paneGlassDimAlpha()
-            : PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA);
+        // The Pane dim is a terminal pane's own: a wall page's slab takes none of it (0, not the
+        // shipped default), so a page of the wall — the background a free window floats over —
+        // is never dimmed by this setting, over live video any more than over a still. Only the
+        // pane slabs themselves carry the dim.
+        backdrop.setPaneDimAlpha(terminalPane ? style.paneGlassDimAlpha() : 0);
         return true;
     }
 

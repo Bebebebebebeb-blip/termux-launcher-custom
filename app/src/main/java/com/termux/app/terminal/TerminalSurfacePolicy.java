@@ -38,6 +38,21 @@ public final class TerminalSurfacePolicy {
      * @param wallpaperDim the wallpaper's black dim, ARGB
      */
     public static int wallGround(boolean glassPane, int terminalSurfaceColor, int wallpaperDim) {
+        return wallGround(glassPane, terminalSurfaceColor, wallpaperDim, false);
+    }
+
+    /**
+     * The same ground in a free-window window: transparent, whatever the tint and the wallpaper
+     * dim ask for. In window mode only the floating panes themselves are dimmed (each slab
+     * carries its own veil); the wallpaper showing between and around the windows is the
+     * desktop, and dimming it would darken the whole background for the sake of the little
+     * panes. Tiled mode is the three-argument rule above, exactly as it always was.
+     *
+     * @param freeWindows whether the window's panes are arranged as free windows
+     */
+    public static int wallGround(boolean glassPane, int terminalSurfaceColor, int wallpaperDim,
+                                 boolean freeWindows) {
+        if (freeWindows) return 0;
         return glassPane ? wallpaperDim : over(terminalSurfaceColor, wallpaperDim);
     }
 

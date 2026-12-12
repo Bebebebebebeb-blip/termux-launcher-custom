@@ -424,9 +424,15 @@ public class PaneGlassBackdropViewTest {
     /** A style answering one measured veil, for the still-wallpaper dim below. */
     private static final class MeasuredVeilStyle implements PaneSurfaceStyle {
         private final int mVeil;
+        private final int mDimAlpha;
 
         MeasuredVeilStyle(int veil) {
+            this(veil, PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA);
+        }
+
+        MeasuredVeilStyle(int veil, int dimAlpha) {
             mVeil = veil;
+            mDimAlpha = dimAlpha;
         }
 
         @Override public boolean isPaneGlassActive() { return true; }
@@ -435,6 +441,7 @@ public class PaneGlassBackdropViewTest {
         @Override public ColorFilter paneGlassFrostFilter() { return null; }
         @Override public int paneGlassTintColor() { return android.graphics.Color.TRANSPARENT; }
         @Override public int paneGlassVeil(Rect rootRect) { return mVeil; }
+        @Override public int paneGlassDimAlpha() { return mDimAlpha; }
         @Override public Drawable paneGlassGrainLayer() { return null; }
         @Override public int paneGlassGrainStrength() { return 0; }
         @Override public float paneGlassCornerRadiusPx() { return 0f; }
@@ -509,6 +516,50 @@ public class PaneGlassBackdropViewTest {
         backdrop.setPaneDimAlpha(255);
         assertEquals("and a dim stronger than the measure stands in its place", 255,
             android.graphics.Color.alpha(drawnPixel(backdrop)));
+    }
+
+    /**
+     * The Pane dim is a pane slab's own: dressing a terminal pane hands it the setting, while
+     * dressing a wall page — the background a free window floats over — hands it none, at the
+     * strongest setting any more than at the default. Over live video that is the difference
+     * between a veil standing over the picture and no veil at all. Native graphics: the final
+     * assertions are on drawn pixels.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void paneDimDressesOnlyTerminalPanesNotWallPages() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root = new FrameLayout(activity);
+        FrameLayout frame = new FrameLayout(activity);
+        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
+        frame.addView(backdrop);
+        root.addView(frame);
+        activity.setContentView(root);
+        root.layout(0, 0, 100, 100);
+        frame.layout(0, 0, 100, 100);
+        backdrop.layout(0, 0, 100, 100);
+
+        MeasuredVeilStyle strongest = new MeasuredVeilStyle(0x40000000, 255);
+        assertTrue(PaneGlass.apply(strongest, frame, backdrop, 0f, true));
+        assertEquals("a terminal pane wears the setting", 255, backdrop.paneDimAlpha());
+        backdrop.setVideoPassthrough(true);
+        assertEquals("and veils the video through it", 255,
+            android.graphics.Color.alpha(drawnPixel(backdrop)));
+
+        assertTrue(PaneGlass.apply(strongest, frame, backdrop, 0f, false));
+        assertEquals("a wall page wears none of it", 0, backdrop.paneDimAlpha());
+        assertEquals("and no veil stands over the video behind the page", 0,
+            android.graphics.Color.alpha(drawnPixel(backdrop)));
+
+        // Tiled terminal panes are unchanged: still dressed with the setting itself.
+        MeasuredVeilStyle starting = new MeasuredVeilStyle(0x40000000,
+            PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA);
+        assertTrue(PaneGlass.apply(starting, frame, backdrop, 0f, true));
+        assertEquals(PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA, backdrop.paneDimAlpha());
+        MeasuredVeilStyle cleared = new MeasuredVeilStyle(0x40000000, 0);
+        assertTrue(PaneGlass.apply(cleared, frame, backdrop, 0f, true));
+        assertEquals("a dim of 0 still means no veil on the pane itself", 0,
+            backdrop.paneDimAlpha());
     }
 
     private static int drawnPixel(PaneGlassBackdropView backdrop) {
