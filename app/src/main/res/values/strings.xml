@@ -702,6 +702,13 @@
     <string name="terminal_key_binding_failed">%1$s: %2$s</string>
     <!-- Brief confirmation of the binding that just ran: stroke, then the action's name. -->
     <string name="terminal_key_binding_ran">%1$s · %2$s</string>
+    <string name="terminal_key_binding_could_not_run">Could not run here</string>
+    <string name="terminal_key_binding_enter_mode">Enter %1$s mode</string>
+    <string name="terminal_key_binding_leave_mode">Leave mode</string>
+    <string name="terminal_key_binding_send_text">Send text</string>
+    <string name="terminal_key_binding_send_key">Send key %1$s</string>
+    <string name="keybind_condition_splits_on">with split panes on</string>
+    <string name="keybind_condition_splits_off">with split panes off</string>
     <string name="title_rename_session">Set session name (8 characters max)</string>
     <string name="title_rename_window">Set window name (14 characters max)</string>
     <string name="title_rename_pane">Set pane name</string>
