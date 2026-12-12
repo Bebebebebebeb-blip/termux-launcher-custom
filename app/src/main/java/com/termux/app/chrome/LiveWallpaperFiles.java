@@ -154,7 +154,7 @@ public final class LiveWallpaperFiles {
             recycleDistinct(poster, oriented, frame);
             try {
                 retriever.release();
-            } catch (RuntimeException ignored) {
+            } catch (IOException | RuntimeException ignored) {
             }
         }
     }
@@ -182,7 +182,7 @@ public final class LiveWallpaperFiles {
         } finally {
             try {
                 retriever.release();
-            } catch (RuntimeException ignored) {
+            } catch (IOException | RuntimeException ignored) {
             }
         }
     }
