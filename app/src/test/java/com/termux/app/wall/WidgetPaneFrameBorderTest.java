@@ -118,7 +118,14 @@ public class WidgetPaneFrameBorderTest {
         poster.eraseColor(0xFFFF0000);
         PosterStyle style = new PosterStyle(poster);
         page.applyStyle(style);
+        // The slab starts GONE in view_widget_pane.xml, so the harness's first layout left it
+        // unsized; a window lays a newly shown child out before drawing it, and this manual
+        // harness must do the same or the slab draws nothing at all.
+        page.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        page.layout(0, 0, WIDTH, HEIGHT);
         PaneGlassBackdropView glass = page.findViewById(R.id.widget_pane_glass);
+        assertEquals("the slab was laid out by the dress", WIDTH, glass.getWidth());
 
         assertEquals("still: the frosted poster stands", 0xFFFF0000, drawOver(glass));
         assertFalse(page.videoPassthrough());
