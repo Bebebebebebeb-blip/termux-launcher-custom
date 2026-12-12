@@ -616,6 +616,37 @@ under twenty items; past that, the oldest are re-judged first.
   whether the drawer still reads app by app, and whether the solid monochrome glyphs sit well
   beside them · pong, by hand.
 
+### Material You system themed icons (12-13)
+- 2026-12-13 · branch feat/m3-system-icons · Taste on pong (Android 16) with Surface set to
+  Material You and Themed icons off: apps that ship a monochrome layer (Google/system apps,
+  mostly) show that glyph solid in the wallpaper accent on the dock, in the drawer grid, in
+  drawer search results and in folder minis — at the same size and shadow as before — while
+  apps without one keep their original colours untouched next to them; change the wallpaper
+  colour and flip light/dark at arm's length: the glyphs follow the new accent without a
+  restart, icons keeping originals do not move, and the mixed dock (glyphs + originals +
+  an icon-pack app) still reads app by app in Docked and Floating with the keyboard up and
+  down; back in Liquid glass the themed-icons preference decides again exactly as shipped
+  (off: originals; on: tinted composites and solid glyphs) · pong, by hand.
+- 2026-12-13 · branch feat/m3-system-icons · On pong with Material You on: apply a
+  Termux:Styling scheme so the scheme drives chrome (wallpaper colours off) · passes when the
+  monochrome glyphs follow the scheme's tint like the dock fill does — never the wallpaper
+  accent showing through over a scheme dock — and removing the scheme (wallpaper colours back
+  on) returns them to the wallpaper accent at once; also with wallpaper colours off and no
+  scheme: note which colour the glyphs take (the static baseline today) and whether it sits
+  well on the dock · pong, by hand.
+- 2026-12-13 · branch feat/m3-system-icons · On pong with Material You on, pick a few
+  PNG-based adaptive apps (bitmap foregrounds): note whether their monochrome glyph appears
+  or the original icon shows — the retained-artwork shrink currently flattens oversized
+  bitmap layers, which can lose the monochrome layer, so this settles how much of the
+  catalogue the feature actually reaches; and with an icon pack selected, pack artwork keeps
+  its own colours in Material You (only system glyphs recolour) · pong, by hand.
+- 2026-12-13 · branch feat/m3-system-icons · On pong: `scripts/perf-baseline.sh memory`
+  before and after switching to Material You and scrolling the drawer through a full
+  catalogue cycle · passes when no budget moved (reasoned from the code: same bounded
+  rendered store, same retained artwork, only the treatment folded into the existing render
+  changed) and a fling down and back up does not re-render continuously · pong over adb,
+  with the developer's go-ahead.
+
 ### Pane swap pad feel (12-12)
 - 2026-12-12 · feat/pane-swap · On pong with two and three panes: is the swap button's
   two-arrow mark obvious next to Move, are the pad's arrows easy thumb targets in every
