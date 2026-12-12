@@ -98,6 +98,22 @@ public class WallpaperBackdropViewTest {
     }
 
     @Test
+    public void dimOnlyHoldsNoFrameWhileALiveWallpaperPlaysUnderneath() {
+        backdrop.showFrame(frame(PORTRAIT), PORTRAIT, DIM);
+        backdrop.showDimOnly(PORTRAIT, DIM);
+        assertEquals(View.VISIBLE, backdrop.getVisibility());
+        assertNull("the live layer below is the picture, so no poster frame is held",
+            backdrop.heldFrame());
+        assertFalse(backdrop.isOpaque());
+
+        // A poster frame after the video goes away stands again as before.
+        Bitmap poster = frame(PORTRAIT);
+        backdrop.showFrame(poster, PORTRAIT, DIM);
+        assertSame(poster, backdrop.heldFrame());
+        assertTrue(backdrop.isOpaque());
+    }
+
+    @Test
     public void hidingLetsGoOfTheFrameSoTheCacheCanRecycleIt() {
         backdrop.showFrame(frame(PORTRAIT), PORTRAIT, DIM);
         backdrop.hide();

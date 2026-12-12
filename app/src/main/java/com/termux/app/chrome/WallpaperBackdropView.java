@@ -52,6 +52,11 @@ public final class WallpaperBackdropView extends View {
     @NonNull private final int[] mLocation = new int[2];
     @NonNull private final int[] mRootScratch = new int[2];
     private int mDimColor = Color.TRANSPARENT;
+    /**
+     * True while this view carries only the dim, over a live wallpaper playing underneath it:
+     * no frame is held, and the dim rect is the one the frame would have worn.
+     */
+    private boolean mDimOnly;
     public WallpaperBackdropView(@NonNull Context context) {
         super(context);
         init();
@@ -101,6 +106,7 @@ public final class WallpaperBackdropView extends View {
             hide();
             return;
         }
+        if (frame != null) mDimOnly = false;
         if (frame != null && frame != mFrame) {
             if (crossfade && mFrame != null && !mFrame.isRecycled() && mFrameRect.equals(frameRect)) {
                 mPreviousFrame = mFrame;
@@ -120,6 +126,24 @@ public final class WallpaperBackdropView extends View {
     }
 
     /**
+     * Shows only the dim, at {@code frameRect}, with no picture under it: the live wallpaper layer
+     * below is the picture, and the dim it wears is the same one continuous with every surface
+     * that has no glass of its own. Holds no frame, so the cache is free to move on.
+     */
+    public void showDimOnly(@NonNull Rect frameRect, int dimColor) {
+        mFrame = null;
+        mPreviousFrame = null;
+        mCrossfade.cancel();
+        mDimOnly = true;
+        mFrameRect.set(frameRect);
+        mDimColor = dimColor;
+        mDimPaint.setColor(dimColor);
+        updateDestRect();
+        setVisibility(VISIBLE);
+        invalidate();
+    }
+
+    /**
      * The dim over the frame, on its own. The wall's ground colour is settled after the pass that
      * dresses the glass, so the opacity sliders would otherwise show a pass late on the backdrop
      * while the root's background under it had already moved.
@@ -128,7 +152,7 @@ public final class WallpaperBackdropView extends View {
         if (mDimColor == dimColor) return;
         mDimColor = dimColor;
         mDimPaint.setColor(dimColor);
-        if (mFrame != null) invalidate();
+        if (mFrame != null || mDimOnly) invalidate();
     }
 
     /**
@@ -147,6 +171,7 @@ public final class WallpaperBackdropView extends View {
         mFrame = null;
         mPreviousFrame = null;
         mCrossfade.cancel();
+        mDimOnly = false;
         mFrameRect.setEmpty();
         mDest.setEmpty();
         setVisibility(INVISIBLE);
@@ -175,7 +200,7 @@ public final class WallpaperBackdropView extends View {
     }
 
     private void updateDestRect() {
-        if (mFrame == null) {
+        if ((mFrame == null || mFrame.isRecycled()) && !mDimOnly) {
             mDest.setEmpty();
             return;
         }
@@ -208,7 +233,12 @@ public final class WallpaperBackdropView extends View {
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         Bitmap frame = mFrame;
-        if (frame == null || frame.isRecycled() || mDest.isEmpty()) return;
+        if (frame == null || frame.isRecycled() || mDest.isEmpty()) {
+            if (mDimOnly && !mDest.isEmpty() && Color.alpha(mDimColor) > 0) {
+                canvas.drawRect(mDest, mDimPaint);
+            }
+            return;
+        }
         float progress = mCrossfade.progress();
         Bitmap previous = mPreviousFrame;
         boolean fading = progress < 1f && previous != null && !previous.isRecycled();

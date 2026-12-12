@@ -18,7 +18,9 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.termux.app.TermuxActivity;
+import com.termux.app.chrome.LiveWallpaperFiles;
 import com.termux.app.chrome.ManagedWallpaper;
+import com.termux.app.chrome.WallpaperKind;
 import com.termux.app.chrome.wallpaper.WallpaperSlots;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.notice.AppNotice;
@@ -355,7 +357,8 @@ public final class DeviceControlRoutes {
      * re-dress goes through the picker's own in-place apply ({@link #homeWallpaperLanded}):
      * {@code launcher_refresh} is {@code live} when the launcher is running and
      * {@code on_next_open} when it is not (the wallpaper itself is set either way). Blocks for as
-     * long as {@code setStream} does, on the server's worker thread.
+     * long as {@code setStream} does, on the server's worker thread. A video file is applied as
+     * its first frame and, for a Home target, stored as the launcher's live wallpaper.
      */
     @NonNull
     private static JSONObject wallpaperSet(@NonNull Context context, @NonNull JSONObject arguments)
@@ -377,17 +380,22 @@ public final class DeviceControlRoutes {
         }
         if (!isUnderAnyRoot(canonical, wallpaperRoots())) {
             return error(403, "path_not_allowed",
-                "The picture must be under the Termux home or shared storage");
+                "The wallpaper file must be under the Termux home or shared storage");
         }
         File resolved = new File(canonical);
         if (!resolved.isFile()) return error(404, "not_found", "No such file: " + path);
         if (!resolved.canRead()) return error(403, "unreadable", "The file cannot be read: " + path);
+        boolean video = WallpaperKind.isVideoFile(resolved);
         if (resolved.length() > MAX_WALLPAPER_BYTES) {
-            return error(413, "too_large", "The picture is larger than "
+            return error(413, "too_large", "The file is larger than "
                 + (MAX_WALLPAPER_BYTES / (1024 * 1024)) + " MB");
         }
-        Rect bounds = ManagedWallpaper.fullImageBounds(context, Uri.fromFile(resolved));
-        if (bounds == null) return error(415, "not_an_image", "The file is not an image Android can decode");
+        // A video's poster is extracted by the apply below, which is the authority on whether
+        // Android can read it; a picture's bounds are checked here before anything is staged.
+        Rect bounds = video ? null : ManagedWallpaper.fullImageBounds(context, Uri.fromFile(resolved));
+        if (!video && bounds == null) {
+            return error(415, "not_an_image", "The file is not an image Android can decode");
+        }
 
         Context app = context.getApplicationContext();
         // The picker's Apply runs the same helper: stage through the cropper's pending file (so
@@ -404,12 +412,21 @@ public final class DeviceControlRoutes {
             return error(500, "stage_failed", "The picture could not be copied for applying");
         }
         if ("not_found".equals(failure)) return error(404, "not_found", "No such file: " + path);
+        if ("not_an_image".equals(failure)) {
+            return error(415, "not_an_image", video
+                ? "The file is not a video Android can read"
+                : "The file is not an image Android can decode");
+        }
         if (failure != null) return error(500, "wallpaper_failed", "Android refused the wallpaper");
         boolean live = TerminalActionDispatcher.getInstance().isAttached();
         homeWallpaperLanded(app, flags);
-        return ok().put("target", ManagedWallpaper.targetName(flags))
-            .put("width", bounds.width()).put("height", bounds.height())
+        if (video && bounds == null) bounds = LiveWallpaperFiles.videoBounds(resolved);
+        JSONObject result = ok().put("target", ManagedWallpaper.targetName(flags))
+            .put("kind", video ? "video" : "picture")
+            .put("live_video", video && home && LiveWallpaperFiles.currentFile(app) != null)
             .put("launcher_refresh", live ? "live" : "on_next_open");
+        if (bounds != null) result.put("width", bounds.width()).put("height", bounds.height());
+        return result;
     }
 
     /**
@@ -440,9 +457,12 @@ public final class DeviceControlRoutes {
         }
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app, false);
         int storedId = preferences == null ? -1 : preferences.getManagedWallpaperSystemId();
+        boolean managed = storedId > 0 && storedId == homeId;
+        boolean liveVideo = managed && LiveWallpaperFiles.currentFile(app) != null;
         WallpaperSlots.State slots = WallpaperSlots.read(app);
         return ok().put("home_id", homeId).put("lock_id", lockId).put("live", live)
-            .put("managed", storedId > 0 && storedId == homeId)
+            .put("managed", managed)
+            .put("home_kind", liveVideo ? "video" : "picture")
             .put("lock_slot", WallpaperSlots.lockSlotName(slots.lock))
             .put("desired_width", manager.getDesiredMinimumWidth())
             .put("desired_height", manager.getDesiredMinimumHeight());

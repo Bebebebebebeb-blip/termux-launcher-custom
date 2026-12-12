@@ -3262,7 +3262,8 @@ public class LauncherCtlApiServer {
             "  launcherctl wallpaper get\n" +
             "\n" +
             "set makes a picture the wallpaper on the home screen, the lock screen or both (the\n" +
-            "default); get reports what is set now.\n" +
+            "default); a video file sets its first frame as the picture and, on the home screen,\n" +
+            "plays as a live wallpaper behind the launcher. get reports what is set now.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    x11) cat <<'EOF'\n" +

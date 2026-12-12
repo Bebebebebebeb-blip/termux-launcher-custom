@@ -14,7 +14,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
+import com.termux.app.chrome.LiveWallpaperFiles;
 import com.termux.app.chrome.ManagedWallpaper;
+import com.termux.app.chrome.WallpaperKind;
 import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -43,7 +45,9 @@ import java.util.List;
  * {@code wallpaper/pending/<timestamp>.png} until the picker page closes; the Home slot's picture
  * is the managed exact copy ({@code managed-wallpaper/system-wallpaper-exact.png}); the Lock
  * slot's own photo is kept as {@code wallpaper/slots/lock.png}; the last photos applied are
- * {@link RecentWallpapers} in {@code wallpaper/recent/}.</p>
+ * {@link RecentWallpapers} in {@code wallpaper/recent/}. A Home video is kept as
+ * {@code wallpaper/live/home.<ext>} beside them, and its first frame is the Home slot's
+ * picture.</p>
  */
 public final class WallpaperSlots {
 
@@ -232,7 +236,8 @@ public final class WallpaperSlots {
      * <p>Blocking ({@code setStream} waits for system_server): call it off the main thread. The
      * picker's Apply and {@code POST /v1/wallpaper} both end here.</p>
      *
-     * @return null on success, else {@code not_found}, {@code stage_failed} or {@code wallpaper_failed}
+     * @return null on success, else {@code not_found}, {@code not_an_image}, {@code stage_failed}
+     * or {@code wallpaper_failed}
      */
     @WorkerThread
     @Nullable
@@ -240,48 +245,76 @@ public final class WallpaperSlots {
                                        boolean recordHome, @Nullable String recordLock) {
         Context app = ctx.getApplicationContext();
         if (!picture.isFile()) return "not_found";
-        boolean home = (flags & WallpaperManager.FLAG_SYSTEM) != 0;
-        boolean lock = (flags & WallpaperManager.FLAG_LOCK) != 0;
-        boolean keepLockCopy = lock && TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO.equals(recordLock);
-        // The Lock copy is taken before the set: the picture may be the Lock copy itself.
-        File lockCopy = lockPhotoFile(app);
-        File lockStaged = new File(lockCopy.getParentFile(), lockCopy.getName() + ".tmp");
-        if (keepLockCopy) {
+        // A video is applied as its first frame: the poster takes the whole still path below, and
+        // the video itself joins the Home slot only once that poster is on screen. A lock-only
+        // video is a poster and nothing more — the live layer is the Home screen's.
+        boolean video = WallpaperKind.isVideoFile(picture);
+        File effectivePicture = picture;
+        File posterTemp = null;
+        if (video) {
+            posterTemp = LiveWallpaperFiles.extractPosterToTemp(app, picture);
+            if (posterTemp == null) return "not_an_image";
+            effectivePicture = posterTemp;
+        }
+        try {
+            boolean home = (flags & WallpaperManager.FLAG_SYSTEM) != 0;
+            boolean lock = (flags & WallpaperManager.FLAG_LOCK) != 0;
+            boolean keepLockCopy = lock && TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO.equals(recordLock);
+            // The Lock copy is taken before the set: the picture may be the Lock copy itself.
+            File lockCopy = lockPhotoFile(app);
+            File lockStaged = new File(lockCopy.getParentFile(), lockCopy.getName() + ".tmp");
+            if (keepLockCopy) {
+                try {
+                    RecentWallpapers.copy(effectivePicture, lockStaged);
+                } catch (IOException e) {
+                    Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the lock photo failed", e);
+                    keepLockCopy = false;
+                }
+            }
+            Uri staged = ManagedWallpaper.stageSource(app, effectivePicture);
+            if (staged == null) {
+                //noinspection ResultOfMethodCallIgnored
+                lockStaged.delete();
+                return "stage_failed";
+            }
+            WallpaperManager wm = WallpaperManager.getInstance(app);
+            if (home) suggestDimensions(app, wm);
+            int[] portrait = ManagedWallpaper.portraitSize(app);
+            TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, false);
+            boolean ok = ManagedWallpaper.apply(app, wm, staged, flags, portrait[0], portrait[1], prefs);
+            if (!ok) {
+                //noinspection ResultOfMethodCallIgnored
+                lockStaged.delete();
+                return "wallpaper_failed";
+            }
+            if (keepLockCopy && !lockStaged.renameTo(lockCopy)) {
+                Logger.logError(LOG_TAG, "Promoting the lock photo copy failed");
+            }
+            if (home) {
+                if (video) {
+                    if (!LiveWallpaperFiles.store(app, picture)) {
+                        Logger.logError(LOG_TAG, "The live wallpaper video could not be stored;"
+                            + " its poster is set instead");
+                    }
+                } else {
+                    LiveWallpaperFiles.clear(app);
+                }
+            }
+            if (recordLock != null && prefs != null) prefs.setWallpaperLockChoice(recordLock);
+            if (recordHome) Logger.logInfo(LOG_TAG, "Home slot: photo");
+            if (recordLock != null) Logger.logInfo(LOG_TAG, "Lock slot: " + recordLock);
             try {
-                RecentWallpapers.copy(picture, lockStaged);
-            } catch (IOException e) {
-                Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the lock photo failed", e);
-                keepLockCopy = false;
+                recents(app).add(effectivePicture, System.currentTimeMillis());
+            } catch (IOException | RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the recent photo failed", e);
+            }
+            return null;
+        } finally {
+            if (posterTemp != null) {
+                //noinspection ResultOfMethodCallIgnored
+                posterTemp.delete();
             }
         }
-        Uri staged = ManagedWallpaper.stageSource(app, picture);
-        if (staged == null) {
-            //noinspection ResultOfMethodCallIgnored
-            lockStaged.delete();
-            return "stage_failed";
-        }
-        WallpaperManager wm = WallpaperManager.getInstance(app);
-        if (home) suggestDimensions(app, wm);
-        int[] portrait = ManagedWallpaper.portraitSize(app);
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, false);
-        boolean ok = ManagedWallpaper.apply(app, wm, staged, flags, portrait[0], portrait[1], prefs);
-        if (!ok) {
-            //noinspection ResultOfMethodCallIgnored
-            lockStaged.delete();
-            return "wallpaper_failed";
-        }
-        if (keepLockCopy && !lockStaged.renameTo(lockCopy)) {
-            Logger.logError(LOG_TAG, "Promoting the lock photo copy failed");
-        }
-        if (recordLock != null && prefs != null) prefs.setWallpaperLockChoice(recordLock);
-        if (recordHome) Logger.logInfo(LOG_TAG, "Home slot: photo");
-        if (recordLock != null) Logger.logInfo(LOG_TAG, "Lock slot: " + recordLock);
-        try {
-            recents(app).add(picture, System.currentTimeMillis());
-        } catch (IOException | RuntimeException e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the recent photo failed", e);
-        }
-        return null;
     }
 
     /** The recent photos, newest first (reads a small index). */

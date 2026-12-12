@@ -23,6 +23,16 @@
             android:clipChildren="false"
             android:clipToPadding="false">
 
+        <!-- The live wallpaper: the Home video when one is set, playing on its own surface behind
+             the poster backdrop below, which carries the dim over it and the picture whenever the
+             video cannot play. Gone while no live wallpaper is set. -->
+        <com.termux.app.chrome.LiveWallpaperView
+            android:id="@+id/wallpaper_live"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
         <!-- The wallpaper the launcher draws for itself, from the same captured frame every glass
              crop is cut from, so the two line up without guessing the ROM's composite zoom. Painted
              at the decor's rect (past this container's bounds, under the transparent system bars),

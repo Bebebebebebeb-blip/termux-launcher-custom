@@ -93,6 +93,8 @@ import com.termux.app.chrome.ChromeSpec;
 import com.termux.app.chrome.GlassBackdropCache;
 import com.termux.app.chrome.GlassInk;
 import com.termux.app.chrome.KeyboardMaterialPolicy;
+import com.termux.app.chrome.LiveWallpaperFiles;
+import com.termux.app.chrome.LiveWallpaperView;
 import com.termux.app.chrome.OnGlass;
 import com.termux.app.chrome.SurfaceDirtyLedger;
 import com.termux.app.chrome.WallpaperBackdropPolicy;
@@ -1267,6 +1269,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private Bitmap mWallBehindFrame;
     /** The self-drawn wallpaper behind everything; see {@link WallpaperBackdropPolicy}. */
     @Nullable private WallpaperBackdropView mWallpaperBackdropView;
+    /** The live wallpaper layer under the backdrop; see {@link LiveWallpaperView}. */
+    @Nullable private LiveWallpaperView mLiveWallpaperView;
     /**
      * The wallpaper's live x-offset, shared by every glass surface; see
      * {@link com.termux.app.chrome.WallpaperParallax}. Written by {@link #syncWallpaperParallax}
@@ -1790,6 +1794,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTermuxActivityRootView.setBottomMarginWriter(this::requestRootBottomMargin);
         mWallpaperBackdropView = findViewById(R.id.wallpaper_backdrop);
         if (mWallpaperBackdropView != null) mWallpaperBackdropView.setParallax(mWallpaperParallax);
+        mLiveWallpaperView = findViewById(R.id.wallpaper_live);
+        if (mLiveWallpaperView != null) {
+            mLiveWallpaperView.setOnLiveStateChangedListener(this::updateWallpaperBackdrop);
+            mLiveWallpaperView.setReducedMotionEnabled(isReducedMotionEnabled());
+        }
         mTermuxActivityBottomSpaceView = findViewById(R.id.activity_termux_bottom_space_view);
         mTermuxActivityRootView.setOnApplyWindowInsetsListener(new TermuxActivityRootView.WindowInsetsListener());
         View content = findViewById(android.R.id.content);
@@ -2350,6 +2359,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Also here, not only in onStart: a wallpaper picker shown over this activity never stops
         // it, so the arrival back from one is an onResume on its own.
         refreshWallpaperPictureOnArrival();
+        refreshLiveWallpaper();
+        if (mLiveWallpaperView != null) mLiveWallpaperView.onHostResume();
         com.termux.app.chrome.wallpaper.WallpaperSlots.dropRetiredLiveWallpapers(this);
         redressChromeAfterFirstLayout();
         // A permission answered in the system settings page comes back here, so the sheet reads
@@ -2864,6 +2875,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     protected void onPause() {
+        if (mLiveWallpaperView != null) mLiveWallpaperView.onHostPause();
         mReturnHold.onPaused();
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onPause();
@@ -3968,6 +3980,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * Points the live layer at the stored Home video, when the managed poster is the picture on
+     * screen and wallpaper mode is on. Anything else — a still, a wallpaper set elsewhere, the
+     * feature off — leaves the layer with nothing to play, and the poster carries the wall.
+     */
+    private void refreshLiveWallpaper() {
+        LiveWallpaperView live = mLiveWallpaperView;
+        if (live == null) return;
+        live.setReducedMotionEnabled(isReducedMotionEnabled());
+        File file = shouldUseWallpaperPassthroughMode() && wallpaperSourceFacts().managedOnScreen()
+            ? LiveWallpaperFiles.currentFile(this) : null;
+        live.setVideoFile(file);
+        if (file != null) updateWallpaperBackdrop();
+    }
+
+    /**
      * Dresses the self-drawn wallpaper behind everything with the shared radius-0 frame.
      *
      * <p>Radius 0 is the capture itself, and the pane wall's corner arcs already ask for it, so the
@@ -3979,8 +4006,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         WallpaperBackdropView backdrop = mWallpaperBackdropView;
         if (backdrop == null) return;
         View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
-        if (wallpaperFrame == null
-            || wallpaperBackdropMode() != WallpaperBackdropPolicy.Mode.SELF_DRAWN) {
+        if (wallpaperFrame == null) {
+            backdrop.hide();
+            return;
+        }
+        if (mLiveWallpaperView != null && mLiveWallpaperView.isLiveActive()) {
+            // The video under the backdrop is the picture now; the backdrop carries only the dim
+            // it wears, at the same rect its poster frame would have worn.
+            backdrop.showDimOnly(getWallpaperCaptureFrameRect(), wallGroundColor());
+            return;
+        }
+        if (wallpaperBackdropMode() != WallpaperBackdropPolicy.Mode.SELF_DRAWN) {
             backdrop.hide();
             return;
         }
@@ -8931,6 +8967,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     protected void onStop() {
         super.onStop();
         Logger.logDebug(LOG_TAG, "onStop");
+        if (mLiveWallpaperView != null) mLiveWallpaperView.onHostStop();
         // The Appearance surface survives a stop (the overlay registry's STOP keeps it, as it kept
         // the editor); only a HOME press closes it.
         // Deliberately not detached here: this Activity is stopped, not gone, and the pane routes
@@ -9070,6 +9107,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.terminal.TerminalActionDispatcher.getInstance().detach(terminalHost());
         mTerminalFrameMetricsMonitor.stop();
         mManagedWallpaperSource.clear();
+        if (mLiveWallpaperView != null) mLiveWallpaperView.release();
         if (mPackageQueryExecutor != null) mPackageQueryExecutor.shutdown();
         unregisterReducedMotionObserver();
         // The inspector holds this Activity strongly for the life of its overlay, so it has to go
@@ -18713,6 +18751,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (isFinishing() || isDestroyed()) return;
         refreshWallpaperPicture();
         setWallpaperModeEnabled(TermuxActivity.this, true);
+        refreshLiveWallpaper();
         updateWindowBackgroundForCurrentSession();
         if (photo) {
             View rootView = findViewById(R.id.activity_termux_root_view);
