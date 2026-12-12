@@ -5,8 +5,10 @@ import android.app.WallpaperInfo;
 import android.app.WallpaperManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.OpenableColumns;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
 
@@ -23,7 +25,10 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.Collections;
 import java.util.List;
 
@@ -206,6 +211,126 @@ public final class WallpaperSlots {
             }
             execute(app, plan, cb);
         });
+    }
+
+    /**
+     * Sets the video at {@code uri} (the picker's Live video pick) as the Home slot's live
+     * wallpaper, at once: there is no crop and no still preview to confirm, and a video file
+     * cannot be previewed by the picker's still-thumbnail decoder beyond its first frame.
+     * The copy off the worker is streamed (a picked video may be large; it is never held in
+     * memory), then the staged file goes through {@link #apply} like any Home photo pick:
+     * {@link #applyPhotoNow} sets its first frame as the poster every still reader knows and
+     * stores the video itself through {@code LiveWallpaperFiles}. When Android cannot read a
+     * frame from the video the apply fails and the wallpaper on screen is untouched; when the
+     * video is stored but this device cannot play it, the poster stands in, exactly as a
+     * video set through {@code launcherctl wallpaper set} does.
+     *
+     * <p>Callback on the main thread, as {@link Callback} says. The staged copy is deleted
+     * once the apply is over: the stored video and the poster took their own copies.
+     */
+    public static void applyLiveVideo(@NonNull Activity activity, @NonNull Uri uri,
+                                      @Nullable Callback cb) {
+        Context app = activity.getApplicationContext();
+        GeneratedWallpaperApplier.onWorker(() -> {
+            File picked = copyLiveVideoPick(app, uri);
+            if (picked == null) {
+                GeneratedWallpaperApplier.Callback done = cb == null ? null : cb::onDone;
+                GeneratedWallpaperApplier.post(done, false, "not_a_video");
+                return;
+            }
+            apply(activity, Slot.HOME, Choice.photo(picked), (ok, error) -> {
+                //noinspection ResultOfMethodCallIgnored
+                picked.delete();
+                if (cb != null) cb.onDone(ok, error);
+            });
+        });
+    }
+
+    /**
+     * Streams the picked video at {@code uri} to a staged file in the cache directory, under
+     * a whitelisted video extension (see {@link WallpaperPickerLogic#liveVideoExtension}):
+     * a pick whose name and type name no known video is refused before any byte is copied.
+     *
+     * @return the staged file, or null when there is nothing usable to stage
+     */
+    @WorkerThread
+    @Nullable
+    private static File copyLiveVideoPick(@NonNull Context app, @NonNull Uri uri) {
+        String ext = pickedVideoExtension(app, uri);
+        if (ext == null) {
+            Logger.logWarn(LOG_TAG, "The picked video's name and type name no known video: " + uri);
+            return null;
+        }
+        try (InputStream in = app.getContentResolver().openInputStream(uri)) {
+            if (in == null) return null;
+            return stagedLiveVideoPick(app.getCacheDir(), in, ext, System.currentTimeMillis());
+        } catch (IOException | RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Copying the picked live video failed", e);
+            return null;
+        }
+    }
+
+    /** The staged extension for {@code uri}: its display name's, else its type's, else null. */
+    @WorkerThread
+    @Nullable
+    private static String pickedVideoExtension(@NonNull Context app, @NonNull Uri uri) {
+        String name = null;
+        Cursor cursor = null;
+        try {
+            cursor = app.getContentResolver().query(uri,
+                new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null);
+            if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) name = cursor.getString(0);
+        } catch (RuntimeException e) {
+            Logger.logWarn(LOG_TAG, "Reading the picked video's name failed: " + e.getMessage());
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+        String type = null;
+        try {
+            type = app.getContentResolver().getType(uri);
+        } catch (RuntimeException e) {
+            Logger.logWarn(LOG_TAG, "Reading the picked video's type failed: " + e.getMessage());
+        }
+        return WallpaperPickerLogic.liveVideoExtension(name, type);
+    }
+
+    /**
+     * Streams {@code in} into a fresh {@code live-video-pick-<stamp><extension>} file in
+     * {@code dir}, in 8 KiB chunks (the copy size every other wallpaper copy here uses).
+     * Blocking: call it off the main thread.
+     *
+     * @throws IOException when {@code extension} names no known video, the stream is empty,
+     *                     or the copy fails (a partial file is deleted either way)
+     */
+    @WorkerThread
+    @NonNull
+    static File stagedLiveVideoPick(@NonNull File dir, @NonNull InputStream in,
+                                    @NonNull String extension, long stampMs) throws IOException {
+        if (!WallpaperKind.isVideoExtension(extension)) {
+            throw new IOException("Not a known video extension: " + extension);
+        }
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            throw new IOException("Cannot create " + dir);
+        }
+        long stamp = stampMs;
+        File target = new File(dir, "live-video-pick-" + stamp + extension);
+        while (target.exists()) target = new File(dir, "live-video-pick-" + (++stamp) + extension);
+        try (OutputStream out = new FileOutputStream(target, false)) {
+            byte[] buffer = new byte[8192];
+            long copied = 0;
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+                copied += read;
+            }
+            out.flush();
+            if (copied == 0) throw new IOException("The picked video is empty");
+        } catch (IOException e) {
+            //noinspection ResultOfMethodCallIgnored
+            target.delete();
+            throw e;
+        }
+        return target;
     }
 
     // --- package-private helpers ---

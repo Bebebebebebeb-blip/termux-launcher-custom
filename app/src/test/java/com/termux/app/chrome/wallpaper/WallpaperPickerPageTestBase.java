@@ -44,7 +44,8 @@ import java.util.List;
  * sets it, the current photo shows in its card, and releasing uncommitted discards the pending
  * file. A fake
  * {@link WallpaperPickerPage.Slots} stands in for {@link WallpaperSlots}, and reads run inline.
- * Native graphics, so text has real metrics.
+ * Live video stands for Home only, says whether one is set, and hands its pick to the host at
+ * once. Native graphics, so text has real metrics.
  */
 public abstract class WallpaperPickerPageTestBase {
 
@@ -61,6 +62,8 @@ public abstract class WallpaperPickerPageTestBase {
         @Nullable File keptPhoto;
         /** Every apply reports failure while set. */
         boolean fail;
+        /** Whether a live video stands stored on Home, as the real store would report. */
+        boolean liveVideo;
 
         @NonNull @Override public List<File> recents() {
             return recents;
@@ -68,6 +71,10 @@ public abstract class WallpaperPickerPageTestBase {
 
         @Override public void discardPhoto(@NonNull File photo) {
             discarded.add(photo);
+        }
+
+        @Override public boolean liveVideo() {
+            return liveVideo;
         }
 
         @NonNull @Override public WallpaperSlots.State read() {
@@ -100,10 +107,15 @@ public abstract class WallpaperPickerPageTestBase {
             this.back = back;
             calls.add("photo " + slot);
         }
+        @Override public void onPickLiveVideo(@NonNull WallpaperPickerPage.ReturnState back) {
+            this.liveVideoBack = back;
+            calls.add("video");
+        }
         @Override public void onApplied(@NonNull WallpaperSlots.Slot slot, @NonNull WallpaperSlots.Choice choice) {
             calls.add("applied " + slot);
         }
         @Nullable WallpaperPickerPage.ReturnState back;
+        @Nullable WallpaperPickerPage.ReturnState liveVideoBack;
 
         @Override public void onOpenLook() { calls.add("look"); }
         @Override public void onOpenLayout() { calls.add("layout"); }
@@ -258,6 +270,109 @@ public abstract class WallpaperPickerPageTestBase {
         // Choosing it on Home is refused.
         page.choose(WallpaperSlots.Choice.sameAsHome());
         assertFalse(page.pending(WallpaperSlots.Slot.HOME).sameAsHome);
+    }
+
+    @Test
+    public void liveVideoShowsForHomeOnly() {
+        WallpaperPickerPage page = open();
+        View root = page.root();
+        View row = page.liveVideoRow();
+        assertEquals("Home is centred: the row stands", View.VISIBLE, row.getVisibility());
+        View button = root.findViewById(R.id.wallpaper_picker_live_video);
+        assertTrue("Live video is a 48dp target", button.getHeight() >= dp(48));
+        assertEquals(mThemed.getString(R.string.wallpaper_picker_live_video_none),
+            page.liveVideoState().getText().toString());
+        assertFalse(page.liveVideoSet());
+        assertInside(root, root);
+
+        page.centre(WallpaperSlots.Slot.LOCK);
+        settle();
+        assertEquals("on Lock the row is gone", View.GONE, row.getVisibility());
+        assertInside(root, root);
+        page.centre(WallpaperSlots.Slot.HOME);
+        settle();
+        assertEquals(View.VISIBLE, row.getVisibility());
+        assertInside(root, root);
+
+        // Opened on Lock (the surface remembered the card), the row starts gone.
+        WallpaperPickerPage onLock = open(new WallpaperPickerPage.ReturnState(
+            WallpaperSlots.Slot.LOCK, mSlots.state.home, mSlots.state.lock));
+        assertEquals(WallpaperSlots.Slot.LOCK, onLock.centredSlot());
+        assertEquals(View.GONE, onLock.liveVideoRow().getVisibility());
+    }
+
+    @Test
+    public void liveVideoStateSaysWhenOneIsSetOnHome() {
+        mSlots.liveVideo = true;
+        WallpaperPickerPage page = open();
+        assertTrue(page.liveVideoSet());
+        assertEquals(mThemed.getString(R.string.wallpaper_picker_live_video_set),
+            page.liveVideoState().getText().toString());
+    }
+
+    @Test
+    public void settingAStillByDoneTakesTheVideoAway() {
+        mSlots.liveVideo = true;
+        WallpaperPickerPage page = open();
+        assertTrue(page.liveVideoSet());
+        // The video is gone from the store (a still set through Done cleared it): the reload
+        // after applying says so, as it does for a video that arrived from elsewhere.
+        mSlots.liveVideo = false;
+        page.choose(picture("still.png"));
+        assertEquals("done", commit(page));
+        assertFalse(page.liveVideoSet());
+        assertEquals(mThemed.getString(R.string.wallpaper_picker_live_video_none),
+            page.liveVideoState().getText().toString());
+    }
+
+    @Test
+    public void tappingLiveVideoHandsOffWithThePageStateToComeBackTo() {
+        WallpaperPickerPage page = open();
+        page.centre(WallpaperSlots.Slot.LOCK);
+        File lockPick = photoFile("video-lock-pending.png");
+        page.choose(WallpaperSlots.Choice.photo(lockPick));
+        page.centre(WallpaperSlots.Slot.HOME);
+        page.root().findViewById(R.id.wallpaper_picker_live_video).performClick();
+        assertEquals("video", mListener.calls.get(mListener.calls.size() - 1));
+        WallpaperPickerPage.ReturnState back = mListener.liveVideoBack;
+        assertTrue(back != null);
+        assertEquals(WallpaperSlots.Slot.HOME, back.centred);
+        assertEquals(lockPick, back.pendingLock.photoFile);
+        assertTrue("nothing applied yet: the host applies the pick", mSlots.calls.isEmpty());
+        // A hand-off close throws nothing away.
+        page.release();
+        assertTrue(mSlots.discarded.isEmpty());
+    }
+
+    @Test
+    public void tappingLiveVideoWhileLockIsCentredDoesNothing() {
+        WallpaperPickerPage page = open();
+        page.centre(WallpaperSlots.Slot.LOCK);
+        page.root().findViewById(R.id.wallpaper_picker_live_video).performClick();
+        assertTrue(mListener.calls.isEmpty());
+        assertNull(mListener.liveVideoBack);
+    }
+
+    @Test
+    public void afterALandedLiveVideoPickThePageReopensOnHomeWithItsPoster() {
+        WallpaperPickerPage page = open();
+        page.root().findViewById(R.id.wallpaper_picker_live_video).performClick();
+        WallpaperPickerPage.ReturnState back = mListener.liveVideoBack;
+        assertTrue(back != null);
+
+        // The host stored the video: Home's poster is the new stored choice, the video stands set.
+        File poster = photoFile("poster.png");
+        mSlots.state = new WallpaperSlots.State(WallpaperSlots.Choice.photo(poster), mSlots.state.lock);
+        mSlots.liveVideo = true;
+        WallpaperPickerPage again = open(new WallpaperPickerPage.ReturnState(
+            WallpaperSlots.Slot.HOME, mSlots.state.home, back.pendingLock));
+        assertEquals(WallpaperSlots.Slot.HOME, again.centredSlot());
+        assertEquals(poster, again.pending(WallpaperSlots.Slot.HOME).photoFile);
+        assertTrue(again.liveVideoSet());
+        assertEquals(mThemed.getString(R.string.wallpaper_picker_live_video_set),
+            again.liveVideoState().getText().toString());
+        assertFalse("the poster is what Home stores, and Lock was untouched",
+            again.hasPendingChanges());
     }
 
     /** Commits the page's pending choices and returns "done", "failed" or "waiting" by what ran. */

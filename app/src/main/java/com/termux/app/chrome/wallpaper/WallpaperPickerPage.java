@@ -32,6 +32,7 @@ import com.google.android.material.color.MaterialColors;
 import com.google.android.material.imageview.ShapeableImageView;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.termux.R;
+import com.termux.app.chrome.LiveWallpaperFiles;
 import com.termux.app.layouteditor.EditorM3;
 import com.termux.app.surfaces.AppearanceSurfaceController;
 import com.termux.shared.logger.Logger;
@@ -68,6 +69,12 @@ import java.util.function.Supplier;
  * previewed in its card and set only by Done. Leaving without Done discards a pending photo's
  * file.</p>
  *
+ * <p>The Live video row (Home only) is the one choice here that is not pending: a video has no
+ * crop and no still preview to confirm, so picking one applies it to Home at once through the
+ * host ({@link Listener#onPickLiveVideo}) and the page reopens on Home showing the line under
+ * the row saying a live video is set. Choosing a photo for Home and Done takes it away again,
+ * as any still set already did: the still pipeline clears the stored video.</p>
+ *
  * <p>Photos are first-class on every API level: a slot holding a photo shows it in its card, and
  * the strip holds Same as Home (Lock only) then the photos last applied, evenly spaced across the
  * row. There are no pre-made backgrounds. More settings opens the old Look page.</p>
@@ -93,6 +100,11 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
 
         /** A pending photo the page will not apply: its file goes (only a pending file ever does). */
         default void discardPhoto(@NonNull File photo) {}
+
+        /** Whether a live (video) wallpaper is set on Home: a video is stored for the slot. */
+        default boolean liveVideo() {
+            return false;
+        }
     }
 
     /** What the host does. Every call is on the main thread. */
@@ -103,6 +115,15 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
          * or with {@code back} itself when the pick or the crop was cancelled.
          */
         void onPickPhoto(@NonNull WallpaperSlots.Slot slot, @NonNull ReturnState back);
+
+        /**
+         * Live video was tapped (Home only); the page has asked to close. Run the document
+         * picker for a video and apply the pick to Home at once, then open the surface again:
+         * on a successful pick centred on Home with the stored Home choice (its poster) as
+         * pending, on a cancel or a failed pick with {@code back} itself. Unlike a photo the
+         * pick is not left pending for Done: there is no crop or preview to confirm.
+         */
+        void onPickLiveVideo(@NonNull ReturnState back);
 
         /** Apply succeeded for {@code slot}; the page stays open. Home refreshes the glass. */
         void onApplied(@NonNull WallpaperSlots.Slot slot, @NonNull WallpaperSlots.Choice choice);
@@ -177,6 +198,10 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
             @Override public void discardPhoto(@NonNull File photo) {
                 WallpaperSlots.discardPendingPhoto(activity, photo);
             }
+
+            @Override public boolean liveVideo() {
+                return LiveWallpaperFiles.currentFile(activity) != null;
+            }
         };
     }
 
@@ -237,10 +262,13 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     public static final class Loaded {
         @NonNull final WallpaperSlots.State state;
         @NonNull final List<File> recents;
+        /** Whether a live video is set on Home, as {@link Slots#liveVideo()} read it. */
+        final boolean liveVideo;
 
-        Loaded(@NonNull WallpaperSlots.State state, @NonNull List<File> recents) {
+        Loaded(@NonNull WallpaperSlots.State state, @NonNull List<File> recents, boolean liveVideo) {
             this.state = state;
             this.recents = recents;
+            this.liveVideo = liveVideo;
         }
     }
 
@@ -265,7 +293,14 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
             Logger.logStackTraceWithMessage(LOG_TAG, "Reading the recent photos failed", e);
             recents = Collections.emptyList();
         }
-        return new Loaded(state, new ArrayList<>(recents));
+        boolean liveVideo;
+        try {
+            liveVideo = slots.liveVideo();
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Reading the live video state failed", e);
+            liveVideo = false;
+        }
+        return new Loaded(state, new ArrayList<>(recents), liveVideo);
     }
 
     private static final String LOG_TAG = "WallpaperPickerPage";
@@ -299,10 +334,18 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     private final PagerSnapHelper mSnap = new PagerSnapHelper();
     private final LinearLayout mStrip;
     private final MaterialButton mPhoto;
+    /** The Live video row's container: shown on Home, gone on Lock (see applyCentred). */
+    private final View mLiveVideoRow;
+    private final MaterialButton mLiveVideo;
+    /** The one line under Live video saying whether a video is set on Home. */
+    private final TextView mLiveVideoState;
     private final View mStripCard;
     /** "Set your wallpaper here…": shown while the launcher's own wallpaper is not on screen. */
     private final View mGlassHint;
     @Nullable private Drawable mBackground;
+
+    /** Whether a live video is set on Home, from {@link #load} and every later read. */
+    private boolean mLiveVideoSet;
 
     @NonNull private WallpaperSlots.State mStored;
     /** Pending choices by {@link WallpaperSlots.Slot#ordinal()}. */
@@ -385,6 +428,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         mThumbW = WallpaperPickerLogic.thumbWidth(mThumbH, dm.widthPixels, dm.heightPixels);
 
         mStored = loaded.state;
+        mLiveVideoSet = loaded.liveVideo;
         mPending[WallpaperSlots.Slot.HOME.ordinal()] = mStored.home;
         mPending[WallpaperSlots.Slot.LOCK.ordinal()] = mStored.lock;
         if (restore != null) {
@@ -399,12 +443,17 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         mPager = mRoot.findViewById(R.id.wallpaper_picker_pager);
         mStrip = mRoot.findViewById(R.id.wallpaper_picker_strip);
         mPhoto = mRoot.findViewById(R.id.wallpaper_picker_photo);
+        mLiveVideoRow = mRoot.findViewById(R.id.wallpaper_picker_live_video_row);
+        mLiveVideo = mRoot.findViewById(R.id.wallpaper_picker_live_video);
+        mLiveVideoState = mRoot.findViewById(R.id.wallpaper_picker_live_video_state);
         mGlassHint = mRoot.findViewById(R.id.wallpaper_picker_glass_hint);
         applyGlassHint();
+        applyLiveVideoRow();
 
         // The bar (back, the Wallpaper | Look | Layout pill, Done) is the surface's shared frame:
         // Done applies what the cards hold; the page has nothing above or under them but the strip.
         mPhoto.setOnClickListener(v -> pickPhoto());
+        mLiveVideo.setOnClickListener(v -> pickLiveVideo());
 
         // The hub row: the editor's other pages, one tap each, through the same Listener doors
         // the shared pill uses. Wallpapers need no door: this page is the wallpaper page.
@@ -578,6 +627,16 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         mListener.onPickPhoto(slot, back);
     }
 
+    /** The live video for Home: the row stands on Home only, and acts on Home alone. */
+    private void pickLiveVideo() {
+        if (mBusy || mReleased) return;
+        if (mCentred != WallpaperSlots.Slot.HOME) return;
+        ReturnState back = returnState();
+        // The host closes the surface and brings it back: the pick applies at once, there.
+        mHandedOff = true;
+        mListener.onPickLiveVideo(back);
+    }
+
     /** Where the page is now, for {@link Listener#onOpenLook} and {@link Listener#onOpenLayout}. */
     @NonNull
     ReturnState returnState() {
@@ -638,8 +697,20 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
             if (mReleased || state == null) return;
             mStored = state;
             applyGlassHint();
+            mLiveVideoSet = readLiveVideoSafe();
+            applyLiveVideoRow();
             then.run();
         });
+    }
+
+    /** {@link Slots#liveVideo} read safely; the last reading stands when the read fails. */
+    private boolean readLiveVideoSafe() {
+        try {
+            return mSlots.liveVideo();
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Reading the live video state failed", e);
+            return mLiveVideoSet;
+        }
     }
 
     /**
@@ -657,6 +728,19 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     @NonNull
     View glassHint() {
         return mGlassHint;
+    }
+
+    /**
+     * The line under Live video: whether a live video is set on Home now. Follows every read
+     * of the slots, as {@link #applyGlassHint} does: a still set swaps the video out in the
+     * same reload that brings the hint back, and a video picked elsewhere shows here.
+     */
+    private void applyLiveVideoRow() {
+        if (mLiveVideoState == null) return;
+        String text = mContext.getString(mLiveVideoSet
+            ? R.string.wallpaper_picker_live_video_set
+            : R.string.wallpaper_picker_live_video_none);
+        if (!text.contentEquals(mLiveVideoState.getText())) mLiveVideoState.setText(text);
     }
 
     @NonNull
@@ -682,6 +766,10 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         if (mSameAsHomeTile != null) {
             mSameAsHomeTile.view.setVisibility(
                 WallpaperPickerLogic.showsSameAsHome(mCentred) ? View.VISIBLE : View.GONE);
+        }
+        if (mLiveVideoRow != null) {
+            int visibility = WallpaperPickerLogic.showsLiveVideo(mCentred) ? View.VISIBLE : View.GONE;
+            if (mLiveVideoRow.getVisibility() != visibility) mLiveVideoRow.setVisibility(visibility);
         }
         refreshSelection();
     }
@@ -1115,6 +1203,28 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     @VisibleForTesting
     int recentTileCount() {
         return mRecentTiles;
+    }
+
+    /** The Live video row (button and its state line), for tests. */
+    @VisibleForTesting
+    @NonNull
+    View liveVideoRow() {
+        if (mLiveVideoRow == null) throw new IllegalStateException("no live video row");
+        return mLiveVideoRow;
+    }
+
+    /** The line under Live video saying whether one is set on Home, for tests. */
+    @VisibleForTesting
+    @NonNull
+    TextView liveVideoState() {
+        if (mLiveVideoState == null) throw new IllegalStateException("no live video state");
+        return mLiveVideoState;
+    }
+
+    /** Whether the page last read a live video as set on Home, for tests. */
+    @VisibleForTesting
+    boolean liveVideoSet() {
+        return mLiveVideoSet;
     }
 
     /** {@code slot}'s preview card while it is bound, or null. */

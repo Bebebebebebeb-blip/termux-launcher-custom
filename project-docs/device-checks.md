@@ -13,6 +13,13 @@ over; an item two releases old is re-judged and dropped if nothing rides on it. 
 under twenty items; past that, the oldest are re-judged first.
 
 ## Agent
+- 2026-12-12 · branch feat/livewall-picker · On pong: Appearance › Wallpaper, Home card,
+  **Live video** picks a short H.264 video and it plays on Home at once and shows through the
+  pane glass; swiping to the Lock card and back hides and restores the row with nothing clipped
+  or jumping; a still photo set afterwards takes the video away (frosted glass back); a pick
+  the phone cannot read leaves the wallpaper alone with a "Could not use that video" toast;
+  keyboard up and down, Docked and Floating unaffected · pong over adb, with the developer's
+  go-ahead.
 - 2026-12-12 · branch feat/build-next (feat/build-all + feat/free-windows combined) · On the
   emulator or pong: `Ctrl+Alt+Shift+F` (and the palette's Free windows) switches every pane of
   the window between movable free windows and the tiled layout it had, the mode survives a
