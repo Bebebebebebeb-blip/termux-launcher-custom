@@ -2,8 +2,9 @@
 
 Status: design + contained dock-only prototype, rebased onto `feat/build-next` at
 `b7d51e4b7` as `feat/m3-expressive` (§10 records what that branch adds). Phase 0 is done
-(rebased); Phase 1's switch is done and its frost stand-down is deferred (§10); Phases 2–6
-are untouched. Written originally against `main` at `d1bfa7917`.
+(rebased); Phase 1's switch is done and its frost stand-down is deferred (§10); Phase 1b's
+Expressive shape/motion consumption is on `feat/m3-consume` (§10, site-by-site audit);
+Phases 2–6 are untouched. Written originally against `main` at `d1bfa7917`.
 
 ## Constraint (developer, overriding any "replace glass" reading)
 
@@ -497,3 +498,56 @@ m3.material.io's easing-and-duration tokens & specs (fetched 2026-12-12):
 
 Both token sets ship with predicate tests (`MaterialYouSurfaceTest`) so the values and
 the Docked/Floating split are pinned before anything consumes them.
+
+### Phase 1b (on `feat/m3-consume`): the tokens consumed, site by site
+
+Developer feedback on the switch slice: tinting the icons alone did not read as Material
+You Expressive — shapes and motion were still glass. Phase 1b consumes the tokens at the
+seams the audit below proves safe, Material-You-mode-only, with glass geometry and curves
+byte-identical on the return trip. Nothing here edits a shipped Layout radius or a shared
+`Motion` default; D5 (disabling Look controls in Material You mode) is still open and is
+*not* enacted by this slice.
+
+**Audit — every named token × every candidate site.** Shape tokens: extra-large 28dp
+(Dock/Status Floating, Keyboard), large 16dp (Canvas), 0 (Docked Dock/Status). Motion
+tokens: emphasized (0.2, 0, 0, 1), emphasized-decelerate (0.05, 0.7, 0.1, 1),
+emphasized-accelerate (0.3, 0, 0.8, 0.15), medium2 300ms, medium4 400ms, long2 500ms.
+
+| Token | Site (owner) | Verdict |
+|---|---|---|
+| Extra-large 28dp | Floating dock card — `TermuxActivity.resolveDockCapsuleCornerRadiusPx` → host `BACKGROUND` outline in `applyDockSurfaceShape` | **Consumed.** Mode-conditional floor via `MaterialYouSurface.expressiveCapsuleRadiusPx` (resolved radius raised to 28dp, larger user radius kept, half-height cap intact). Docked never reaches this resolver, so Docked-at-rest is untouched by construction; the palette's open radius reads the same resolver and rounds with the dock. |
+| Extra-large 28dp | Floating status card — `resolveStatusBarCapsuleCornerRadiusPx` | **Consumed**, same floor and cap. The content inset (`DockLayoutPolicy.statusBarContentEdgeInsetPx`) already grows by half the radius past its 26dp baseline, so 28dp moves the bottom row in 1dp dp-for-dp and nothing clips. |
+| Extra-large 28dp | Keyboard capsule — `applyInAppKeyboardHostMaterial`'s single `cornerRadiusPx` (clip, solid fill and glass background all read it) | **Consumed when the keyboard is a capsule** (Floating style or floating form), floored uncapped exactly as the existing fallback passes it to the card clip. A Docked frame-slice keyboard is not a capsule and keeps the model's corners. |
+| Extra-large 28dp | Under-pill strip / drawer plane — `UnderKeyboardBand` via `DockLayout.capsuleCornerRadiusPx` (the *second*, configured-dp radius owner) | **Deferred.** Flooring this owner means threading the mode into `DockLayout` construction, which also feeds the drawer plane's radius — a wider change than the strip is worth, and the strip's corners sit under the already-floored dock. Named here so the mismatch is a decision, not an oversight. |
+| Extra-large 28dp | Editor sheet — `AppearanceEditorPanel.paintSheet` | **Already at token in both modes.** The sheet resolves `shapeAppearanceCornerExtraLarge` (28dp) from the theme and rounds its top corners with it; a Material-You branch would set the same number. No branch added. |
+| Full shape (no dp token) | Segmented toggle + editor chips — `Widget.Termux.Button.Segment` over Material3 buttons | **Already at token in both modes.** Material3 buttons carry the full corner family; `paintSelectedSegments` paints colour only. |
+| Large 16dp | Pane canvas — `PaneShape.radiusForBounds` + `layoutCornersPx()` | **Deferred.** Pane clearance (`PaneShape.contentInsetPx`) is paid for in terminal columns and rows and the grid-centering padding is intentional; the one Floating radius also feeds `paneCornerRadiusDp`, so flooring it would put 28dp — the wrong token — on the terminal's own corners. Consuming the canvas token safely needs its own audit of transparent-terminal interaction (D2). |
+| Terminal-derived radius | Notice/toast pill — `TerminalDress.cornerRadiusPx` | **Deferred.** The pill's radius is *derived from the terminal's corners by design* (matching them was the fix for a foreign-looking capsule), and its half-height cap already expresses the full pill shape; a 28dp floor would break the match for a delta the cap mostly hides. |
+| 0 (Docked rest) | Docked dock/status/keyboard frame slice | **Untouched, by design.** No Docked rest geometry changes; radius there is pure encroachment (AGENTS.md). |
+| Emphasized / decelerate / accelerate + medium2/medium4 | Editor card raise/lower — `AppearanceEditorFrame.show/moveTo/hide` | **Consumed.** Enter takes decelerate at medium4 (400ms), leave takes accelerate at medium2 (300ms); glass keeps ENTER_MS/EXIT_MS + `Motion.settle()`. Mode is read from preferences at animator start only. |
+| Emphasized / decelerate / accelerate + medium2 | Panel + card enter/exit, sheet grow/shrink, model morph, layout-frame fade, overlay fade-out, panel exit — `SurfaceEditorController` reveal animators | **Consumed** at the sites that already owned an animator and a duration constant (PANEL_MS/MODEL_MS/LAYOUT_FADE_MS, the overlay's `SurfaceEditorMotion` time, the frame's EXIT_MS): interpolator and duration swap through `motionInterpolator` / `motionDurationMs`, so glass — Classic *and* Mist-profile durations — is returned exactly. Alpha-only row fades keep linear time (easing shapes distance, never fades); only their duration follows the mode. |
+| Emphasized set | Page-bar slide + Overview hop — `AppearanceSurfaceController` | **Deferred.** That controller has no preferences seam (its `Host` exposes none); adding one is new activity-facing surface for two cosmetic curves. The mode pill's own switch already re-times the frame and panel animators it triggers. |
+| Emphasized set | Segmented-toggle press | **Deferred.** The press/state animation is the Material library's own; there is no interpolator site of ours to swap. |
+| Emphasized set | Dock show/hide and lift — `GeometryScheduler` / keyboard geometry | **Deferred.** There is no animator to re-curve: lift is one coalesced layout pass per frame, and re-curving it would add per-frame layout work for a curve nobody sees as a curve. |
+| Emphasized set | Keyboard reveal — `KeyboardGeometryChoreographer` gate | **Deferred, fail-safe untouched.** The reveal is a visibility gate (3 blocked frames / 160ms backstop / null-gate-view), not an animation — it has no interpolator or duration to swap, and inventing a fade at the gated reveal is exactly the new-animation risk the gate exists to avoid. |
+| Emphasized set | Page slides — `PaneWallLayout` spring settle, `PlaceChromeTravel` fraction | **Deferred.** Finger- and fling-coupled physics drives these fractions; the interpolator is the physics, and swapping it would change settle behaviour under the finger, not just its feel. |
+| Long2 500ms | — | **Deferred.** No existing large-area transition wants 500ms; stretching one to fit the token would be inventing a duration, not consuming one. The token stays named for the first site that earns it. |
+
+Reverse state: every consumption above reads the mode at build/animator-start time and
+returns the glass value in glass mode — the capsule helper is pinned sample-for-sample
+against the resolvers' old `min(resolved, height/2)` arithmetic, and the motion helpers
+against `Motion.settle()` and the caller's own duration, in `MaterialYouSurfaceTest`
+(interpolator sampling under `@GraphicsMode(NATIVE)`; the 28dp status inset pinned in
+`StatusBarContentEdgeInsetTest`). Panel height and layout XML are untouched, so the
+panel-fit subclasses' heights do not move. Device verification (Floating radius and
+keyboard capsule visible, emphasized feel, keyboard up/down, back-to-glass exact, Docked
+still square) is owed in `project-docs/device-checks.md`.
+
+Performance (reasoned, owes a pong check per `docs/agents/performance.md`): a radius is a
+float in an already-drawn outline — no retained pixels, no new store, no budget touched;
+the arc segment count is unchanged in kind. Interpolator/duration swaps allocate one
+`PathInterpolator` at animator start, where `Motion.settle()` already allocated one per
+call today. Material You reveals run 300–400ms instead of 200–260ms: the same existing
+animators draw the same per-frame work for ~1.5× the frames of a reveal that still ends —
+nothing loops, nothing draws at rest, and no layout is requested per frame (the panel
+height animator already travels by translation only).

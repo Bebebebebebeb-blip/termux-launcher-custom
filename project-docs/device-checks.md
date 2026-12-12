@@ -61,6 +61,13 @@ under twenty items; past that, the oldest are re-judged first.
   palette; flip back to Liquid glass and the original icons return (the themed-icons
   preference decides again); change the wallpaper palette with Material You on and the tint
   follows without a restart · emulator or pong over adb, with the developer's go-ahead.
+  Phase 1b (`feat/m3-consume`) adds, same route: with Material You on and the dock set to
+  **Floating**, the dock and status cards stand noticeably rounder than in Liquid glass and
+  a floating (capsule) keyboard rounds with them, keyboard up and down; Docked stays square
+  at rest in both modes; opening and closing the Appearance editor feels emphasized —
+  quicker off the line, softer landing — and flipping back to Liquid glass restores the
+  previous corner roundness and motion exactly. Screenshot checks need the developer
+  warned first · emulator or pong over adb, with the developer's go-ahead.
 - 2026-12-12 · branch feat/free-move · In free windows on the emulator or pong: drag each free
   window by its top strip (anywhere along it, not only the top-leading corner) and by the
   centred pill, resize by the bottom-trailing corner, tap the pill and press its expanded
