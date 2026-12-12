@@ -5873,15 +5873,16 @@ public class TerminalPaneController {
 
     /**
      * Chrome around one floating pane: a transparent top handle row holding a floating pill
-     * (tap = expand into action buttons), a top-leading corner it is moved from and a
-     * bottom-trailing corner it is resized from. The panel surface starts at the terminal's top
-     * edge, so nothing extends under the pill.
+     * (tap = expand into action buttons) and a bottom-trailing corner it is resized from. The
+     * panel surface starts at the terminal's top edge, so nothing extends under the pill.
      *
-     * <p>The whole handle row used to move the float. It moves from its top-leading corner now,
-     * like every other frame on the wall, and the pill keeps only the tap that opens its actions
-     * — an affordance that is drawn has to answer, so the pill is still touchable where it is
-     * drawn. Move and resize deliberately never start from the terminal content itself —
-     * long-press plus drag there is mouse-drag reporting
+     * <p>Any touch in the handle row moves the float, the pill included: it is the strip a
+     * finger finds first, and a pill that swallows a drag without ever moving the window reads
+     * as a broken window. A press in the row that never travels past the slop is a tap, and
+     * still toggles the pill on the lift. The exceptions keep their own presses: an expanded
+     * pill's action buttons, which both touch paths check before the row, and resize, which
+     * stays on its corner. Move and resize deliberately never start from the terminal content
+     * itself — long-press plus drag there is mouse-drag reporting
      * (TerminalView.armTouchMouseDragFromLongPress) and must keep reaching the shell — so only
      * these chrome regions ever intercept.
      */
@@ -5890,8 +5891,6 @@ public class TerminalPaneController {
         private static final int DRAG_NONE = 0;
         private static final int DRAG_MOVE = 1;
         private static final int DRAG_RESIZE = 2;
-        /** The pill: it takes the touch so the terminal does not, but the float never moves. */
-        private static final int DRAG_PILL = 3;
 
         private static final int PILL_ACTION_NONE = 0;
         private static final int PILL_ACTION_CLOSE = 1;
@@ -5996,11 +5995,6 @@ public class TerminalPaneController {
                         }
                         return true;
                     }
-                    if (mDragMode == DRAG_PILL) {
-                        if (Math.hypot(event.getRawX() - mDownRawX, event.getRawY() - mDownRawY)
-                                > dp(6)) mDragMoved = true;
-                        return true;
-                    }
                     if (mDragMode == DRAG_NONE || mDownFrac == null) return false;
                     float hostWidth = mHostView.getWidth();
                     float hostHeight = mHostView.getHeight();
@@ -6042,7 +6036,7 @@ public class TerminalPaneController {
                         else invalidate();
                         return true;
                     }
-                    if ((mDragMode == DRAG_MOVE || mDragMode == DRAG_PILL) && !mDragMoved)
+                    if (mDragMode == DRAG_MOVE && !mDragMoved)
                         togglePill();
                     endDrag();
                     return true;
@@ -6063,10 +6057,6 @@ public class TerminalPaneController {
             mDownRawX = event.getRawX();
             mDownRawY = event.getRawY();
             mDragMoved = false;
-            if (mDragMode == DRAG_PILL) {
-                getParent().requestDisallowInterceptTouchEvent(true);
-                return;
-            }
             // Seed from what is on screen when the float is currently clamped, so a drag that
             // starts while the host is short does not teleport back to the remembered shape. The
             // MOVE branch still writes floatFrac: a deliberate gesture IS new intent.
@@ -6146,19 +6136,17 @@ public class TerminalPaneController {
         private final PausedDragHold mResizeDrag = new PausedDragHold();
 
         /**
-         * Resize from the bottom-trailing corner, move from the top-leading one, and the pill in
-         * between keeps its own tap. Everything else on the float is the terminal's.
+         * Resize from the bottom-trailing corner, move from anywhere in the top handle row —
+         * the pill sits in that row and drags with it, its tap handled on the lift. Everything
+         * else on the float is the terminal's. Both touch paths check the expanded pill's
+         * action buttons before this, so a button press never arrives here as a move.
          */
         private int dragModeAt(float x, float y) {
             float grip = dp(FLOAT_GRIP_DP);
             boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
             if (y >= getHeight() - grip
                 && (rtl ? x <= grip : x >= getWidth() - grip)) return DRAG_RESIZE;
-            if (y <= grip && (rtl ? x >= getWidth() - grip : x <= grip)) return DRAG_MOVE;
-            RectF pill = pillRect();
-            pill.inset(-dp(8), -dp(6));
-            pill.top = 0f;
-            if (pill.contains(x, y)) return DRAG_PILL;
+            if (y <= dp(FLOAT_HANDLE_DP)) return DRAG_MOVE;
             return DRAG_NONE;
         }
 
@@ -6190,7 +6178,7 @@ public class TerminalPaneController {
                 canvas.drawRoundRect(pill, radius, radius, mChromePaint);
             }
             if (mDragMode == DRAG_MOVE) {
-                // The corner under the finger, marked for as long as the finger is on it.
+                // The move corner, marked for as long as a handle-row drag is under way.
                 mChromeScratch.set(0f, 0f, getWidth(), getHeight());
                 mBracket.draw(canvas, CornerZones.corner(true, true,
                         getLayoutDirection() == LAYOUT_DIRECTION_RTL), mChromeScratch,

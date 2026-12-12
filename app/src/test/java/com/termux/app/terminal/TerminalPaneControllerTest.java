@@ -6,6 +6,8 @@ import android.graphics.RectF;
 import android.content.Context;
 import android.os.Bundle;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
+import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
@@ -1627,6 +1629,248 @@ public class TerminalPaneControllerTest {
         assertTrue(TerminalPaneController.pillBackdropAlpha(true, false) > 0);
         assertTrue(TerminalPaneController.pillBackdropAlpha(true, true)
             >= TerminalPaneController.pillBackdropAlpha(true, false));
+    }
+
+    // --- Free-window dragging: the whole handle row moves the float, pill included ---
+
+    /**
+     * The middle of the handle row is neither the old top-leading corner square nor the pill,
+     * and used to fall through to the terminal: a drag from there moved nothing. It is the
+     * strip a finger finds first, so it moves the float now, at the same raw-coordinate delta
+     * the corner always used — through the intercept path and through onTouchEvent alike (the
+     * second gesture lands straight on the container, as a DOWN in the childless strip can).
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void freeWindowDrag_fromTheMiddleOfTheHandleRow_movesTheFloat() {
+        FloatDragFixture fixture = freeWindowDragFixture();
+        float dp = fixture.density();
+        float stripX = fixture.container.getWidth() * .25f;
+        float stripY = 13f * dp;
+        RectF before = new RectF(fixture.leaf.floatFrac);
+
+        dispatchToFloat(fixture, MotionEvent.ACTION_DOWN, stripX, stripY);
+        dispatchToFloat(fixture, MotionEvent.ACTION_MOVE,
+            stripX + 60f * dp, stripY + 40f * dp);
+        dispatchToFloat(fixture, MotionEvent.ACTION_UP,
+            stripX + 60f * dp, stripY + 40f * dp);
+
+        assertEquals(before.left + 60f * dp / fixture.host.getWidth(),
+            fixture.leaf.floatFrac.left, .001f);
+        assertEquals(before.top + 40f * dp / fixture.host.getHeight(),
+            fixture.leaf.floatFrac.top, .001f);
+        assertEquals(before.width(), fixture.leaf.floatFrac.width(), .001f);
+        assertEquals(before.height(), fixture.leaf.floatFrac.height(), .001f);
+
+        before = new RectF(fixture.leaf.floatFrac);
+        touchFloat(fixture, MotionEvent.ACTION_DOWN, stripX, stripY);
+        touchFloat(fixture, MotionEvent.ACTION_MOVE,
+            stripX - 60f * dp, stripY + 40f * dp);
+        touchFloat(fixture, MotionEvent.ACTION_UP,
+            stripX - 60f * dp, stripY + 40f * dp);
+
+        assertEquals(before.left - 60f * dp / fixture.host.getWidth(),
+            fixture.leaf.floatFrac.left, .001f);
+        assertEquals(before.top + 40f * dp / fixture.host.getHeight(),
+            fixture.leaf.floatFrac.top, .001f);
+        assertEquals(before.width(), fixture.leaf.floatFrac.width(), .001f);
+        assertEquals(before.height(), fixture.leaf.floatFrac.height(), .001f);
+    }
+
+    /**
+     * The collapsed pill used to take the touch and never move the float, however far the
+     * finger travelled. It sits in the handle row now, so dragging it drags the window —
+     * and the lift after a drag does not also toggle the pill open.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void freeWindowDrag_fromTheCollapsedPill_movesTheFloat() {
+        FloatDragFixture fixture = freeWindowDragFixture();
+        float dp = fixture.density();
+        float pillX = fixture.container.getWidth() / 2f;
+        float pillY = 13f * dp;
+        RectF before = new RectF(fixture.leaf.floatFrac);
+
+        dispatchToFloat(fixture, MotionEvent.ACTION_DOWN, pillX, pillY);
+        dispatchToFloat(fixture, MotionEvent.ACTION_MOVE,
+            pillX + 60f * dp, pillY + 40f * dp);
+        dispatchToFloat(fixture, MotionEvent.ACTION_UP,
+            pillX + 60f * dp, pillY + 40f * dp);
+
+        assertEquals(before.left + 60f * dp / fixture.host.getWidth(),
+            fixture.leaf.floatFrac.left, .001f);
+        assertEquals(before.top + 40f * dp / fixture.host.getHeight(),
+            fixture.leaf.floatFrac.top, .001f);
+        assertEquals(before.width(), fixture.leaf.floatFrac.width(), .001f);
+        assertEquals(before.height(), fixture.leaf.floatFrac.height(), .001f);
+        assertFalse("a drag is not a tap: the pill stays collapsed",
+            pillExpanded(fixture));
+    }
+
+    /** A pill tap that never travels past the slop still opens its actions on the lift. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void freeWindowTap_onThePill_stillTogglesItsActions() {
+        FloatDragFixture fixture = freeWindowDragFixture();
+        RectF before = new RectF(fixture.leaf.floatFrac);
+        tapPill(fixture);
+
+        assertTrue("the tap expands the pill", pillExpanded(fixture));
+        assertEquals("and the tap did not nudge the float", before, fixture.leaf.floatFrac);
+    }
+
+    /**
+     * Once expanded, the pill's buttons keep their own presses: both touch paths check them
+     * before the handle row, so pressing and dragging off a button neither moves the float
+     * nor fires the button.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void freeWindowDrag_expandedPillButtonPress_neverMovesTheFloat() {
+        FloatDragFixture fixture = freeWindowDragFixture();
+        tapPill(fixture);
+        assertTrue(pillExpanded(fixture));
+        float dp = fixture.density();
+        // The dock slot: the first 44dp button of the expanded pill, centred on the pill's row.
+        float buttonX = fixture.container.getWidth() / 2f - 22f * dp;
+        float buttonY = 13f * dp;
+        RectF before = new RectF(fixture.leaf.floatFrac);
+
+        dispatchToFloat(fixture, MotionEvent.ACTION_DOWN, buttonX, buttonY);
+        dispatchToFloat(fixture, MotionEvent.ACTION_MOVE,
+            buttonX + 60f * dp, buttonY + 30f * dp);
+        dispatchToFloat(fixture, MotionEvent.ACTION_UP,
+            buttonX + 60f * dp, buttonY + 30f * dp);
+
+        assertEquals("a button press that travels off the button moves nothing",
+            before, fixture.leaf.floatFrac);
+        assertTrue("and fires nothing: the leaf is still a float",
+            fixture.window.floating.contains(fixture.leaf));
+    }
+
+    /** The bottom-trailing corner still resizes, exactly as it did before the row moved. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void freeWindowDrag_bottomTrailingCorner_stillResizes() {
+        FloatDragFixture fixture = freeWindowDragFixture();
+        float dp = fixture.density();
+        float cornerX = fixture.container.getWidth() - 4f * dp;
+        float cornerY = fixture.container.getHeight() - 4f * dp;
+        RectF before = new RectF(fixture.leaf.floatFrac);
+
+        dispatchToFloat(fixture, MotionEvent.ACTION_DOWN, cornerX, cornerY);
+        dispatchToFloat(fixture, MotionEvent.ACTION_MOVE,
+            cornerX + 30f * dp, cornerY + 30f * dp);
+        dispatchToFloat(fixture, MotionEvent.ACTION_UP,
+            cornerX + 30f * dp, cornerY + 30f * dp);
+
+        assertEquals(before.left, fixture.leaf.floatFrac.left, .001f);
+        assertEquals(before.top, fixture.leaf.floatFrac.top, .001f);
+        assertEquals(before.right + 30f * dp / fixture.host.getWidth(),
+            fixture.leaf.floatFrac.right, .001f);
+        assertEquals(before.bottom + 30f * dp / fixture.host.getHeight(),
+            fixture.leaf.floatFrac.bottom, .001f);
+    }
+
+    /**
+     * Below the 26dp handle row is the terminal's own ground — selection, scrolling and taps
+     * there must reach it untouched, so a drag from there never moves the float.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void freeWindowDrag_belowTheHandleRow_leavesTheFloatAlone() {
+        FloatDragFixture fixture = freeWindowDragFixture();
+        float dp = fixture.density();
+        float contentX = fixture.container.getWidth() * .25f;
+        float contentY = 33f * dp;
+        RectF before = new RectF(fixture.leaf.floatFrac);
+
+        dispatchToFloat(fixture, MotionEvent.ACTION_DOWN, contentX, contentY);
+        dispatchToFloat(fixture, MotionEvent.ACTION_MOVE,
+            contentX + 60f * dp, contentY + 40f * dp);
+        dispatchToFloat(fixture, MotionEvent.ACTION_UP,
+            contentX + 60f * dp, contentY + 40f * dp);
+
+        assertEquals("the terminal keeps the gesture, the float keeps its bounds",
+            before, fixture.leaf.floatFrac);
+    }
+
+    /** One free window on a laid-out host, with its float container and its leaf in hand. */
+    private static FloatDragFixture freeWindowDragFixture() {
+        FrameLayout host = new FrameLayout(RuntimeEnvironment.getApplication());
+        TerminalPaneController controller = newSplittingController(host);
+        layoutHost(host, 600, 1000);
+        TerminalPaneController.Window window = controller.newWindow(terminal());
+        controller.showWindow(window);
+        window.active.floatFrac = new RectF(.2f, .2f, .7f, .7f);
+        assertTrue(controller.toggleFreeWindows());
+        layoutHost(host, 600, 1000);
+        TerminalPaneController.Leaf leaf = window.floating.get(0);
+        Map<TerminalPaneController.Leaf, ?> containers =
+            ReflectionHelpers.getField(controller, "mFloatContainers");
+        View container = (View) containers.get(leaf);
+        assertNotNull("the float's container", container);
+        assertTrue("the float has real bounds to drag in",
+            container.getWidth() > 0 && container.getHeight() > 0);
+        return new FloatDragFixture(controller, host, window, leaf, container);
+    }
+
+    /** A tap on the collapsed pill: down and up in the same place, no travel. */
+    private static void tapPill(@NonNull FloatDragFixture fixture) {
+        float pillX = fixture.container.getWidth() / 2f;
+        float pillY = 13f * fixture.density();
+        dispatchToFloat(fixture, MotionEvent.ACTION_DOWN, pillX, pillY);
+        dispatchToFloat(fixture, MotionEvent.ACTION_UP, pillX, pillY);
+    }
+
+    private static boolean pillExpanded(@NonNull FloatDragFixture fixture) {
+        return ReflectionHelpers.getField(fixture.container, "mPillExpanded");
+    }
+
+    /** Dispatch through the container, so its intercept and its child see the gesture first. */
+    private static void dispatchToFloat(@NonNull FloatDragFixture fixture, int action,
+                                        float x, float y) {
+        MotionEvent event = MotionEvent.obtain(0L, 0L, action, x, y, 0);
+        try {
+            fixture.container.dispatchTouchEvent(event);
+        } finally {
+            event.recycle();
+        }
+    }
+
+    /** Hand the event straight to the container's own touch handling, no intercept in front. */
+    private static void touchFloat(@NonNull FloatDragFixture fixture, int action,
+                                   float x, float y) {
+        MotionEvent event = MotionEvent.obtain(0L, 0L, action, x, y, 0);
+        try {
+            fixture.container.onTouchEvent(event);
+        } finally {
+            event.recycle();
+        }
+    }
+
+    private static final class FloatDragFixture {
+        final TerminalPaneController controller;
+        final FrameLayout host;
+        final TerminalPaneController.Window window;
+        final TerminalPaneController.Leaf leaf;
+        final View container;
+
+        FloatDragFixture(@NonNull TerminalPaneController controller,
+                         @NonNull FrameLayout host,
+                         @NonNull TerminalPaneController.Window window,
+                         @NonNull TerminalPaneController.Leaf leaf,
+                         @NonNull View container) {
+            this.controller = controller;
+            this.host = host;
+            this.window = window;
+            this.leaf = leaf;
+            this.container = container;
+        }
+
+        float density() {
+            return container.getResources().getDisplayMetrics().density;
+        }
     }
 
     @Test

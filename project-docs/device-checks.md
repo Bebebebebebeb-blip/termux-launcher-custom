@@ -13,6 +13,14 @@ over; an item two releases old is re-judged and dropped if nothing rides on it. 
 under twenty items; past that, the oldest are re-judged first.
 
 ## Agent
+- 2026-12-12 · branch feat/free-move · In free windows on the emulator or pong: drag each free
+  window by its top strip (anywhere along it, not only the top-leading corner) and by the
+  centred pill, resize by the bottom-trailing corner, tap the pill and press its expanded
+  buttons, and tap, scroll and long-press on the terminal text below the strip, with the
+  keyboard up and down · passes when strip and pill drags move the window, a pill drag does
+  not pop its actions open on the lift, a plain pill tap still opens them, a button press acts
+  as before without the window having moved first, the corner still resizes, and nothing below
+  the strip is swallowed · emulator or pong over adb, with the developer's go-ahead.
 - 2026-12-12 · branch feat/livewall-picker · On pong: Appearance › Wallpaper, Home card,
   **Live video** picks a short H.264 video and it plays on Home at once and shows through the
   pane glass; swiping to the Lock card and back hides and restores the row with nothing clipped
