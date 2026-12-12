@@ -2236,14 +2236,48 @@ public class TerminalPaneControllerTest {
         return ReflectionHelpers.getField(frame, "mRequestedRadiusPx");
     }
 
-    /** Glass on, with one tunable: the radius, which is the pane's shape. */
+    /**
+     * Pane dim reaches a free window's slab exactly as a tiled pane's: a float reuses the
+     * pane frame it was tiled in, and the shared dress pass iterates those frames wherever
+     * they are parked, so the slider darkens only the window slabs in free-window mode —
+     * and 0 leaves a float with no veil over live video.
+     */
+    @Test
+    public void paneDimReachesAFreeWindowsSlab() {
+        PaneFixture fixture = fourPaneFixture();
+        fixture.controller.setSurfaceStyle(new FakePaneSurfaceStyle(12f, 88));
+        fixture.controller.setFreeWindowsEnabled(true);
+        assertTrue(fixture.controller.isActiveWindowFree());
+
+        Map<TerminalSession, PaneContentFrame> frames =
+            ReflectionHelpers.getField(fixture.controller, "mPaneFrames");
+        PaneGlassBackdropView glass = frames.get(fixture.sessions.get(2))
+            .findViewById(com.termux.R.id.terminal_pane_glass);
+        assertNotNull(glass);
+        assertEquals(88, glass.paneDimAlpha());
+
+        // The slider's path: a new style answer, re-dressed through the shared pass.
+        fixture.controller.setSurfaceStyle(new FakePaneSurfaceStyle(12f, 255));
+        assertEquals("the strongest dim reaches the float", 255, glass.paneDimAlpha());
+        fixture.controller.setSurfaceStyle(new FakePaneSurfaceStyle(12f, 0));
+        assertEquals("and 0 takes the float's veil away", 0, glass.paneDimAlpha());
+    }
+
+    /** Glass on, with tunables: the radius, which is the pane's shape, and the Pane dim. */
     private static final class FakePaneSurfaceStyle implements PaneSurfaceStyle {
         private final float radiusPx;
+        private final int dimAlpha;
 
         FakePaneSurfaceStyle(float radiusPx) {
-            this.radiusPx = radiusPx;
+            this(radiusPx, PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA);
         }
 
+        FakePaneSurfaceStyle(float radiusPx, int dimAlpha) {
+            this.radiusPx = radiusPx;
+            this.dimAlpha = dimAlpha;
+        }
+
+        @Override public int paneGlassDimAlpha() { return dimAlpha; }
         @Override public boolean isPaneGlassActive() { return true; }
         @Override public android.graphics.Bitmap paneGlassBlurFrame() { return null; }
         @Override public android.graphics.Rect paneGlassBlurFrameRect() {

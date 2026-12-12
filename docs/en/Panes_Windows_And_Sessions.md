@@ -140,6 +140,10 @@ Behind the floating windows you see your Home screen instead of the wallpaper al
 widgets are there in the gaps between the windows, and a tap on one reaches it, exactly as it
 does on Home. Arrange the windows as you like and the desktop stays put behind them. Your
 widgets are not dimmed for this — only the window panes themselves carry their usual shading.
+This holds even if you have switched the Widgets page off: the page is then gone as a place
+to swipe to, but the desktop still stands behind the windows. In the terminal-only mode
+there is no Home screen to stand there, so the windows float over the wallpaper as they do
+anywhere else.
 While free windows are on, swiping to another place is paused until you turn them off; the
 keyboard swipe on the bottom border still works as always. A single floating pane and the
 scratchpad are unchanged: they float over the tiled window, with the terminal behind them as
