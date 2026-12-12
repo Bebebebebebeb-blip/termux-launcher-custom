@@ -55,8 +55,10 @@ import com.termux.view.TerminalView;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Owns the recursive split-pane layout, organised as tmux-style <b>windows</b>.
@@ -118,6 +120,9 @@ public class TerminalPaneController {
     private static final String STATE_WINDOW_FLOATS = "floats";
     private static final String STATE_WINDOW_FOCUS_SHARE_H = "focus_share_h";
     private static final String STATE_WINDOW_FOCUS_SHARE_V = "focus_share_v";
+    private static final String STATE_WINDOW_FREE_SNAPSHOT = "free_snapshot";
+    private static final String STATE_WINDOW_FREE_LAYOUT = "free_layout";
+    private static final String STATE_WINDOW_FREE_ACTIVE = "free_active";
     private static final String STATE_FLOAT_LEFT = "float_left";
     private static final String STATE_FLOAT_TOP = "float_top";
     private static final String STATE_FLOAT_WIDTH = "float_width";
@@ -200,6 +205,8 @@ public class TerminalPaneController {
         default void openSettings() {}
         /** The corner tab turned automatic tiling (and focus growth with it) on or off; the host keeps both settings. */
         default void onAutoTilingChanged(boolean enabled) {}
+        /** The free-windows mode switched; the host persists it and says so. */
+        default void onFreeWindowsChanged(boolean enabled) {}
         /** Whether the terminal place is in minimal mode, which the corner tab's glyph shows. */
         default boolean isMinimalMode() { return false; }
         /** Whether the terminal place's pixels can be on screen (false while Widgets or Display rests in front). */
@@ -294,10 +301,24 @@ public class TerminalPaneController {
         @Nullable String name;
         /**
          * Panes detached from the tiled tree into freely positioned floats. List order is z-order
-         * (last on top). A float always coexists with a non-empty tiled tree: the last tiled pane
-         * can never float, and a dying tiled root promotes a float back into the tree.
+         * (last on top). A float normally coexists with a non-empty tiled tree — the last tiled
+         * pane can never float, and a dying tiled root promotes a float back into the tree — with
+         * one exception: a window in free-window mode, whose every pane floats and whose root is
+         * null while {@link #freeSnapshot} holds its tiled tree aside.
          */
         final List<Leaf> floating = new ArrayList<>();
+        /**
+         * The tiled tree this window had when it entered free-window mode, kept as a snapshot of
+         * fresh splits sharing the panes' leaves, or null while the window is tiled. Its presence
+         * is what makes the window free (see {@link FreeWindowPolicy#reconcile}); returning to
+         * tiled rebuilds the tree from it, so the geometry the user had is the geometry they get
+         * back. While free, {@link #root} is null and every pane lives in {@link #floating}.
+         */
+        @Nullable Node freeSnapshot;
+        /** The retained layout set aside on entering free mode, restored on leaving it. */
+        @Nullable String freeSavedLayoutPolicy;
+        /** The focused pane on entering free mode, refocused on leaving it when it survived. */
+        @Nullable Leaf freeSavedActive;
         /**
          * The share a focused pane grows to along each axis, learned from the last divider the
          * user dragged in this window; 0 until then, meaning {@link #FOCUS_GROW_SHARE}.
@@ -691,6 +712,206 @@ public class TerminalPaneController {
         return mFocusGrowEnabled;
     }
 
+    // --- Free-window mode ---
+    //
+    // The mode is global and persisted by the host; each window converts lazily, when it is
+    // toggled while on screen or next shown. A window is free exactly while it carries the
+    // snapshot of its tiled tree (Window.freeSnapshot), which is also the state reconcile()
+    // reads, so a window can never be half-converted. Entering free mode floats every tiled pane
+    // through the same machinery pane.toggle_float uses; leaving it rebuilds the snapshot's tree
+    // around whichever panes survived and docks the rest. No session is ever created or killed by
+    // a conversion: only the arrangement changes.
+
+    /** Whether panes open and arrange as free windows rather than tiles. Off is today's behaviour. */
+    private boolean mFreeWindowsEnabled;
+
+    public boolean isFreeWindowsEnabled() {
+        return mFreeWindowsEnabled;
+    }
+
+    /** Whether {@code window} is currently arranged as free windows (its tiled tree is set aside). */
+    public boolean isWindowFree(@Nullable Window window) {
+        return window != null && window.freeSnapshot != null;
+    }
+
+    /**
+     * Adopt the persisted mode, e.g. at start-up. Converts the window on screen now and leaves
+     * the rest to {@link #showWindow}; fires no {@link Host#onFreeWindowsChanged}, because the
+     * host is the one calling this with the value it already persisted.
+     */
+    public void setFreeWindowsEnabled(boolean enabled) {
+        mFreeWindowsEnabled = enabled;
+        if (mActiveWindow != null && reconcileWindowMode(mActiveWindow)) {
+            render();
+            mHost.onTreesChanged();
+        }
+    }
+
+    /**
+     * Switch between tiled and free arrangement for the window on screen (and, by lazily
+     * converting on show, for every window after it). The host persists the new mode through
+     * {@link Host#onFreeWindowsChanged}; that callback also fires with no window on screen, where
+     * the switch simply applies to the next window shown. Returns the mode now in effect.
+     */
+    public boolean toggleFreeWindows() {
+        boolean enable = !mFreeWindowsEnabled;
+        mFreeWindowsEnabled = enable;
+        boolean changed = mActiveWindow != null && reconcileWindowMode(mActiveWindow);
+        if (changed) render();
+        mHost.onFreeWindowsChanged(enable);
+        if (changed) mHost.onTreesChanged();
+        return enable;
+    }
+
+    /**
+     * Bring {@code window} in line with the current mode. Returns whether its arrangement changed,
+     * so the caller knows whether a render is owed. Only ever called on the window being shown or
+     * toggled; other windows convert when they are next shown.
+     */
+    private boolean reconcileWindowMode(@NonNull Window window) {
+        FreeWindowPolicy.Mode mode = mFreeWindowsEnabled
+            ? FreeWindowPolicy.Mode.FREE : FreeWindowPolicy.Mode.TILED;
+        switch (FreeWindowPolicy.reconcile(mode, isWindowFree(window), allLeavesOf(window).size())) {
+            case ENTER_FREE:
+                enterFreeWindow(window);
+                return true;
+            case EXIT_FREE:
+                exitFreeWindow(window);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Float every tiled pane of {@code window}, keeping its split tree as a snapshot to rebuild
+     * from. Panes that already float keep the bounds the user gave them; freshly freed panes
+     * cascade (see {@link FreeWindowPolicy#cascadeFrac}), the focused pane last so it lands on top.
+     */
+    private void enterFreeWindow(@NonNull Window window) {
+        Node root = window.root;
+        if (root == null) return; // Only floats: already free-standing, nothing to set aside.
+        List<Leaf> tiled = leavesOf(root);
+        window.freeSnapshot = copyTree(root);
+        window.freeSavedLayoutPolicy = window.layoutPolicy;
+        window.freeSavedActive = window.active;
+        window.layoutPolicy = null;
+        if (window == mActiveWindow) mMaximizedLeaf = null;
+        Leaf active = window.active;
+        for (Leaf leaf : tiled) {
+            if (leaf != active) floatLeafForFreeMode(window, leaf);
+        }
+        if (active != null && tiled.contains(active)) floatLeafForFreeMode(window, active);
+        window.root = null;
+    }
+
+    /** Detach one tiled pane into the floats for free mode, cascading it beside its siblings. */
+    private void floatLeafForFreeMode(@NonNull Window window, @NonNull Leaf leaf) {
+        leaf.parent = null;
+        leaf.appliedFloatFrac = null;
+        if (leaf.floatFrac == null) {
+            float[] frac = FreeWindowPolicy.cascadeFrac(window.floating.size());
+            leaf.floatFrac = new RectF(frac[0], frac[1], frac[0] + frac[2], frac[1] + frac[3]);
+        }
+        if (!window.floating.contains(leaf)) window.floating.add(leaf);
+    }
+
+    /**
+     * Rebuild {@code window}'s tiled tree from the snapshot taken on entering free mode. Splits
+     * whose pane died while free collapse away; panes created while free (and any that floated
+     * before it) dock back afterwards, so every surviving shell ends up tiled exactly once. The
+     * saved layout policy and focused pane return with the tree; anything unrecoverable falls
+     * back to docking what is left rather than stranding a pane.
+     */
+    private void exitFreeWindow(@NonNull Window window) {
+        Node snapshot = window.freeSnapshot;
+        String savedPolicy = window.freeSavedLayoutPolicy;
+        Leaf savedActive = window.freeSavedActive;
+        window.freeSnapshot = null;
+        window.freeSavedLayoutPolicy = null;
+        window.freeSavedActive = null;
+
+        Set<Leaf> live = new HashSet<>(allLeavesOf(window));
+        Node rebuilt = snapshot == null ? null : rebuildFromSnapshot(snapshot, live);
+        window.root = rebuilt;
+        if (rebuilt != null) {
+            rebuilt.parent = null;
+            for (Leaf leaf : leavesOf(rebuilt)) {
+                window.floating.remove(leaf);
+                leaf.floatFrac = null;
+                leaf.appliedFloatFrac = null;
+                removeFloatContainer(leaf);
+            }
+        }
+        // Restored before docking so a dwindle-managed window docks by its own rule; a retained
+        // layout re-tiles around each docked pane as it always does.
+        window.layoutPolicy = savedPolicy;
+        List<Leaf> remaining = new ArrayList<>(window.floating);
+        for (Leaf leaf : remaining) {
+            if (isScratchpadLeaf(leaf)) continue; // The scratchpad stays floating, as before.
+            dockLeaf(window, leaf);
+        }
+        if (window.root != null && savedActive != null
+            && findLeafIn(window.root, savedActive.session) == savedActive) {
+            window.active = savedActive;
+        } else if (window.root != null) {
+            window.active = firstLeaf(window.root);
+        } else {
+            window.active = window.floating.isEmpty()
+                ? null : window.floating.get(window.floating.size() - 1);
+        }
+        if (window == mActiveWindow) {
+            mMaximizedLeaf = null;
+            if (LAYOUT_STACK.equals(window.layoutPolicy) && window.active != null) {
+                mMaximizedLeaf = window.active;
+            }
+        }
+    }
+
+    /**
+     * A copy of {@code node}'s tree with fresh splits sharing the live leaves, for the free-mode
+     * snapshot. Leaf parents are deliberately not rewritten: a leaf's parent still belongs to the
+     * live tree until the pane is detached, and pointing it at a snapshot split would corrupt the
+     * tree being replaced. {@link #rebuildFromSnapshot} writes proper parents when it rebuilds.
+     */
+    @Nullable
+    private Node copyTree(@Nullable Node node) {
+        if (node == null || node instanceof Leaf) return node;
+        Split source = (Split) node;
+        Split copy = new Split();
+        copy.orientation = source.orientation;
+        copy.weightA = source.weightA;
+        copy.weightB = source.weightB;
+        copy.a = copyTree(source.a);
+        copy.b = copyTree(source.b);
+        if (copy.a instanceof Split) copy.a.parent = copy;
+        if (copy.b instanceof Split) copy.b.parent = copy;
+        return copy;
+    }
+
+    /**
+     * Fresh splits in {@code snapshot}'s shape around the leaves of it that are still live in the
+     * window; a split with one dead side collapses to the other, both dead to nothing.
+     */
+    @Nullable
+    private Node rebuildFromSnapshot(@NonNull Node snapshot, @NonNull Set<Leaf> live) {
+        if (snapshot instanceof Leaf) return live.contains(snapshot) ? snapshot : null;
+        Split source = (Split) snapshot;
+        Node a = source.a == null ? null : rebuildFromSnapshot(source.a, live);
+        Node b = source.b == null ? null : rebuildFromSnapshot(source.b, live);
+        if (a == null) return b;
+        if (b == null) return a;
+        Split split = new Split();
+        split.orientation = source.orientation;
+        split.weightA = source.weightA > 0f ? source.weightA : 1f;
+        split.weightB = source.weightB > 0f ? source.weightB : 1f;
+        split.a = a;
+        split.b = b;
+        a.parent = split;
+        b.parent = split;
+        return split;
+    }
+
     /**
      * Re-weight the splits between the focused pane and the root so the focused side holds
      * {@link #focusShareFor its share}. Splits off that path keep their ratios. A float or a maximized
@@ -808,6 +1029,20 @@ public class TerminalPaneController {
             floats.add(new TerminalWorkspace.FloatingPane(capture.capture(leaf.session),
                 frac.left, frac.top, frac.width(), frac.height()));
         }
+        if (window.root == null) {
+            // A free window has no tiled tree to export, and the durable format requires a root:
+            // its first float stands as the root pane and the rest stay floats, so no shell is
+            // lost and the saved window reopens with every pane present (tiled, not free — the
+            // workspace format has no free mode of its own to remember). A free window always has
+            // panes — its last one dying removes the window — so the empty case cannot arise; the
+            // focused pane is exported if one somehow remains without floats.
+            if (!floats.isEmpty()) {
+                TerminalWorkspace.FloatingPane rootPane = floats.remove(0);
+                return new TerminalWorkspace.Window(active, rootPane.pane, floats, window.name);
+            }
+            return new TerminalWorkspace.Window(active,
+                snapshotWorkspaceNode(window.active, capture), floats, window.name);
+        }
         return new TerminalWorkspace.Window(active,
             snapshotWorkspaceNode(window.root, capture), floats, window.name);
     }
@@ -885,7 +1120,16 @@ public class TerminalPaneController {
     @NonNull
     public Bundle saveWindow(@NonNull Window window) {
         Bundle state = new Bundle();
-        state.putBundle(STATE_WINDOW_ROOT, saveNode(window.root));
+        // A free window has no tiled tree to save: its panes save as floats below, and its tree
+        // saves as the snapshot it was kept as, so restoring rebuilds the same free window.
+        if (window.root != null) state.putBundle(STATE_WINDOW_ROOT, saveNode(window.root));
+        if (window.freeSnapshot != null) {
+            state.putBundle(STATE_WINDOW_FREE_SNAPSHOT, saveNode(window.freeSnapshot));
+            if (window.freeSavedLayoutPolicy != null)
+                state.putString(STATE_WINDOW_FREE_LAYOUT, window.freeSavedLayoutPolicy);
+            if (window.freeSavedActive != null)
+                state.putString(STATE_WINDOW_FREE_ACTIVE, window.freeSavedActive.session.mHandle);
+        }
         TerminalSession active = windowActiveSession(window);
         if (active != null) state.putString(STATE_WINDOW_ACTIVE, active.mHandle);
         if (window.layoutPolicy != null) state.putString(STATE_WINDOW_LAYOUT, window.layoutPolicy);
@@ -922,8 +1166,27 @@ public class TerminalPaneController {
         List<Leaf> floats = restoreFloatLeaves(
             state.getParcelableArrayList(STATE_WINDOW_FLOATS), root, sessionsByHandle);
         if (root == null && floats.isEmpty()) return null;
+        // A saved free window: no root bundle, every pane saved as a float, and the tiled tree
+        // saved as a snapshot over those same sessions. The snapshot is rebuilt reusing the float
+        // leaves themselves — never minting a second leaf for a session — and dropped when none of
+        // its panes survived, which leaves an ordinary window of floats over a promoted root.
+        Bundle snapshotState = root == null ? state.getBundle(STATE_WINDOW_FREE_SNAPSHOT) : null;
+        Node freeSnapshot = null;
+        if (snapshotState != null) {
+            Map<TerminalSession, Leaf> bySession = new HashMap<>();
+            for (Leaf leaf : floats) bySession.put(leaf.session, leaf);
+            freeSnapshot = restoreSnapshotNode(snapshotState, sessionsByHandle, bySession);
+        }
         Window window;
-        if (root == null) {
+        if (freeSnapshot != null) {
+            window = new Window(floats.get(0));
+            window.root = null;
+            window.freeSnapshot = freeSnapshot;
+            String freedLayout = state.getString(STATE_WINDOW_FREE_LAYOUT);
+            if (freedLayout != null && isKnownLayout(freedLayout))
+                window.freeSavedLayoutPolicy = freedLayout;
+            // The saved focused pane is resolved below, once the floats are attached.
+        } else if (root == null) {
             // Every tiled terminal is gone but a float survives: promote it, because a window
             // whose tree is empty cannot be rendered or split into.
             Leaf promoted = floats.remove(0);
@@ -935,6 +1198,13 @@ public class TerminalPaneController {
             window.root = root;
         }
         window.floating.addAll(floats);
+        if (window.freeSnapshot != null) {
+            String freedActive = state.getString(STATE_WINDOW_FREE_ACTIVE);
+            TerminalSession freedSession = freedActive == null
+                ? null : sessionsByHandle.get(freedActive);
+            if (freedSession != null)
+                window.freeSavedActive = findLeafInWindow(window, freedSession);
+        }
         String activeHandle = state.getString(STATE_WINDOW_ACTIVE);
         TerminalSession activeSession = activeHandle == null ? null : sessionsByHandle.get(activeHandle);
         Leaf active = activeSession == null ? null : findLeafInWindow(window, activeSession);
@@ -942,7 +1212,8 @@ public class TerminalPaneController {
         // Only accept a layout this build still knows; a stale or hand-edited name must leave the
         // window manually managed rather than wedge reapply on every later split.
         String layout = state.getString(STATE_WINDOW_LAYOUT);
-        if (layout != null && isKnownLayout(layout)) window.layoutPolicy = layout;
+        if (layout != null && isKnownLayout(layout) && window.freeSnapshot == null)
+            window.layoutPolicy = layout;
         window.name = TerminalNamePolicy.normalizeWindow(state.getString(STATE_WINDOW_NAME));
         window.focusShareH = restoredFocusShare(state.getFloat(STATE_WINDOW_FOCUS_SHARE_H, 0f));
         window.focusShareV = restoredFocusShare(state.getFloat(STATE_WINDOW_FOCUS_SHARE_V, 0f));
@@ -1005,6 +1276,41 @@ public class TerminalPaneController {
         return split;
     }
 
+    /**
+     * Rebuild a saved free-mode snapshot around the leaves its panes were restored as, claiming
+     * each float at most once so a corrupt bundle cannot put one pane in the tree twice. Dead
+     * panes collapse their split away, exactly as {@link #restoreNode} prunes a dead tree. Leaf
+     * parents are not written: the leaves are floats, and the rebuild on leaving free mode writes
+     * proper parents then.
+     */
+    @Nullable
+    private Node restoreSnapshotNode(@Nullable Bundle state,
+                                     @NonNull Map<String, TerminalSession> sessionsByHandle,
+                                     @NonNull Map<TerminalSession, Leaf> floatsBySession) {
+        if (state == null) return null;
+        if (state.getInt(STATE_NODE_TYPE, NODE_LEAF) == NODE_LEAF) {
+            TerminalSession session = sessionsByHandle.get(state.getString(STATE_NODE_SESSION));
+            return session == null ? null : floatsBySession.remove(session);
+        }
+        Node a = restoreSnapshotNode(state.getBundle(STATE_NODE_A), sessionsByHandle, floatsBySession);
+        Node b = restoreSnapshotNode(state.getBundle(STATE_NODE_B), sessionsByHandle, floatsBySession);
+        if (a == null) return b;
+        if (b == null) return a;
+        Split split = new Split();
+        split.orientation = state.getInt(STATE_NODE_ORIENTATION, LinearLayout.HORIZONTAL);
+        split.weightA = state.getFloat(STATE_NODE_WEIGHT_A, 1f);
+        split.weightB = state.getFloat(STATE_NODE_WEIGHT_B, 1f);
+        if (split.weightA <= 0f || split.weightB <= 0f) {
+            split.weightA = 1f;
+            split.weightB = 1f;
+        }
+        split.a = a;
+        split.b = b;
+        if (a instanceof Split) a.parent = split;
+        if (b instanceof Split) b.parent = split;
+        return split;
+    }
+
     /** Rebuild floating leaves from saved state, dropping dead or already-claimed terminals. */
     @NonNull
     private List<Leaf> restoreFloatLeaves(@Nullable ArrayList<Bundle> floatStates,
@@ -1064,6 +1370,9 @@ public class TerminalPaneController {
         }
         boolean switched = mActiveWindow != w;
         mActiveWindow = w;
+        // A window converts lazily: whatever the mode was when it was last left, it is brought in
+        // line now, before the stack/maximized logic below reads its layout policy or tree.
+        reconcileWindowMode(w);
         if (LAYOUT_STACK.equals(w.layoutPolicy) && w.active != null) {
             // Stack lives in the foreground-presentation field, not the tree, so re-entering a
             // stacked window must re-establish it or the policy silently shows every pane.
@@ -1409,7 +1718,11 @@ public class TerminalPaneController {
         List<TerminalSession> dropped = new ArrayList<>();
         mMaximizedLeaf = null;
         for (Window w : mWindows) {
-            TerminalSession keep = w.active != null ? w.active.session : firstLeaf(w.root).session;
+            // A free window has no tiled tree to take its survivor from; its floats are all it has.
+            TerminalSession keep = w.active != null ? w.active.session
+                : firstLeaf(w.root) != null ? firstLeaf(w.root).session
+                : !w.floating.isEmpty() ? w.floating.get(0).session : null;
+            if (keep == null) continue;
             for (Leaf leaf : allLeavesOf(w)) {
                 if (leaf.session == keep) continue;
                 dropped.add(leaf.session);
@@ -1417,6 +1730,11 @@ public class TerminalPaneController {
                 detachPaneView(leaf.session);
             }
             w.floating.clear();
+            // Splits are off, so free mode is off with them: a set-aside snapshot would only
+            // resurrect dropped panes over this single one when the window next converts.
+            w.freeSnapshot = null;
+            w.freeSavedLayoutPolicy = null;
+            w.freeSavedActive = null;
             Leaf single = new Leaf(keep);
             w.root = single;
             w.active = single;
@@ -1460,6 +1778,14 @@ public class TerminalPaneController {
      */
     public boolean split(int orientation) {
         if (mActiveWindow == null || mActiveWindow.active == null) return false;
+        if (isWindowFree(mActiveWindow)) {
+            // No tree to split in free mode, and no axis to honour: the new pane simply floats in.
+            Leaf active = mActiveWindow.active;
+            String cwd = active.session.getCwd();
+            TerminalSession newSession = mHost.createShell(cwd != null ? cwd : mHost.defaultCwd());
+            if (newSession == null) return false;
+            return addFloatingLeaf(mActiveWindow, newSession, active, true);
+        }
         Leaf oldLeaf = splitAnchor(mActiveWindow);
         String cwd = oldLeaf.session.getCwd();
         TerminalSession newSession;
@@ -1484,6 +1810,9 @@ public class TerminalPaneController {
     public boolean addPane(@NonNull TerminalSession session, boolean focus) {
         if (mActiveWindow == null || mActiveWindow.active == null) return false;
         for (Window w : mWindows) for (Leaf leaf : allLeavesOf(w)) if (leaf.session == session) return false;
+        if (isWindowFree(mActiveWindow)) {
+            return addFloatingLeaf(mActiveWindow, session, mActiveWindow.active, focus);
+        }
         Leaf oldLeaf = splitAnchor(mActiveWindow);
         int orientation = isDwindleManaged(mActiveWindow)
             ? dwindleOrientationFor(oldLeaf)
@@ -1534,7 +1863,14 @@ public class TerminalPaneController {
         for (Window w : mWindows) for (Leaf leaf : allLeavesOf(w)) if (leaf.session == session) return false;
         Window window = windowOf(request.from);
         Leaf anchor = window == null ? null : findLeafInWindow(window, request.from);
-        if (anchor == null || window.floating.contains(anchor)) return false;
+        if (anchor == null) return false;
+        if (isWindowFree(window)) {
+            // Every pane floats in free mode, so any anchor will do and there is no side or size
+            // to honour: the pane opens as a free window beside the others. Placement is silently
+            // ignored rather than refused, so an agent's pane.open still lands somewhere sensible.
+            return addFloatingLeaf(window, session, anchor, focus);
+        }
+        if (window.floating.contains(anchor)) return false;
         int side = PanePlacementPolicy.resolveSide(request.side, request.columns > 0,
             request.rows > 0, defaultSplitSide(window, anchor));
         int[] anchorCells = paneCells(window, anchor);
@@ -1625,7 +1961,10 @@ public class TerminalPaneController {
     public TerminalSession splitAnchorSession() {
         if (mActiveWindow == null || mActiveWindow.active == null) return null;
         Leaf leaf = mActiveWindow.active;
-        if (mActiveWindow.floating.contains(leaf)) leaf = firstLeaf(mActiveWindow.root);
+        // In free mode every pane floats and every pane is a valid anchor, so the focused one
+        // stays; the tree's first leaf is only the fallback for a float over a tiled tree.
+        if (mActiveWindow.floating.contains(leaf) && !isWindowFree(mActiveWindow))
+            leaf = firstLeaf(mActiveWindow.root);
         return leaf == null ? null : leaf.session;
     }
 
@@ -1717,6 +2056,30 @@ public class TerminalPaneController {
         int[] geometry = fraction == null ? null
             : PanePlacementPolicy.cellGeometry(fraction, area[0], area[1]);
         return geometry == null ? new int[]{0, 0} : new int[]{geometry[2], geometry[3]};
+    }
+
+    /**
+     * Open {@code session} as a new free window in {@code window}: a fresh floating pane at the
+     * next cascade step, inheriting {@code anchor}'s zoom, focused when asked. Only the window on
+     * screen is rendered; any other simply gains the pane where it is. A full render rather than
+     * the cheap float-only path, which requires a tiled tree behind the floats that a free window
+     * does not have.
+     */
+    private boolean addFloatingLeaf(@NonNull Window window, @NonNull TerminalSession session,
+                                    @Nullable Leaf anchor, boolean focus) {
+        Leaf leaf = new Leaf(session);
+        leaf.fontSize = inheritableFontSize(anchor);
+        float[] frac = FreeWindowPolicy.cascadeFrac(window.floating.size());
+        leaf.floatFrac = new RectF(frac[0], frac[1], frac[0] + frac[2], frac[1] + frac[3]);
+        window.floating.add(leaf);
+        if (focus) window.active = leaf;
+        if (window == mActiveWindow) {
+            render();
+            animateFloatDepthGain(leaf);
+            mHost.onActivePaneChanged();
+        }
+        mHost.onTreesChanged();
+        return true;
     }
 
     /**
@@ -1820,12 +2183,29 @@ public class TerminalPaneController {
 
         if (owner.floating.contains(owningLeaf)) {
             // A float leaves no hole in the tree; drop it and its chrome, then refocus the tree.
+            boolean wasActiveWindow = owner == mActiveWindow;
             if (isScratchpadLeaf(owningLeaf)) rememberScratchpadFrac(owningLeaf);
             owner.floating.remove(owningLeaf);
             removeFloatContainer(owningLeaf);
             detachPaneView(session);
-            if (owner.active == owningLeaf) owner.active = firstLeaf(owner.root);
-            if (owner == mActiveWindow) {
+            if (owner.active == owningLeaf) {
+                // A free window has no tree to fall back to: focus lands on the topmost float
+                // left, which is the pane the user most recently reached for.
+                owner.active = owner.root != null ? firstLeaf(owner.root)
+                    : owner.floating.isEmpty() ? null
+                    : owner.floating.get(owner.floating.size() - 1);
+            }
+            if (allLeavesOf(owner).isEmpty()) {
+                // The last pane of a free window died: the window goes with it, snapshot and all.
+                mWindows.remove(owner);
+                if (wasActiveWindow) {
+                    mActiveWindow = null;
+                    mMaximizedLeaf = null;
+                }
+                mHost.onTreesChanged();
+                return FINISHED_WINDOW;
+            }
+            if (wasActiveWindow) {
                 render();
                 mHost.onActivePaneChanged();
             }
@@ -2273,6 +2653,9 @@ public class TerminalPaneController {
     public int toggleFloatActivePane() {
         if (mActiveWindow == null || mActiveWindow.active == null) return FLOAT_TOGGLE_NONE;
         Window window = mActiveWindow;
+        // In free mode every pane already floats and docking one would leave the window half
+        // tiled over its snapshot; leaving free mode is the toggle's job, not this one's.
+        if (isWindowFree(window)) return FLOAT_TOGGLE_NONE;
         Leaf leaf = window.active;
         if (window.floating.contains(leaf)) {
             dockLeaf(window, leaf);
@@ -2343,6 +2726,7 @@ public class TerminalPaneController {
     private void dockFloat(@NonNull Leaf leaf) {
         Window window = mActiveWindow;
         if (window == null || !window.floating.contains(leaf)) return;
+        if (isWindowFree(window)) return; // Docking one pane out of a free window is not a thing.
         dockLeaf(window, leaf);
         render();
         animateDockDepthLoss(leaf.session);
@@ -2505,7 +2889,9 @@ public class TerminalPaneController {
             if (mHidingScratchpadLeaf == leaf) mHidingScratchpadLeaf = null;
             if (!window.floating.remove(leaf)) return;
             if (window.active == leaf)
-                window.active = window.root != null ? firstLeaf(window.root) : null;
+                window.active = window.root != null ? firstLeaf(window.root)
+                    : window.floating.isEmpty() ? null
+                    : window.floating.get(window.floating.size() - 1);
             if (window == mActiveWindow) {
                 // removeFloatOnly drops the container itself; only the fallback needs to be told.
                 if (!removeFloatOnly(leaf)) {
@@ -2619,10 +3005,8 @@ public class TerminalPaneController {
     /** Cascaded default bounds so freshly floated panes don't stack exactly on each other. */
     @NonNull
     private static RectF defaultFloatFrac(int index) {
-        float offset = .05f * (index % 4);
-        float left = .14f + offset;
-        float top = .1f + offset;
-        return new RectF(left, top, left + .62f, top + .55f);
+        float[] frac = FreeWindowPolicy.cascadeFrac(index);
+        return new RectF(frac[0], frac[1], frac[0] + frac[2], frac[1] + frac[3]);
     }
 
     /**
@@ -2936,8 +3320,13 @@ public class TerminalPaneController {
             mHost.onPanesRendered();
             return;
         }
-        View built = reconcile(previousTree,
-            mMaximizedLeaf != null ? mMaximizedLeaf : mActiveWindow.root);
+        Node target = mMaximizedLeaf != null ? mMaximizedLeaf : mActiveWindow.root;
+        // A free window has no tiled tree to reconcile: an empty first child stands in for it
+        // while its floats, attached below, are the whole surface. Reconciling a null node would
+        // dereference it as a split, so the placeholder is built here instead.
+        View built = target == null
+            ? new FrameLayout(mHostView.getContext())
+            : reconcile(previousTree, target);
         if (built != previousTree) {
             mHostView.removeAllViews();
             mHostView.addView(built, new FrameLayout.LayoutParams(
