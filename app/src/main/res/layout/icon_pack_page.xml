@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Icon pack controls (Icons mode of the Appearance editor), living in the editor's bottom
      sheet under the real launcher: the row of round pack tiles (Default, then the installed
-     packs; IconPackPage adds the tiles) and two rounded containers holding the Pinned app icons
+     packs; IconPackPage adds the tiles) and one rounded container holding the Pinned app icons
      only and Themed icons switches. The sheet supplies the 16dp side padding, its surface and the
      navigation inset, so there is no background and no scrolling here; the sheet is as tall as
      this content.
 
      Height, dp: tiles 4 + 64 + 6 + label (up to two LabelMedium lines, ~32) + 4 = ~110, then
-     12 + a 64dp switch card, twice = ~262 (the slot adds 8 above, the sheet 16 below). -->
+     12 + one switch card holding two 52dp switch rows = ~226 (the slot adds 8 above, the
+     sheet 16 below), keeping Icons mode shorter than Look's Custom row. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/icon_pack_page"
@@ -40,36 +41,32 @@
         app:cardElevation="0dp"
         app:strokeWidth="0dp">
 
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/icon_pack_pinned_only"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="64dp"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
-            android:text="@string/icon_pack_page_pinned_only"
-            android:textAppearance="?attr/textAppearanceBodyLarge"
-            android:textColor="?attr/colorOnSurface" />
-    </com.google.android.material.card.MaterialCardView>
+            android:orientation="vertical">
 
-    <com.google.android.material.card.MaterialCardView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerHighest"
-        app:cardCornerRadius="28dp"
-        app:cardElevation="0dp"
-        app:strokeWidth="0dp">
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/icon_pack_pinned_only"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="52dp"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:text="@string/icon_pack_page_pinned_only"
+                android:textAppearance="?attr/textAppearanceBodyLarge"
+                android:textColor="?attr/colorOnSurface" />
 
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/icon_pack_themed_icons"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="64dp"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
-            android:text="@string/settings_themed_icons_title"
-            android:textAppearance="?attr/textAppearanceBodyLarge"
-            android:textColor="?attr/colorOnSurface" />
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/icon_pack_themed_icons"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="52dp"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:text="@string/settings_themed_icons_title"
+                android:textAppearance="?attr/textAppearanceBodyLarge"
+                android:textColor="?attr/colorOnSurface" />
+        </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 </LinearLayout>
