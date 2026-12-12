@@ -804,7 +804,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             mLayoutViews = new LayoutEditorController.Views(frame, canvas, panel.keyboardTools(),
                 panel.keyboardForms(), panel.keyRadiusLabel(), panel.keyRadius(), move,
                 panel.orientationToggle(), panel.hiddenControl(), panel.hiddenHighlight(),
-                panel.hiddenTileGroup(), new LayoutEditorController.TilesHost() {
+                panel.hiddenTileGroup(), panel.elementsControl(),
+                new LayoutEditorController.TilesHost() {
                     @Override public void setHiddenTilesOpen(boolean open) {
                         SurfaceEditorController.this.setHiddenTilesOpen(open);
                     }

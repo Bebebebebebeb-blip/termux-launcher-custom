@@ -34,9 +34,9 @@ import java.util.concurrent.Executors;
 
 /**
  * The Icon pack controls of the Appearance editor's Icons mode: a row of round pack tiles
- * (Default, then each installed pack; the one in force ringed) and the <b>Pinned app icons
- * only</b> switch. They live in the editor's bottom sheet; the real launcher stands above in the
- * frame, so a tap shows the pack on the real dock.
+ * (Default, then each installed pack; the one in force ringed), the <b>Pinned app icons
+ * only</b> switch and the <b>Themed icons</b> switch. They live in the editor's bottom sheet; the
+ * real launcher stands above in the frame, so a tap shows the pack on the real dock.
  *
  * <p>A plain {@link View} tree: the editor puts {@link #root()} in its sheet. A tap on a tile
  * rings it at once, parses the pack off the main thread ({@link Backend#warm}) and only then
@@ -91,6 +91,11 @@ public final class IconPackPage {
 
         default void savePinnedOnly(boolean on) {}
 
+        /** Whether system themed icons are on; off by default, as in Settings. */
+        default boolean themedIcons() { return false; }
+
+        default void saveThemedIcons(boolean on) {}
+
         @NonNull
         static Backend real(@NonNull Context context) {
             final Context app = context.getApplicationContext();
@@ -129,6 +134,14 @@ public final class IconPackPage {
                 @Override public void savePinnedOnly(boolean on) {
                     TermuxAppSharedPreferences.build(app, false).setAppLauncherIconPackPinnedOnly(on);
                 }
+
+                @Override public boolean themedIcons() {
+                    return TermuxAppSharedPreferences.build(app, false).isAppLauncherThemedIconsEnabled();
+                }
+
+                @Override public void saveThemedIcons(boolean on) {
+                    TermuxAppSharedPreferences.build(app, false).setAppLauncherThemedIconsEnabled(on);
+                }
             };
         }
     }
@@ -147,6 +160,7 @@ public final class IconPackPage {
     @NonNull private final HorizontalScrollView tileScroll;
     @NonNull private final LinearLayout tiles;
     @NonNull private final MaterialSwitch pinnedOnly;
+    @NonNull private final MaterialSwitch themedIcons;
 
     /** The installed packs; the Default row is not in it. */
     @NonNull private List<IconPackChoices.Entry> packs = new ArrayList<>();
@@ -155,6 +169,7 @@ public final class IconPackPage {
     /** The package in force for the scope the switch names; "" is the Default tile. */
     @NonNull private String selected = "";
     private boolean pinnedOnlyOn;
+    private boolean themedIconsOn;
     private boolean released;
     /** Bumped on every listing load, so a slow one never lands over a newer one. */
     private int loadGeneration;
@@ -205,6 +220,7 @@ public final class IconPackPage {
             if (pendingScrollX >= 0) tileScroll.post(this::applyPendingScroll);
         });
         pinnedOnly = root.findViewById(R.id.icon_pack_pinned_only);
+        themedIcons = root.findViewById(R.id.icon_pack_themed_icons);
 
         pinnedOnly.setOnCheckedChangeListener((button, checked) -> {
             if (checked == pinnedOnlyOn) return;
@@ -212,6 +228,13 @@ public final class IconPackPage {
             backend.savePinnedOnly(checked);
             commitChoice();
             showTiles();
+        });
+        themedIcons.setOnCheckedChangeListener((button, checked) -> {
+            if (checked == themedIconsOn) return;
+            themedIconsOn = checked;
+            backend.saveThemedIcons(checked);
+            // The host restyles on close, when the new flag is picked up like a pack choice.
+            host.onApplied();
         });
         onShown();
     }
@@ -236,6 +259,8 @@ public final class IconPackPage {
         if (released) return;
         readChoice();
         pinnedOnly.setChecked(pinnedOnlyOn);
+        themedIconsOn = backend.themedIcons();
+        themedIcons.setChecked(themedIconsOn);
         showTiles();
         final int gen = ++loadGeneration;
         background.execute(() -> {
@@ -310,6 +335,15 @@ public final class IconPackPage {
     @NonNull
     MaterialSwitch pinnedOnlySwitch() {
         return pinnedOnly;
+    }
+
+    boolean themedIcons() {
+        return themedIconsOn;
+    }
+
+    @NonNull
+    MaterialSwitch themedIconsSwitch() {
+        return themedIcons;
     }
 
     /** ON when the pinned key is set, else OFF when the global one is, else the saved position (nothing is set). */

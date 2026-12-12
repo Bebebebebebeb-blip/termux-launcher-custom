@@ -429,6 +429,34 @@ public abstract class WallpaperPickerPageTestBase {
         assertTrue(mSlots.discarded.isEmpty());
     }
 
+    @Test
+    public void theHubRowOpensLookLayoutAndIcons() {
+        WallpaperPickerPage page = open();
+        View root = page.root();
+        View look = root.findViewById(R.id.wallpaper_picker_hub_look);
+        View layout = root.findViewById(R.id.wallpaper_picker_hub_layout);
+        View icons = root.findViewById(R.id.wallpaper_picker_hub_icons);
+        assertTrue("the hub row stands in the strip card", look != null && layout != null
+            && icons != null);
+        assertTrue("each hub button is a 48dp target",
+            look.getHeight() >= dp(48) && layout.getHeight() >= dp(48)
+                && icons.getHeight() >= dp(48));
+        assertEquals(View.VISIBLE, root.findViewById(R.id.wallpaper_picker_hub).getVisibility());
+
+        look.performClick();
+        layout.performClick();
+        icons.performClick();
+        assertEquals(Arrays.asList("look", "layout", "icons"), mListener.calls);
+
+        // Opened from the hub, the page is hidden behind the editor, not rebuilt: a pending
+        // choice survives the hop, as it does through the pill.
+        page.choose(picture("hub-kept.png"));
+        page.onHidden();
+        page.onShown();
+        assertTrue(page.hasPendingChanges());
+        assertInside(root, root);
+    }
+
     // --- photos ---
 
     @Test

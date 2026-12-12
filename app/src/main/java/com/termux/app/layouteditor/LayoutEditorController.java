@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.RectF;
 import android.view.Menu;
+import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,8 +16,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.OptIn;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.core.graphics.Insets;
+import androidx.core.view.MenuItemCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -35,6 +38,7 @@ import com.google.android.material.slider.Slider;
 import com.termux.R;
 import com.termux.app.fragments.settings.LayoutCanvasView;
 import com.termux.app.fragments.settings.MiniatureDragPolicy;
+import com.termux.app.place.Element;
 import com.termux.app.place.PlaceArrangeSnapshot;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.place.PlaceLayoutStore;
@@ -205,6 +209,8 @@ public final class LayoutEditorController {
         /** The highlight behind eye-off, larger than its 48dp target: the drop area itself. */
         @NonNull final View hiddenHighlight;
         @NonNull final ChipGroup hiddenTiles;
+        /** The Elements button: opens the list of bars for the orientation on the toggle. */
+        @NonNull final MaterialButton elementsControl;
         @NonNull final TilesHost tilesHost;
 
         public Views(@NonNull ViewGroup canvasHost, @NonNull LayoutCanvasView canvas,
@@ -213,7 +219,8 @@ public final class LayoutEditorController {
                      @NonNull MaterialButton moveControl,
                      @NonNull MaterialButtonToggleGroup orientation,
                      @NonNull MaterialButton hiddenControl, @NonNull View hiddenHighlight,
-                     @NonNull ChipGroup hiddenTiles, @NonNull TilesHost tilesHost) {
+                     @NonNull ChipGroup hiddenTiles, @NonNull MaterialButton elementsControl,
+                     @NonNull TilesHost tilesHost) {
             this.canvasHost = canvasHost;
             this.canvas = canvas;
             this.keyboardTools = keyboardTools;
@@ -225,6 +232,7 @@ public final class LayoutEditorController {
             this.hiddenControl = hiddenControl;
             this.hiddenHighlight = hiddenHighlight;
             this.hiddenTiles = hiddenTiles;
+            this.elementsControl = elementsControl;
             this.tilesHost = tilesHost;
         }
     }
@@ -256,6 +264,8 @@ public final class LayoutEditorController {
     private boolean mTrayHovered;
     /** The move control's menu while it is up. */
     @Nullable private PopupMenu mMoveMenu;
+    /** The Elements menu while it is up. */
+    @Nullable private PopupMenu mElementsMenu;
     /** Key radius, as the hosting editor binds it; null hides the control. */
     @Nullable private KeyRadius mKeyRadius;
     private boolean mKeyRadiusDragging;
@@ -465,6 +475,7 @@ public final class LayoutEditorController {
             views.tilesHost.setKeyboardToolsShown(false);
             views.moveControl.setVisibility(View.GONE);
             dismissMoveMenu();
+            dismissElementsMenu();
             setTilesOpen(views, false);
             showHiddenOffer(views, false, false);
         }
@@ -607,6 +618,7 @@ public final class LayoutEditorController {
             setTilesOpen(views, open);
         });
         views.moveControl.setOnClickListener(this::showMoveMenu);
+        views.elementsControl.setOnClickListener(this::showElementsMenu);
         views.orientation.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (!isChecked || mRestatingToggle || mPlan == null)
                 return;
@@ -911,6 +923,94 @@ public final class LayoutEditorController {
         mMoveMenu = null;
         if (menu != null)
             menu.dismiss();
+    }
+
+    // --------------------------------------------------------------------- the Elements list
+
+    /**
+     * The Elements menu: every hideable bar for the orientation on the toggle, wearing its shown
+     * state and its eye (shown) or eye-off (hidden), under a heading that names that orientation,
+     * so a tap can never land on the other orientation by mistake. A tap toggles the bar through
+     * the plan, like a drop on eye-off or a hidden tile, so the canvas, the tiles, the editor's
+     * one Undo and its dirty state all follow the one write. The menu is a popup, like the move
+     * control's, so the sheet keeps its height at every width and font scale.
+     */
+    private void showElementsMenu(@NonNull View anchor) {
+        Views views = mViews;
+        LayoutEditorPlan plan = mPlan;
+        if (views == null || plan == null)
+            return;
+        List<LayoutElements.Row> rows = plan.elements();
+        if (rows.isEmpty())
+            return;
+        dismissElementsMenu();
+        Context context = anchor.getContext();
+        String orientation = context.getString(orientationLabelRes(plan.shownOrientation()));
+        String shownText = context.getString(R.string.layout_editor_element_shown);
+        String hiddenText = context.getString(R.string.layout_editor_element_hidden);
+        PopupMenu menu = new PopupMenu(context, anchor);
+        Menu items = menu.getMenu();
+        MenuItem header = items.add(Menu.NONE, rows.size(), 0,
+            context.getString(R.string.layout_editor_elements_orientation, orientation));
+        header.setEnabled(false);
+        for (int i = 0; i < rows.size(); i++) {
+            LayoutElements.Row row = rows.get(i);
+            String name = views.canvas.chipName(elementBlock(row.element));
+            MenuItem item = items.add(Menu.NONE, i, i + 1,
+                context.getString(R.string.layout_editor_element_state, name,
+                    row.shown ? shownText : hiddenText));
+            item.setCheckable(true);
+            item.setChecked(row.shown);
+            item.setIcon(AppCompatResources.getDrawable(context,
+                row.shown ? R.drawable.ic_layout_show : R.drawable.ic_layout_hide));
+            MenuItemCompat.setContentDescription(item,
+                context.getString(R.string.layout_editor_element_toggle, name,
+                    row.shown ? shownText : hiddenText, orientation,
+                    context.getString(row.shown
+                        ? R.string.layout_editor_element_hide_action
+                        : R.string.layout_editor_element_show_action)));
+        }
+        menu.setOnMenuItemClickListener(item -> {
+            int at = item.getItemId();
+            if (at < 0 || at >= rows.size() || mPlan == null)
+                return false;
+            afterCanvasWrite(mPlan.toggleElement(rows.get(at).element));
+            return true;
+        });
+        menu.setOnDismissListener(dismissed -> {
+            if (mElementsMenu == menu)
+                mElementsMenu = null;
+        });
+        mElementsMenu = menu;
+        menu.show();
+    }
+
+    private void dismissElementsMenu() {
+        PopupMenu menu = mElementsMenu;
+        mElementsMenu = null;
+        if (menu != null)
+            menu.dismiss();
+    }
+
+    /** The canvas block a bar's chip is named for; the inverse of {@link #trayItemOf}. */
+    @NonNull
+    @VisibleForTesting
+    static LayoutCanvasView.Block elementBlock(@NonNull Element element) {
+        switch (element) {
+            case STATUS: return LayoutCanvasView.Block.STATUS_BAR;
+            case APPS: return LayoutCanvasView.Block.APPS_ROW;
+            case AZ: return LayoutCanvasView.Block.ALPHABETS_ROW;
+            case EXTRA_KEYS:
+            default: return LayoutCanvasView.Block.EXTRA_KEYS;
+        }
+    }
+
+    /** The orientation on the toggle, as a word: what an Elements tap acts on. */
+    @VisibleForTesting
+    static int orientationLabelRes(@NonNull PlaceOrientation orientation) {
+        return orientation == PlaceOrientation.LANDSCAPE
+            ? R.string.settings_layout_orientation_landscape
+            : R.string.settings_layout_orientation_portrait;
     }
 
     // ------------------------------------------------------------------ eye-off and the tiles

@@ -14,11 +14,12 @@
        the thumbnail strip card: Same as Home (Lock only) then up to five photos last applied
          (six tiles), in equal cells across the row (no heading, no pre-made backgrounds); each
          thumbnail is at most 112 tall and shrinks, aspect kept, so six fit the row's width
-         (WallpaperPickerLogic.stripThumbSize), never clipped; then Choose photo; then, only
+         (WallpaperPickerLogic.stripThumbSize), never clipped; then Choose photo; then the hub
+         row (Look, Layout, Icon pack); then, only
          while the launcher's own wallpaper is not the one on screen, one line saying that setting
          it here gives the glass more to work with (WallpaperPickerPage.applyGlassHint).
 
-     Fixed heights, dp: 4 + (4 + 12 + 112 + 4 + 48 + [16 + 8] + 4 + 16); the bracketed hint
+     Fixed heights, dp: 4 + (4 + 12 + 112 + 4 + 48 + 4 + 48 + [16 + 8] + 4 + 16); the bracketed hint
      line (BodySmall, 16 at the default text size, more at a larger one) is GONE once the
      wallpaper is set here. The pager is weighted, so it gives up whatever the strip card takes:
      the cards are sized from the pager's height (WallpaperPickerLogic.cardSize) and never
@@ -93,6 +94,60 @@
                     android:text="@string/wallpaper_picker_photo"
                     app:icon="@drawable/ic_symbol_photo"
                     app:iconSize="24dp" />
+            </LinearLayout>
+
+            <!-- The hub row: one tap each to Look, Layout and Icon pack, the editor's other
+                 pages. Wallpapers are this page itself (the strip and Choose photo above), so
+                 the row holds the three doors the shared pill also offers, under the strip the
+                 hop slides away. Each button is a weighted third of the row, one line,
+                 ellipsized rather than cut off; the pager above gives up the 48dp it takes. -->
+            <LinearLayout
+                android:id="@+id/wallpaper_picker_hub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/wallpaper_picker_hub_look"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:maxLines="1"
+                    android:minWidth="0dp"
+                    android:text="@string/appearance_page_look" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/wallpaper_picker_hub_layout"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:maxLines="1"
+                    android:minWidth="0dp"
+                    android:text="@string/appearance_page_layout" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/wallpaper_picker_hub_icons"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:maxLines="1"
+                    android:minWidth="0dp"
+                    android:text="@string/icon_pack_page_title" />
             </LinearLayout>
 
             <!-- One line under Choose photo while the in-app wallpaper is not on screen. Its 8dp

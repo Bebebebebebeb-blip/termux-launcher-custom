@@ -78,10 +78,15 @@ public class IconPackPageTest {
         }
 
         boolean savedPinnedOnly = true;
+        boolean savedThemedIcons;
 
         @Override public boolean pinnedOnlySaved() { return savedPinnedOnly; }
 
         @Override public void savePinnedOnly(boolean on) { savedPinnedOnly = on; }
+
+        @Override public boolean themedIcons() { return savedThemedIcons; }
+
+        @Override public void saveThemedIcons(boolean on) { savedThemedIcons = on; }
 
         @Override public void apply(@NonNull String key, @NonNull String value) {
             writes.add(key + "=" + value);
@@ -155,6 +160,29 @@ public class IconPackPageTest {
             labels(page));
         assertEquals("", page.tilesView().getChildAt(0).getTag());
         assertEquals("pack.beta", page.tilesView().getChildAt(2).getTag());
+    }
+
+    @Test
+    public void themedIconsStartOffAndTheSwitchWritesThemAndTellsTheHost() {
+        IconPackPage page = open();
+        assertFalse(page.themedIconsSwitch().isChecked());
+        assertFalse(page.themedIcons());
+        page.themedIconsSwitch().performClick();
+        assertTrue(mBackend.savedThemedIcons);
+        assertTrue(page.themedIcons());
+        assertEquals(1, mApplied);
+        page.themedIconsSwitch().performClick();
+        assertFalse(mBackend.savedThemedIcons);
+        assertEquals(2, mApplied);
+    }
+
+    @Test
+    public void themedIconsOnShowsChecked() {
+        mBackend.savedThemedIcons = true;
+        IconPackPage page = open();
+        assertTrue(page.themedIconsSwitch().isChecked());
+        assertTrue(page.themedIcons());
+        assertEquals(0, mApplied);
     }
 
     @Test

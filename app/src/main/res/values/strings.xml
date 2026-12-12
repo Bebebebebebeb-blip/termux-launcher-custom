@@ -1957,6 +1957,17 @@
                     <item quantity="other">%1$d hidden elements</item>
                 </plurals>
                 <string name="layout_editor_hidden_tiles_description">Hidden elements</string>
+                <!-- The Elements entry in Layout Row A and its list: each bar and whether it
+                     shows in the orientation on the toggle; a tap shows or hides it there. -->
+                <string name="layout_editor_elements_title">Elements</string>
+                <string name="layout_editor_elements_description">Show or hide each bar in the orientation on the toggle.</string>
+                <string name="layout_editor_elements_orientation">Elements · %1$s</string>
+                <string name="layout_editor_element_shown">Shown</string>
+                <string name="layout_editor_element_hidden">Hidden</string>
+                <string name="layout_editor_element_state">%1$s · %2$s</string>
+                <string name="layout_editor_element_toggle">%1$s, %2$s in %3$s. Tap to %4$s.</string>
+                <string name="layout_editor_element_show_action">show it</string>
+                <string name="layout_editor_element_hide_action">hide it</string>
                 <!-- One hidden-element tile, read aloud: a tap brings the element back. -->
                 <string name="layout_editor_restore_tile">Restore %1$s</string>
                 <!-- The move control outside a selected bar, read aloud; its menu lists where the
