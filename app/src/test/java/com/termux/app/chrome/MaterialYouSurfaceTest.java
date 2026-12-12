@@ -71,6 +71,85 @@ public class MaterialYouSurfaceTest {
         assertTrue(glass.dockSurface(0.5f, 0f, 1f, false) instanceof LayerDrawable);
     }
 
+    /**
+     * The status strip in Material You mode: one opaque {@code surfaceContainerLow} fill where
+     * glass builds its layered stack, and the behind-status extension continues the same fill
+     * so no seam shows under the system bar. In glass mode both stay the stack they always were.
+     */
+    @Test
+    public void theStatusStripInMaterialYouModeIsOneOpaqueTonalFill() {
+        // Glass first: the layered stack, bit-for-bit the shipped builder.
+        assertTrue(glass.statusBarSurface(0.5f, 0f, 1f, ChromeEdgeRule.ALL, null, false)
+            instanceof LayerDrawable);
+        assertTrue(glass.statusBarExtensionSurface(0.5f, 0f, 1f, null)
+            instanceof LayerDrawable);
+
+        surfaces.rounded = true;
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
+
+        GradientDrawable status = (GradientDrawable) glass.statusBarSurface(
+            0.1f, 0f, 1f, ChromeEdgeRule.ALL, null, false);
+        assertEquals(M3.surfaceContainerLow(context), status.getColor().getDefaultColor());
+        assertEquals(255, android.graphics.Color.alpha(status.getColor().getDefaultColor()));
+
+        // Tonal elevation replaces the light model: the glass arguments no longer matter.
+        GradientDrawable other = (GradientDrawable) glass.statusBarSurface(
+            0.9f, 0.4f, 0.8f, ChromeEdgeRule.ALL, null, false);
+        assertEquals(status.getColor().getDefaultColor(), other.getColor().getDefaultColor());
+
+        // The extension is the same fill continued, square and hairline-free.
+        GradientDrawable extension =
+            (GradientDrawable) glass.statusBarExtensionSurface(0.9f, 0.4f, 0.8f, null);
+        assertEquals(M3.surfaceContainerLow(context), extension.getColor().getDefaultColor());
+    }
+
+    /**
+     * A bar keeping only some edges wears its hairline along those edges alone: two layers
+     * (fill, then the stroke carried off the flush edges), the fill underneath unchanged.
+     */
+    @Test
+    public void aPartialEdgeStatusInMaterialYouModeLayersFillAndHairline() {
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
+
+        LayerDrawable partial = (LayerDrawable) glass.statusBarSurface(
+            0.5f, 0f, 1f, ChromeEdgeRule.BOTTOM, null, false);
+        assertEquals(2, partial.getNumberOfLayers());
+        GradientDrawable fill = (GradientDrawable) partial.getDrawable(0);
+        assertEquals(M3.surfaceContainerLow(context), fill.getColor().getDefaultColor());
+    }
+
+    /** The canvas slab a wall page stands in: the lowest container role, one opaque fill. */
+    @Test
+    public void theCanvasInMaterialYouModeIsTheLowestContainerRole() {
+        GradientDrawable canvas = (GradientDrawable) MaterialYouSurface.canvas(
+            context, 1, 0xFF808080, 16f);
+        assertEquals(M3.surfaceContainerLowest(context), canvas.getColor().getDefaultColor());
+        assertEquals(255, android.graphics.Color.alpha(canvas.getColor().getDefaultColor()));
+    }
+
+    /**
+     * Per-corner radii follow the kept edges exactly: a corner rounds only where both edges
+     * meeting at it are kept, so a flush (Docked) edge stays square to the screen corner and
+     * no radius is unified onto it.
+     */
+    @Test
+    public void cornerRadiiRoundOnlyWhereBothEdgesAreKept() {
+        float[] all = MaterialYouSurface.cornerRadii(24f, ChromeEdgeRule.ALL);
+        assertEquals(8, all.length);
+        for (float radius : all) assertEquals(24f, radius, 0f);
+
+        // Bottom only: the two bottom corners round, the top corners stay flush.
+        float[] bottom = MaterialYouSurface.cornerRadii(24f, ChromeEdgeRule.BOTTOM);
+        assertEquals(0f, bottom[0], 0f);
+        assertEquals(0f, bottom[2], 0f);
+        assertEquals(24f, bottom[4], 0f);
+        assertEquals(24f, bottom[6], 0f);
+
+        // Docked at rest resolves to no radius at all, on any edge.
+        float[] docked = MaterialYouSurface.cornerRadii(0f, ChromeEdgeRule.ALL);
+        for (float radius : docked) assertEquals(0f, radius, 0f);
+    }
+
     @Test
     public void theDockInMaterialYouModeIsOneOpaqueTonalFill() {
         preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);

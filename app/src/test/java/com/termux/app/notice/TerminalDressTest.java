@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.graphics.Color;
 import android.os.Build;
 
+import com.termux.app.material.M3;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
@@ -15,6 +16,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -127,6 +129,42 @@ public class TerminalDressTest {
         assertEquals(TerminalDress.FLOATING_RADIUS_DP * density,
             TerminalDress.stored(activity).terminalRadiusPx, .001f);
         assertNotEquals(30 * density, TerminalDress.stored(activity).terminalRadiusPx, .001f);
+    }
+
+    /**
+     * Material You mode dresses the pill from the roles instead of the terminal's fill: opaque
+     * {@code surfaceContainerHigh}, the on-colours, a half-strength outline hairline, and the
+     * emphasized capsule corner (extra-large token as a floor, half the height as the cap).
+     * Glass mode keeps the terminal's own dress exactly — flipped back here so the cached
+     * preferences wrapper this test leaves behind reads glass again.
+     */
+    @Test
+    public void materialYouDressesThePillFromTheRolesAndCapsulesIt() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(activity);
+        org.junit.Assume.assumeNotNull(preferences);
+        float density = activity.getResources().getDisplayMetrics().density;
+        try {
+            preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
+            TerminalDress dress = TerminalDress.resolve(activity, new TerminalDress.Source() {
+                @Override public float terminalCornerRadiusPx() { return 0f; }
+                @Override public int terminalFillColor() { return Color.TRANSPARENT; }
+            });
+
+            assertTrue(dress.materialYou);
+            assertEquals(M3.surfaceContainerHigh(activity), dress.fillColor);
+            assertEquals(255, Color.alpha(dress.fillColor));
+            assertEquals(M3.onSurface(activity), dress.textColor);
+            assertEquals(128, Color.alpha(dress.strokeColor));
+            assertEquals(TerminalDress.SUB_TEXT_ALPHA, Color.alpha(dress.subTextColor));
+            // The emphasized capsule: the extra-large corner floors a tall pill, and half the
+            // height still caps a short one.
+            assertEquals(28f * density, dress.cornerRadiusPx(10000), .001f);
+            assertEquals(20f, dress.cornerRadiusPx(40), .001f);
+        } finally {
+            preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_GLASS);
+        }
+        assertFalse(TerminalDress.stored(activity).materialYou);
     }
 
     /** The hairline is the one the hint cards are edged with, not a fresh number. */
