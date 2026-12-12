@@ -25709,6 +25709,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             launchLiveVideoPicker(null);
         }
 
+        @Override public void applyLiveVideoForThemePicker(@NonNull Uri uri) {
+            // The same deal as the document-pick route above, marked the same way
+            // launchLiveVideoPicker(null) marks it: no page to come back to, so handleLiveVideoPick
+            // dresses the launcher in place on success (or toasts and changes nothing on failure)
+            // and returnFromLiveVideoPick leaves the terminal where it was.
+            mWallpaperVideoReturn = null;
+            mLiveVideoReturnToTerminal = true;
+            handleLiveVideoPick(uri);
+        }
+
         @Override public boolean toggleWallpaperMode() {
             return TermuxActivity.this.toggleWallpaperMode();
         }

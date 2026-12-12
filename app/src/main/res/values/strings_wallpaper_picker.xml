@@ -26,5 +26,7 @@
     <string name="wallpaper_picker_live_video">Live video</string>
     <string name="wallpaper_picker_live_video_none">No live video set. Pick a video for Home.</string>
     <string name="wallpaper_picker_live_video_set">Live video is set for Home.</string>
+    <!-- Under a named video in the theme picker, while that video is the one set on Home. -->
+    <string name="wallpaper_picker_live_video_current">Set on Home now</string>
     <string name="wallpaper_picker_live_video_failed">Could not use that video for Home</string>
 </resources>

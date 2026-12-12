@@ -2,6 +2,7 @@ package com.termux.app.terminal;
 
 import android.content.Context;
 import android.graphics.PointF;
+import android.net.Uri;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.EditText;
@@ -529,6 +530,13 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      * The dialog has already dismissed itself; a cancel in the picker changes nothing.
      */
     default void pickLiveVideoForThemePicker() {}
+
+    /**
+     * The theme picker's discovered live-video card for {@code uri} was chosen: set that video
+     * on Home through the same pipeline as a pick, staying on the terminal. The dialog has
+     * already dismissed itself; a video that cannot be used changes nothing.
+     */
+    default void applyLiveVideoForThemePicker(@NonNull Uri uri) {}
 
     boolean toggleWallpaperMode();
 
