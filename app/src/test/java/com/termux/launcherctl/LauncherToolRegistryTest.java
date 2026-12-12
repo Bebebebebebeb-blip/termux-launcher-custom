@@ -606,12 +606,12 @@ public class LauncherToolRegistryTest {
             registry.getTool("pane.split_vertical").defaultBindings.get(0).condition);
         assertEquals(4, registry.getTool("pane.focus_direction").defaultBindings.size());
         assertEquals(4, registry.getTool("pane.resize").defaultBindings.size());
-        // Swap rides the leader the palette's own second stroke uses, one arrow per direction,
-        // each deriving its direction argument from the arrow that was pressed.
+        // Swap is one direct Ctrl+Shift chord per direction: the Ctrl+Alt+Space leader is
+        // consumed by Android's IME/language switching before the app sees it.
         assertEquals(4, registry.getTool("pane.swap").defaultBindings.size());
-        assertEquals("ctrl+alt+space>left",
+        assertEquals("ctrl+shift+left",
             registry.getTool("pane.swap").defaultBindings.get(0).stroke);
-        assertEquals("ctrl+alt+space>down",
+        assertEquals("ctrl+shift+down",
             registry.getTool("pane.swap").defaultBindings.get(3).stroke);
         assertEquals(LauncherToolRegistry.BindingCondition.SPLITS_ON,
             registry.getTool("pane.swap").defaultBindings.get(0).condition);

@@ -33,7 +33,7 @@ the keys go to the shell.
 | `Ctrl+Alt+W` | **Kill focused pane** | (to the shell) |
 | `Alt+Arrow` | **Move pane focus** that way (goes to the shell when there is no pane that way) | (to the shell) |
 | `Ctrl+Alt+Shift+Arrow` | **Resize pane**: grow the focused pane that way | (to the shell) |
-| `Ctrl+Alt+Space` then `Arrow` | **Swap pane** with the pane that way | (to the shell) |
+| `Ctrl+Shift+Arrow` | **Swap pane** with the pane that way | (to the shell) |
 | `Ctrl+Alt+L` | **Next pane layout** | (to the shell) |
 | `Ctrl+Alt+F` | **Float / dock pane** | (to the shell) |
 | ``Ctrl+Alt+` `` | **Toggle scratchpad** | (to the shell) |

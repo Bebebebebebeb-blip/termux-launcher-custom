@@ -18,7 +18,8 @@ under twenty items; past that, the oldest are re-judged first.
   glass with text readable at the floored veil, one pane and split, keyboard up and down,
   Docked and Floating dock styles, and each style's icons take the current palette while the
   video plays; a split pane's corner-tab swap pad shows only the arrows with a neighbour plus
-  Back and `Ctrl+Alt+Space` then `Arrow` swaps that way (hint strip reads `←↓↑→ swap pane`),
+  Back and `Ctrl+Shift+Arrow` swaps that way (the old `Ctrl+Alt+Space` leader is gone: Android
+  eats it for IME/language switching),
   a lone or maximised pane offers no swap and a floating pane swaps nothing, with the keyboard
   up and down · pong over adb, with the developer's go-ahead.
 - 2026-12-12 · branch feat/appearance-upgrade (Appearance hub + elements) · On the emulator or
@@ -49,11 +50,12 @@ under twenty items; past that, the oldest are re-judged first.
   off restores the stock artwork at once; `scripts/perf-baseline.sh memory` before and after the
   toggle shows no budget moved (reasoned from the code: the same rendered bitmaps, the raw store
   untouched) · pong over adb, with the developer's go-ahead.
-- 2026-12-12 · feat/pane-swap (ae25b4bb9..61a110986) · the corner-tab swap pad, the
-  `Ctrl+Alt+Space` then `Arrow` bind and its hint-strip chip · passes when a split pane's pad
+- 2026-12-12 · feat/pane-swap (ae25b4bb9..61a110986) · the corner-tab swap pad and the
+  `Ctrl+Shift+Arrow` bind · passes when a split pane's pad
   shows only the arrows with a neighbour plus Back, an arrow swaps and the tab follows the
   shell, Back swaps nothing, a lone pane's tab has no swap, a maximised pane's tab drops it,
-  and the held leader's strip reads `←↓↑→ swap pane` while the arrows swap · pong over adb
+  and `Ctrl+Shift+Arrow` swaps without tripping the IME/language switch the old
+  `Ctrl+Alt+Space` leader did · pong over adb
   with the go-ahead, or emulator tl16.
 - 2026-11-01 · rel/1.2.2 backport · Seen on emulator tl16 2026-11-01: fresh 1.2.1 to 1.2.2 upgrade,
   Nix fresh bootstrap, segmented pills, dock hold and unpin, drawer folder pull, hardware keys in

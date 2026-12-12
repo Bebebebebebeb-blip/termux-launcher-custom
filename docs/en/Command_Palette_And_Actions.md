@@ -65,7 +65,7 @@ Pane, window, session-browser and workspace actions need **Split-pane controls**
 | `pane.split_horizontal` | Split pane horizontally | | `Ctrl+Alt+H` (on) |
 | `pane.focus_direction` | Move pane focus | `direction`: `left`, `right`, `up`, `down` (required) | `Alt+Arrow` (on) |
 | `pane.resize` | Resize pane | `direction`: `left`, `right`, `up`, `down` (required) | `Ctrl+Alt+Shift+Arrow` (on) |
-| `pane.swap` | Swap pane | `direction`: `left`, `right`, `up`, `down` (required) | `Ctrl+Alt+Space` then `Arrow` (on) |
+| `pane.swap` | Swap pane | `direction`: `left`, `right`, `up`, `down` (required) | `Ctrl+Shift+Arrow` (on) |
 | `pane.kill_focused` | Kill focused pane | | `Ctrl+Alt+W` (on) |
 | `pane.layout` | Pane layout | `layout`: `stack`, `grid`, `dwindle`, `tall`, `fat`, `horizontal`, `vertical` (required) | |
 | `pane.next_layout` | Next pane layout | | `Ctrl+Alt+L` (on) |

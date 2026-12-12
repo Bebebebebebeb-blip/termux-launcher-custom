@@ -599,9 +599,10 @@ public final class LauncherToolRegistry {
                 Binding.of("ctrl+alt+shift+right", BindingCondition.SPLITS_ON),
                 Binding.of("ctrl+alt+shift+up", BindingCondition.SPLITS_ON),
                 Binding.of("ctrl+alt+shift+down", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
-        // Behind the leader, like the palette's own second stroke: every plain arrow chord is
-        // already spoken for (focus, windows and sessions on Ctrl+Alt, resize on Shift), and an
-        // arrow after the leader derives its direction argument the way the other arrow binds do.
+        // One direct chord per direction, on the Ctrl+Shift family: every Ctrl+Alt arrow chord is
+        // already spoken for (windows and sessions there, resize once Shift joins), and the
+        // Ctrl+Alt+Space leader this once rode is consumed by Android's own IME/language
+        // switching before the app ever sees it. Ctrl+Shift is the free family left.
         addUi(map, TOOL_PANE_SWAP,
             "Swap the focused pane with its neighbour in a direction.",
             schemaObject()
@@ -609,10 +610,10 @@ public final class LauncherToolRegistry {
                 .build(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_PANE, R.string.tool_pane_swap, R.string.tool_desc_pane_swap, Arrays.asList(
-                Binding.of("ctrl+alt+space>left", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+space>right", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+space>up", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+space>down", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+                Binding.of("ctrl+shift+left", BindingCondition.SPLITS_ON),
+                Binding.of("ctrl+shift+right", BindingCondition.SPLITS_ON),
+                Binding.of("ctrl+shift+up", BindingCondition.SPLITS_ON),
+                Binding.of("ctrl+shift+down", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
         addUi(map, TOOL_PANE_KILL_FOCUSED,
             "Terminate the shell running in the focused pane.",
             schemaEmpty(),
