@@ -26,6 +26,7 @@ import com.termux.app.launcher.icon.DockIconCache;
 import com.termux.app.launcher.icon.LauncherIconStore;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.themes.ThemeIconPack;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
@@ -201,9 +202,21 @@ public final class LauncherAppDataProvider {
     public synchronized String iconPackIdentity() {
         if (iconPackIdentity == null) {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
-            iconPackIdentity = preferences == null ? "" : iconPackRepository.activeIconPackIdentity(
-                preferences.getAppLauncherIconPackPackage(),
-                preferences.getAppLauncherPinnedIconPackPackage());
+            if (preferences == null) {
+                iconPackIdentity = "";
+            } else {
+                // The active theme's choice is part of the configuration in force: its pack
+                // stands over the settings' global one (a built-in style, over no pack), and
+                // its token keys every treated-artwork cache, so a theme switch can never
+                // serve a render made under another theme's icons.
+                ThemeIconPack themePack =
+                    ThemeIconPack.parse(preferences.getActiveThemeIconPackToken());
+                iconPackIdentity = iconPackRepository.activeIconPackIdentity(
+                    themePack.effectiveExternalPackage(
+                        preferences.getAppLauncherIconPackPackage()),
+                    preferences.getAppLauncherPinnedIconPackPackage())
+                    + "|" + themePack.cacheToken();
+            }
             iconStore.setIconPackIdentity(iconPackIdentity);
         }
         return iconPackIdentity;

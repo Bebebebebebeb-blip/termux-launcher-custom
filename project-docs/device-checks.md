@@ -597,6 +597,24 @@ under twenty items; past that, the oldest are re-judged first.
   read that as the bug.)
 
 ## Developer
+### Theme packs and configs (12-13)
+- 2026-12-13 · branch feat/theme-packs-configs · On pong, by hand: in `~/.termux/themes/NAME/`
+  put an `icon-pack.txt` naming an installed pack (the theme picker's held-card choice writes
+  it too) and `configs/fastfetch/config.jsonc`, apply that theme from the picker, then a bare
+  theme, then the first again · passes when the theme's pack stands on the drawer, dock,
+  Widgets grid and suggestions with it applied and the settings' own resolution is back with
+  the bare theme (and restored on switching back); running `fastfetch` shows this theme's
+  config after applying it, the bare theme leaves that file in place as documented, and
+  switching back restores this theme's bytes exactly; the theme card says what it carries
+  under its name, keyboard up and down · pong, by hand.
+- 2026-12-13 · branch feat/theme-packs-configs · On pong, by hand: hold a folder theme's card
+  in the picker and choose each icon option in turn (Use my current icon pack, Original
+  icons, System icons, Glass icons, an installed pack), then apply the theme · passes when
+  each choice lands at once in the picker's list and only takes over the home screen's icons
+  with the theme applied (editing the choice of the already-active theme moves them at once),
+  a loose picture's card offers no choice and applies as a bare picture exactly as before ·
+  pong, by hand.
+
 ### Free windows feel (12-12)
 - 2026-12-12 · feat/free-windows on feat/build-next · On pong with two and three panes: do
   freshly freed panes cascade somewhere readable, are the move handle and resize corner easy

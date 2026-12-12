@@ -211,6 +211,51 @@ public class ThemePickerEntriesTest {
             labels(entries));
     }
 
+    private static ThemeStore.Theme packed(String name, ThemeIconPack pack,
+                                           ThemeConfigs.Payload... configs) {
+        return new ThemeStore.Theme(name, new File("/themes/" + name + ".png"),
+            new File("/themes/" + name), pack, Arrays.asList(configs));
+    }
+
+    private static ThemeConfigs.Payload fastfetchConfig() {
+        return new ThemeConfigs.Payload("fastfetch",
+            new File("/themes/rain/configs/fastfetch/config.jsonc"), "config.jsonc");
+    }
+
+    @Test
+    public void aBareThemesStateLineIsEmpty() {
+        assertEquals("", ThemePickerEntries.themeStateLine(RAIN));
+        assertEquals("", ThemePickerEntries.themeStateLine(
+            packed("plain", ThemeIconPack.NONE)));
+    }
+
+    @Test
+    public void theStateLineNamesWhatTheThemeCarries() {
+        assertEquals("Glass icons · fastfetch config",
+            ThemePickerEntries.themeStateLine(
+                packed("rain", ThemeIconPack.GLASS, fastfetchConfig())));
+        assertEquals("Original icons", ThemePickerEntries.themeStateLine(
+            packed("rain", ThemeIconPack.ORIGINAL)));
+        assertEquals("System icons", ThemePickerEntries.themeStateLine(
+            packed("rain", ThemeIconPack.SYSTEM)));
+        assertEquals("Icon pack", ThemePickerEntries.themeStateLine(
+            packed("rain", ThemeIconPack.external("pack.theme"))));
+        assertEquals("fastfetch config", ThemePickerEntries.themeStateLine(
+            packed("rain", ThemeIconPack.NONE, fastfetchConfig())));
+    }
+
+    @Test
+    public void theChoiceListNamesTheDefaultAndTheStyles() {
+        assertEquals("Use my current icon pack",
+            ThemePickerEntries.iconPackChoiceLabel(ThemeIconPack.NONE));
+        assertEquals("Original icons",
+            ThemePickerEntries.iconPackChoiceLabel(ThemeIconPack.ORIGINAL));
+        assertEquals("System icons",
+            ThemePickerEntries.iconPackChoiceLabel(ThemeIconPack.SYSTEM));
+        assertEquals("Glass icons",
+            ThemePickerEntries.iconPackChoiceLabel(ThemeIconPack.GLASS));
+    }
+
     @Test
     public void aBlankOrAbsentQueryKeepsEveryCard() {
         List<ThemePickerEntries.Entry> all = build();

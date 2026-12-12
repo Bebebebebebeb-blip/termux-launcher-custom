@@ -1090,6 +1090,25 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_PINNED_ICON_PACK_PACKAGE, value == null ? "" : value, true);
     }
 
+    public String getActiveThemeName() {
+        return SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_ACTIVE_THEME_NAME,
+            TERMUX_APP.DEFAULT_ACTIVE_THEME_NAME, true);
+    }
+
+    public void setActiveThemeName(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_ACTIVE_THEME_NAME, value == null ? "" : value, true);
+    }
+
+    /** The active theme's icon-pack token, as its folder stores it; "" follows the pack keys. */
+    public String getActiveThemeIconPackToken() {
+        return SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_ACTIVE_THEME_ICON_PACK,
+            TERMUX_APP.DEFAULT_ACTIVE_THEME_ICON_PACK, true);
+    }
+
+    public void setActiveThemeIconPackToken(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_ACTIVE_THEME_ICON_PACK, value == null ? "" : value, true);
+    }
+
     public boolean isAppLauncherIconPackPinnedOnly() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_ICON_PACK_PINNED_ONLY,
             TERMUX_APP.DEFAULT_APP_LAUNCHER_ICON_PACK_PINNED_ONLY);
