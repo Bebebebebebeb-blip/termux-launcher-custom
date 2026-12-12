@@ -520,10 +520,10 @@ public class PaneGlassBackdropViewTest {
 
     /**
      * The Pane dim is a pane slab's own: dressing a terminal pane hands it the setting, while
-     * dressing a wall page — the background a free window floats over — hands it none, at the
-     * strongest setting any more than at the default. Over live video that is the difference
-     * between a veil standing over the picture and no veil at all. Native graphics: the final
-     * assertions are on drawn pixels.
+     * dressing a wall page hands it the shipped default only — never the user's setting, at
+     * the strongest setting any more than at the default. (The Widgets page pinned as the
+     * free windows' desktop zeroes its slab through its own owner; that seam is pinned in
+     * WidgetPaneFrameBorderTest.) Native graphics: the final assertions are on drawn pixels.
      */
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -547,8 +547,10 @@ public class PaneGlassBackdropViewTest {
             android.graphics.Color.alpha(drawnPixel(backdrop)));
 
         assertTrue(PaneGlass.apply(strongest, frame, backdrop, 0f, false));
-        assertEquals("a wall page wears none of it", 0, backdrop.paneDimAlpha());
-        assertEquals("and no veil stands over the video behind the page", 0,
+        assertEquals("a wall page wears none of the setting, only the shipped default",
+            PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA, backdrop.paneDimAlpha());
+        assertEquals("and over the video its veil is that default, not the strongest setting",
+            PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA,
             android.graphics.Color.alpha(drawnPixel(backdrop)));
 
         // Tiled terminal panes are unchanged: still dressed with the setting itself.
