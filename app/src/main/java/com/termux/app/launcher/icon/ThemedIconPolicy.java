@@ -13,9 +13,16 @@ import androidx.annotation.NonNull;
  * putting it in the theme's colour. Turning the feature off is a mode of its own, so a key built
  * from {@link #cacheToken} never has to guess whether a tint meant "off".
  *
- * <p>The tint colour itself is not decided here: the caller resolves the theme's primary role in
- * its own themed context, which is the one colour that already follows both the wallpaper scheme
- * and the launcher's own scheme, and hands it in.
+ * <p>Material You mode narrows that rule: only the shipped monochrome layer is recoloured (in the
+ * system palette's accent, resolved by the caller), and an icon without one keeps its original
+ * artwork — no luminance filter is laid over somebody else's pixels merely for being in the mode.
+ * Glass mode keeps the shipped behaviour exactly: the themed-icons preference decides, and icons
+ * without a layer take the tinted composite.
+ *
+ * <p>The tint colour itself is not decided here: the caller resolves it (the theme's primary role
+ * in glass, the system accent or the launcher's Material You scheme tint in Material You mode)
+ * and hands it in, together with which of those it was, so a key can tell a source change from
+ * a colour change even when both resolve to the same colour.
  */
 public final class ThemedIconPolicy {
 
@@ -37,22 +44,58 @@ public final class ThemedIconPolicy {
 
     private ThemedIconPolicy() {}
 
-    /** The mode for artwork whose monochrome layer is present exactly when {@code hasMonochromeLayer}. */
+    /**
+     * The mode for artwork whose monochrome layer is present exactly when
+     * {@code hasMonochromeLayer}, in glass mode: the shipped rule, kept as its own entry point so
+     * existing callers and keys are untouched.
+     */
     @NonNull
     public static Mode modeFor(boolean themedIconsEnabled, boolean hasMonochromeLayer) {
+        return modeFor(themedIconsEnabled, false, hasMonochromeLayer);
+    }
+
+    /**
+     * The mode for one icon under the rendering mode in force. Material You forces the treatment
+     * on (the mode is the opt-in, so {@code themedIconsEnabled} no longer decides it) but only
+     * recolours the layer an app actually shipped for it: an icon without one is {@link Mode#OFF},
+     * its original artwork, never the {@link Mode#TINTED} luminance filter. Glass keeps the
+     * shipped rule — the preference decides, and an icon without a layer is tinted.
+     */
+    @NonNull
+    public static Mode modeFor(boolean themedIconsEnabled, boolean materialYou,
+                               boolean hasMonochromeLayer) {
+        if (materialYou) return hasMonochromeLayer ? Mode.MONOCHROME_LAYER : Mode.OFF;
         if (!themedIconsEnabled) return Mode.OFF;
         return hasMonochromeLayer ? Mode.MONOCHROME_LAYER : Mode.TINTED;
     }
 
     /**
-     * The token a render is keyed under for one tint, empty when the feature is off. Alpha is
-     * masked out: the tint is applied as an opaque colour, so an alpha-only change from the
+     * The token a glass render is keyed under for one tint, empty when the feature is off. Alpha
+     * is masked out: the tint is applied as an opaque colour, so an alpha-only change from the
      * theme must not read as a new treatment and throw away a warm cache.
      */
     @NonNull
     public static String cacheToken(boolean themedIconsEnabled, int tintColor) {
-        if (!themedIconsEnabled) return "";
-        return "themed:" + Integer.toHexString(tintColor & 0xFFFFFF);
+        return cacheToken(themedIconsEnabled, false, tintColor, false);
+    }
+
+    /**
+     * The token a render is keyed under, naming the treatment as well as the colour. Material
+     * You is in the token because the mode changes what the same colour does to an icon without
+     * a monochrome layer (tinted composite in glass, original artwork in Material You), and the
+     * tint's source is in it because a wallpaper-palette colour and a scheme colour can coincide
+     * in value while meaning different futures: restating the old source's colour under the new
+     * one must still drop the warm cache. The treatment applies when the preference is on or the
+     * mode forces it (see {@link #modeFor}); alpha is masked out as in the glass token.
+     */
+    @NonNull
+    public static String cacheToken(boolean themedIconsEnabled, boolean materialYou,
+                                    int tintColor, boolean systemTint) {
+        if (!themedIconsEnabled && !materialYou) return "";
+        String prefix = materialYou
+            ? (systemTint ? "themed-my-system:" : "themed-my:")
+            : "themed:";
+        return prefix + Integer.toHexString(tintColor & 0xFFFFFF);
     }
 
     /**
