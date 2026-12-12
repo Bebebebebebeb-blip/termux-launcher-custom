@@ -320,6 +320,12 @@ public class TerminalPaneController {
      * per-frame re-aim of a slide does not look it up in every pane.
      */
     private final Map<TerminalSession, PaneGlassBackdropView> mPaneGlassViews = new HashMap<>();
+    /**
+     * Live wallpaper playing under the panes: every slab lets the video through instead of its
+     * frosted poster (see {@link PaneGlassBackdropView#setVideoPassthrough}). Remembered here so
+     * a pane created or re-dressed while the video runs comes up in the same mode.
+     */
+    private boolean mLiveVideoPassthrough;
     private final Map<TerminalSession, TerminalView> mPaneViews = new HashMap<>();
     /** Live border drawable + focus state per pane, so a focus flip can crossfade and a
      *  redundant re-render can leave a mid-flight crossfade untouched instead of snapping it. */
@@ -3612,6 +3618,19 @@ public class TerminalPaneController {
     private boolean mDressedOpeningLine;
 
     /**
+     * The live wallpaper started or stopped: every slab flips between its frosted poster and
+     * letting the video through ({@link PaneGlassBackdropView#setVideoPassthrough}). Panes made
+     * later read the remembered flag in {@link #applyPaneGlass}.
+     */
+    public void setLiveVideoPassthrough(boolean passthrough) {
+        if (mLiveVideoPassthrough == passthrough) return;
+        mLiveVideoPassthrough = passthrough;
+        for (PaneGlassBackdropView backdrop : mPaneGlassViews.values()) {
+            if (backdrop != null) backdrop.setVideoPassthrough(passthrough);
+        }
+    }
+
+    /**
      * The wall moved the terminal page, or the wallpaper panned under it: every slab re-aims at
      * whatever is behind it now. The wall moves its pages by translation, which never redraws a
      * child, and the frost is aimed in screen space, so this runs per frame of a slide — and does
@@ -3651,6 +3670,7 @@ public class TerminalPaneController {
             if (backdrop == null) continue;
             if (!PaneGlass.apply(mSurfaceStyle, frame, backdrop, radiusPx, true))
                 releasePanePlank(frame);
+            backdrop.setVideoPassthrough(mLiveVideoPassthrough);
         }
         // The corner tab is cut from the same glass as the pane it grows out of, and re-dressed
         // in the same pass, so a new frost frame reaches the tab as it reaches the slabs.
@@ -3788,7 +3808,10 @@ public class TerminalPaneController {
             mPaneFrames.put(session, frame);
             mPaneViews.put(session, view);
             PaneGlassBackdropView glass = frame.findViewById(R.id.terminal_pane_glass);
-            if (glass != null) mPaneGlassViews.put(session, glass);
+            if (glass != null) {
+                mPaneGlassViews.put(session, glass);
+                glass.setVideoPassthrough(mLiveVideoPassthrough);
+            }
             (view).setTouchMouseMode(mTouchMouseMode);
             PaneGlass.followLayout(glass);
             applyPaneGlass();

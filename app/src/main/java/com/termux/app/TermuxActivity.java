@@ -4003,6 +4003,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * {@code onBlurFrameReady} brings this pass round again when the new one lands.</p>
      */
     private void updateWallpaperBackdrop() {
+        boolean liveVideo = mLiveWallpaperView != null && mLiveWallpaperView.isLiveActive();
+        if (mPaneController != null) mPaneController.setLiveVideoPassthrough(liveVideo);
         WallpaperBackdropView backdrop = mWallpaperBackdropView;
         if (backdrop == null) return;
         View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
@@ -4010,7 +4012,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             backdrop.hide();
             return;
         }
-        if (mLiveWallpaperView != null && mLiveWallpaperView.isLiveActive()) {
+        if (liveVideo) {
             // The video under the backdrop is the picture now; the backdrop carries only the dim
             // it wears, at the same rect its poster frame would have worn.
             backdrop.showDimOnly(getWallpaperCaptureFrameRect(), wallGroundColor());

@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
@@ -22,6 +23,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 
 /**
  * The frost's anchor. A pane is transformed constantly — the plank tilts it under a finger and the
@@ -349,5 +351,53 @@ public class PaneGlassBackdropViewTest {
         backdrop.layoutOriginOnScreen(after);
         assertEquals(layout[0], after[0]);
         assertEquals(layout[1], after[1]);
+    }
+
+    /**
+     * Over a live wallpaper the slab lets the video through: the poster's frosted frame goes,
+     * the tint (transparent here) with it, and only the veil stays — floored, because the
+     * measured veil was taken over the poster, and a busy moving picture must not starve the
+     * ink of contrast. Native graphics: the assertion is on drawn pixels.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void liveVideoPassthroughSkipsThePosterFrameAndFloorsTheVeil() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root = new FrameLayout(activity);
+        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
+        root.addView(backdrop);
+        activity.setContentView(root);
+        root.measure(0, 0);
+        root.layout(0, 0, 100, 100);
+        backdrop.layout(0, 0, 100, 100);
+
+        Bitmap poster = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        android.graphics.Paint red = new android.graphics.Paint();
+        red.setColor(0xFFFF0000);
+        new Canvas(poster).drawRect(0, 0, 100, 100, red);
+        backdrop.setGlass(poster, new Rect(0, 0, 100, 100), android.graphics.Color.TRANSPARENT,
+            null, 0, 0f, null);
+
+        Bitmap frosted = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        backdrop.draw(new Canvas(frosted));
+        assertEquals("the poster frost covers the pane", 0xFFFF0000, frosted.getPixel(50, 50));
+
+        assertTrue("starting the passthrough is a change", backdrop.setVideoPassthrough(true));
+        assertFalse("and restating it is not", backdrop.setVideoPassthrough(true));
+        assertTrue(backdrop.videoPassthrough());
+
+        Bitmap live = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        backdrop.draw(new Canvas(live));
+        int pixel = live.getPixel(50, 50);
+        assertEquals("only the floored veil stands over the video", 128,
+            android.graphics.Color.alpha(pixel));
+        assertEquals(0, android.graphics.Color.red(pixel));
+        assertEquals(0, android.graphics.Color.green(pixel));
+        assertEquals(0, android.graphics.Color.blue(pixel));
+
+        assertTrue("stopping the passthrough is a change", backdrop.setVideoPassthrough(false));
+        Bitmap frostedAgain = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        backdrop.draw(new Canvas(frostedAgain));
+        assertEquals("the frost is back", 0xFFFF0000, frostedAgain.getPixel(50, 50));
     }
 }

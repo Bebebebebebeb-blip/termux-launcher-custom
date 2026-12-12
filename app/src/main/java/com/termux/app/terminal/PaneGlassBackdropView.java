@@ -133,6 +133,14 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private int mCornerMaskWidth;
     private int mCornerMaskHeight;
     private float mCornerMaskPathRadius;
+    /**
+     * A live wallpaper is playing under this slab: the poster's frosted frame and the grain are
+     * skipped so the video itself shows through the pane, while the tint and the veil stay — the
+     * veil at a floored alpha, since it was measured against the poster, not the moving picture.
+     */
+    private boolean mVideoPassthrough;
+    /** The least veil alpha drawn over live video: half the terminal background under the ink. */
+    private static final int VIDEO_PASSTHROUGH_MIN_VEIL_ALPHA = 128;
     /** True until the aim has been written for the frame, the program and the place drawn now. */
     private boolean mAimStale = true;
     private int mLastWidth = -1;
@@ -297,6 +305,26 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         if (refreshVeil()) invalidate();
     }
 
+    /**
+     * Whether the live wallpaper under this slab shows through it: no frosted poster frame, no
+     * grain — the tint, the veil (floored, see {@link #passthroughVeilColor}) and the rim stay.
+     * Idempotent; a change tells the border and invalidates, never re-dresses.
+     *
+     * @return true when the mode actually flipped
+     */
+    public boolean setVideoPassthrough(boolean passthrough) {
+        if (mVideoPassthrough == passthrough) return false;
+        mVideoPassthrough = passthrough;
+        tellEdge();
+        invalidate();
+        return true;
+    }
+
+    /** Whether live video currently shows through this slab. Package-private for tests. */
+    boolean videoPassthrough() {
+        return mVideoPassthrough;
+    }
+
     /** The veil this slab is drawn with right now, for tests and the departure card. */
     public int veilColor() {
         return mVeilColor;
@@ -420,8 +448,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      */
     @Override
     public boolean drawsEdge() {
-        return getVisibility() == View.VISIBLE && mProgram != null && mFrame != null
-            && !mFrame.isRecycled();
+        return getVisibility() == View.VISIBLE && !mVideoPassthrough && mProgram != null
+            && mFrame != null && !mFrame.isRecycled();
     }
 
     @Override
@@ -665,6 +693,19 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         return mCrossfade.isFinished() ? null : mPreviousFrame;
     }
 
+    /**
+     * The veil over live video: the measured one with its alpha raised to the floor. The measure
+     * was taken over the poster (a live frame cannot be sampled into the blur cache), so over a
+     * bright moving picture it can under-veil; the floor keeps the ink's contrast whatever the
+     * video does under this pane. A transparent measured veil floors to black, which only shows
+     * where the terminal itself paints nothing — an opaque pane background covers it either way.
+     */
+    private int passthroughVeilColor() {
+        int alpha = Math.max(android.graphics.Color.alpha(mVeilColor),
+            VIDEO_PASSTHROUGH_MIN_VEIL_ALPHA);
+        return (alpha << 24) | (mVeilColor & 0x00FFFFFF);
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         int width = getWidth();
@@ -680,7 +721,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         }
         // A software canvas refuses a RuntimeShader (a RealtimeBlurView capturing the window is
         // one), so the refracted frame sits that pass out; it only feeds another view's blur.
-        if (mFrame != null && !mFrame.isRecycled() && mFrameShader != null
+        if (!mVideoPassthrough && mFrame != null && !mFrame.isRecycled() && mFrameShader != null
                 && (mProgram == null || canvas.isHardwareAccelerated())) {
             BitmapShader aimShader = mFrameShader;
             Bitmap aimFrame = mFrame;
@@ -788,11 +829,12 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             // veil here: none of those re-dress it, and the veil is memoised per rect, so a pane
             // that did not move costs one walk up the tree.
             if (mVeilSource != null && veilRectMoved()) refreshVeil();
-            if (android.graphics.Color.alpha(mVeilColor) > 0) {
-                mTintPaint.setColor(mVeilColor);
+            int veil = mVideoPassthrough ? passthroughVeilColor() : mVeilColor;
+            if (android.graphics.Color.alpha(veil) > 0) {
+                mTintPaint.setColor(veil);
                 canvas.drawRect(0f, 0f, width, height, mTintPaint);
             }
-            if (mGrain != null) {
+            if (!mVideoPassthrough && mGrain != null) {
                 mGrain.setBounds(0, 0, width, height);
                 mGrain.draw(canvas);
             }
