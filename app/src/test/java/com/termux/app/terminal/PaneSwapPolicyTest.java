@@ -11,6 +11,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
@@ -82,6 +83,50 @@ public class PaneSwapPolicyTest {
             Arrays.asList(farLeft, farRight), Direction.RIGHT, TOLERANCE));
         assertEquals(-1, PaneSwapPolicy.neighbourAcross(farLeft,
             Arrays.asList(farLeft, farRight), Direction.DOWN, TOLERANCE));
+    }
+
+    @Test
+    public void directionsWithNeighbour_namesOnlyTheEdgesThatBorderAnotherPane() {
+        RectF left = new RectF(0, 0, 298, 1000);
+        RectF right = new RectF(302, 0, 600, 1000);
+        List<RectF> panes = Arrays.asList(left, right);
+
+        assertEquals(EnumSet.of(Direction.RIGHT),
+            PaneSwapPolicy.directionsWithNeighbour(left, panes, TOLERANCE));
+        assertEquals(EnumSet.of(Direction.LEFT),
+            PaneSwapPolicy.directionsWithNeighbour(right, panes, TOLERANCE));
+        // A lone pane borders nothing, so a swap pad over it would have nothing honest to show.
+        assertEquals(EnumSet.noneOf(Direction.class),
+            PaneSwapPolicy.directionsWithNeighbour(left,
+                java.util.Collections.singletonList(left), TOLERANCE));
+    }
+
+    @Test
+    public void directionsWithNeighbour_findsEveryEdgeOfAMiddlePane() {
+        RectF top = new RectF(0, 0, 600, 248);
+        RectF middle = new RectF(150, 252, 450, 748);
+        RectF bottomLeft = new RectF(0, 752, 298, 1000);
+        RectF bottomRight = new RectF(302, 752, 600, 1000);
+        RectF left = new RectF(0, 252, 146, 748);
+        RectF right = new RectF(454, 252, 600, 748);
+        List<RectF> panes = Arrays.asList(top, middle, bottomLeft, bottomRight, left, right);
+
+        assertEquals(EnumSet.allOf(Direction.class),
+            PaneSwapPolicy.directionsWithNeighbour(middle, panes, TOLERANCE));
+    }
+
+    @Test
+    public void directionForKeyCode_namesTheArrowKeysOnly() {
+        assertEquals(Direction.LEFT, PaneSwapPolicy.directionForKeyCode(
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT));
+        assertEquals(Direction.RIGHT, PaneSwapPolicy.directionForKeyCode(
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT));
+        assertEquals(Direction.UP, PaneSwapPolicy.directionForKeyCode(
+            android.view.KeyEvent.KEYCODE_DPAD_UP));
+        assertEquals(Direction.DOWN, PaneSwapPolicy.directionForKeyCode(
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN));
+        assertNull(PaneSwapPolicy.directionForKeyCode(android.view.KeyEvent.KEYCODE_ENTER));
+        assertNull(PaneSwapPolicy.directionForKeyCode(android.view.KeyEvent.KEYCODE_A));
     }
 
     @Test
