@@ -19,6 +19,7 @@ import com.termux.app.launcher.icon.ArtworkFootprint;
 import com.termux.app.launcher.icon.DrawablePixels;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.PinnedIconOverride;
+import com.termux.app.themes.ThemeIconPack;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.ArrayList;
@@ -138,7 +139,11 @@ public final class LauncherIconResolver {
 
         boolean provisional = false;
         if (preferences != null) {
-            ResolvedIcon fromPack = fromPack(preferences.getAppLauncherIconPackPackage(), ref, systemFallback);
+            // The active theme's own choice stands over the settings' pack, so every surface
+            // resolving here (drawer, dock, widgets, suggestions) draws the theme's icons.
+            String effectivePack = activeThemeIconPack().effectiveExternalPackage(
+                preferences.getAppLauncherIconPackPackage());
+            ResolvedIcon fromPack = fromPack(effectivePack, ref, systemFallback);
             if (fromPack != null && !fromPack.provisional) return fromPack;
             provisional = fromPack != null;
         }
@@ -200,6 +205,27 @@ public final class LauncherIconResolver {
         ResolvedIcon global = resolveDetailed(ref, null, null);
         return provisional && !global.provisional
             ? new ResolvedIcon(global.drawable, global.iconPackArtwork, true) : global;
+    }
+
+    /**
+     * The icon choice of the theme applied most recently, from the preference its apply wrote.
+     * {@link ThemeIconPack#NONE} when no theme is active or none carries a choice, in which
+     * case resolution is exactly what it was before themes carried packs.
+     */
+    @NonNull
+    public ThemeIconPack activeThemeIconPack() {
+        if (preferences == null) return ThemeIconPack.NONE;
+        return ThemeIconPack.parse(preferences.getActiveThemeIconPackToken());
+    }
+
+    /**
+     * The token the active theme's choice is keyed under, for caches of treated artwork and
+     * for whoever renders the built-in styles: the theme's choice reads as part of the pack
+     * configuration, so switching themes never serves a render made under another theme's icons.
+     */
+    @NonNull
+    public String themeIconPackToken() {
+        return activeThemeIconPack().cacheToken();
     }
 
     /**

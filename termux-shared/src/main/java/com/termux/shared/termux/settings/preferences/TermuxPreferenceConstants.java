@@ -727,6 +727,21 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_APP_LAUNCHER_ICON_PACK_PINNED_ONLY = true;
 
         /**
+         * Defines the name of the theme most recently applied; "" when none was.
+         */
+        public static final String KEY_ACTIVE_THEME_NAME = "active_theme_name";
+
+        public static final String DEFAULT_ACTIVE_THEME_NAME = "";
+
+        /**
+         * Defines the icon-pack token of the theme most recently applied, stored as the theme
+         * folder's icon-pack.txt holds it; "" (none) follows the icon-pack keys above.
+         */
+        public static final String KEY_ACTIVE_THEME_ICON_PACK = "active_theme_icon_pack";
+
+        public static final String DEFAULT_ACTIVE_THEME_ICON_PACK = "";
+
+        /**
          * Defines the key for typed pinned apps/folders launcher configuration.
          */
         public static final String KEY_APP_LAUNCHER_PINNED_ITEMS_V2 = "app_launcher_pinned_items_v2";
