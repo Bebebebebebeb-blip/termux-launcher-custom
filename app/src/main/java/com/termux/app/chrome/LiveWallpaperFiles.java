@@ -194,7 +194,7 @@ public final class LiveWallpaperFiles {
         return degrees;
     }
 
-    private static int metadataInt(@NonNull MediaMetadataRetriever retriever, String key) {
+    private static int metadataInt(@NonNull MediaMetadataRetriever retriever, int key) {
         try {
             String value = retriever.extractMetadata(key);
             return value == null ? 0 : Integer.parseInt(value.trim());
