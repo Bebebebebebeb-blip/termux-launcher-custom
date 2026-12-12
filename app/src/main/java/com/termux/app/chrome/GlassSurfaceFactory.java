@@ -250,6 +250,17 @@ public final class GlassSurfaceFactory {
         float cornerRadiusPx = strokeEdges != ChromeEdgeRule.NONE && mSurfaces.roundedDockStyle()
             ? mSurfaces.statusBarRimCornerRadiusPx()
             : 0f;
+        // Material You mode: one opaque tonal fill, so the opacity, slice, foot, grain, veil
+        // and tint arguments are deliberately unused here — tonal elevation replaces the light
+        // model, exactly as on the dock. The corner and the edges the hairline keeps are the
+        // glass ones, so a docked bar stays flush and square where it always did. Glass mode
+        // falls through to exactly the stack it always built.
+        TermuxAppSharedPreferences prefs = mSurfaces.preferences();
+        if (MaterialYouSurface.isMaterialYou(prefs)) {
+            return MaterialYouSurface.status(mSurfaces.context(),
+                Math.max(1, Math.round(mSurfaces.dpToPx(1))), mSurfaces.outlineColor(),
+                cornerRadiusPx, glassDrawsEdge ? ChromeEdgeRule.NONE : strokeEdges);
+        }
         return surface(barAlpha, sliceStart, sliceEnd, true, grain, cornerRadiusPx,
             glassDrawsEdge ? ChromeEdgeRule.NONE : strokeEdges, band, band, statusTintStrength());
     }
@@ -322,6 +333,13 @@ public final class GlassSurfaceFactory {
     public Drawable statusBarExtensionSurface(float barAlpha, float sliceStart, float sliceEnd,
                                               @Nullable GlassBackdropCache.Band veilOf) {
         TermuxAppSharedPreferences preferences = mSurfaces.preferences();
+        // Material You mode: the extension continues the status strip's one opaque fill, so
+        // the seam behind the system bar stays invisible there too — square and hairline-free,
+        // exactly as the glass extension was.
+        if (MaterialYouSurface.isMaterialYou(preferences)) {
+            return MaterialYouSurface.status(mSurfaces.context(), 0, mSurfaces.outlineColor(),
+                0f, ChromeEdgeRule.NONE);
+        }
         int grain = preferences != null
             ? preferences.getStatusBarGrain()
             : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_STATUS_BAR_GRAIN;

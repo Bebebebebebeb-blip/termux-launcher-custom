@@ -98,6 +98,11 @@ public final class M3 {
             com.google.android.material.R.color.m3_sys_color_dark_surface_container_high);
     }
 
+    @ColorInt public static int surfaceContainerLowest(@NonNull Context c) {
+        return color(c, com.google.android.material.R.attr.colorSurfaceContainerLowest,
+            com.google.android.material.R.color.m3_sys_color_dark_surface_container_lowest);
+    }
+
     /** {@code base} at an M3 state-layer opacity (see {@link #STATE_PRESSED} and friends). */
     @ColorInt
     public static int stateLayer(@ColorInt int base, float opacity) {
