@@ -161,6 +161,15 @@ public final class MaterialYouSurface {
     }
 
     // ------------------------------------------------------------- Expressive motion tokens
+    // Named, not yet consumed (Phase 1b): Material You mode has no animation of its own
+    // today — switching modes is an instant repaint, and the motion that exists (pane
+    // travel, fold, arrivals) is the shared glass vocabulary in Motion, which this mode
+    // must not silently re-curve. Inventing a transition here would be decoration without
+    // a seam. When a Material You transition earns one (a mode-switch crossfade, a
+    // migrating surface's first entrance), it takes these tokens; until then they are the
+    // tested statement of which curve and durations it will use. Note M3's expressive
+    // update now points at a spring physics system; the easing/duration system below
+    // remains the transition vocabulary and is what these tokens record.
 
     /**
      * {@code md.sys.motion.easing.emphasized} — cubic-bezier(0.2, 0, 0, 1), the on-screen
@@ -187,16 +196,4 @@ public final class MaterialYouSurface {
     public static final int DURATION_MEDIUM4_MS = 400;
     /** {@code md.sys.motion.duration.long2}: a large expressive transition. */
     public static final int DURATION_LONG2_MS = 500;
-
-    /**
-     * <strong>Named, not yet consumed (Phase 1b).</strong> Material You mode has no animation
-     * of its own today — switching modes is an instant repaint, and the motion that exists
-     * (pane travel, fold, arrivals) is the shared glass vocabulary in {@code Motion}, which
-     * this mode must not silently re-curve. Inventing a transition here would be decoration
-     * without a seam. When a Material You transition earns one (a mode-switch crossfade, a
-     * migrating surface's first entrance), it takes these tokens; until then they are the
-     * tested statement of which curve and durations it will use. Note M3's expressive update
-     * now points at a spring physics system; the easing/duration system above remains the
-     * transition vocabulary and is what these tokens record.
-     */
 }
