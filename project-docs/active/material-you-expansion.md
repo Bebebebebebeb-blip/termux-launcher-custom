@@ -1,0 +1,390 @@
+# Material You expansion — a second rendering mode beside Liquid Glass
+
+Status: design + contained dock-only prototype (this branch, `design/material-you`).
+Written against `main` at `d1bfa7917`.
+
+## Constraint (developer, overriding any "replace glass" reading)
+
+**Liquid Glass remains a selectable mode.** Material You is an *additional* mode beside it,
+not a migration that deletes glass. Nothing in this plan removes, shrinks or re-prices the
+glass stack: ADR 0002/0004/0005, the shared frame, `GlassStack`, the refraction program, the
+blur budgets and the Available-surfaces rules all stay in force for glass mode exactly as
+shipped. There are no glass-removal phases. The work is additive: a mode switch, a second
+set of painters that resolve Material colour roles, and a surface-by-surface adoption of
+that second painter behind the switch.
+
+Both modes must work with the keyboard up and down, Docked and Floating, and light, dark,
+black and Material You schemes — see the surface checklist at the end.
+
+## 1. What exists today (findings)
+
+### The glass stack
+
+- One builder: `app/src/main/java/com/termux/app/chrome/GlassStack.java` —
+  `Spec`/`build`/`lookFor`/`keyboard`. Every glass surface is the same call with its own
+  values: shared frame (`SharedFrameDrawable`, sampled at live screen position per ADR 0004),
+  frost filter, AGSL refraction (`GlassRefraction`, API 33+, or a `RenderEffect` route on the
+  dock/under-pill strip), tint + vertical light model (`GlassSurfaceFactory.surface`,
+  `DockGlassRendering`), grain, rim/gathered light, and a `ChromeInk` band veil.
+- The tint-only funnel for the dock family is
+  `GlassSurfaceFactory.dockSurface(...)` — all overloads end at the five-argument form whose
+  callers include the decor nav strip, the off-dock plank, the controls bar and the status
+  surface (`TermuxActivity` lines 6298, 8109, 8652, 10073, 10302, 12910, 16177, 22838).
+  That funnel is the prototype seam (§6).
+- Frames live in `WallpaperBlurCache`: budget 72 MB, at most 6 radii, ~1 MB per radius at
+  quarter resolution (`docs/agents/performance.md`). Capture and blur run on the
+  `wallpaper-blur` worker owned by `ChromeRenderer`.
+- Looks (Clear/`minimal`, Mist/`frost`, Tint/`stock`, Solid, Custom) are
+  `SurfacePresets` — data over the *glass* keys, format 6. A Look deliberately never changes
+  the dock Style and never writes Layout-owned corners/margins
+  (`SurfacePresets.isLayoutOwned`). The material family (`surface_material`:
+  `glass`/`frost`/`solid`) only remembers which point on a family's curve the Base
+  blur/opacity/grain triple came from (`SurfaceMaterials`); it is display state, not a
+  rendering mode.
+- Surfaces and inheritance: `SurfaceSlot` {DOCK, KEYBOARD, STATUS, CANVAS} ×
+  `SurfaceProperty` {BLUR, OPACITY, GRAIN, TINT, CORNER_RADIUS, SIDE_GAP}, resolved in
+  `TermuxAppSharedPreferences` so every getter already returns the resolved value. Stored
+  radius `-1` is the follow-the-Style sentinel (`resolveAutoCornerRadiusDp`), resolved in
+  one place. Shipped defaults are pinned by `adoptShippedSurfaceDefaults()`.
+- Chrome orchestration is `ChromeRenderer` (scopes, coalesced apply, first-frame frost gate,
+  blur heartbeat/recovery, `redressFromState()`). Nothing here may grow a new gate without
+  a backstop (AGENTS.md §1): the keyboard reveal gate's three fail-safes stay untouched.
+
+### Material You plumbing that already exists
+
+- Colour roles: `app/src/main/res/values-v31/colors.xml` and `values-night-v31/colors.xml`
+  map the `termux_*` palette onto `@android:color/system_accent1/2/3_*` and
+  `system_neutral1_*`; below API 31 the static `values/colors.xml` M3 baseline serves.
+  The base theme parents `Theme.Material3.DynamicColors.DayNight`
+  (`termux-shared/src/main/res/values-v31/themes.xml`).
+- `com.termux.app.material.M3` is the one place hand-built views resolve M3 roles, shapes,
+  type and state layers (`surfaceContainer()`, `surfaceContainerLow/High()`,
+  `outlineVariant()`, `scrim()`, …) with M3 baseline fallbacks.
+- Scheme chrome: `LauncherSchemeTheme` derives a full Material token set from the terminal
+  scheme (`LauncherThemeTokens`: surface-container ladder, primary/secondary/tertiary/error
+  families) and loads it over Material's `material_personalized_color_*` resources
+  (API 30+, `ColorResourcesOverride`). `isSchemeChromeActive(context)` is the predicate
+  sites that would otherwise bypass the theme must gate on — e.g.
+  `TermuxActivity.resolveAccessoryGlassBaseColor()` reads the framework neutral only when
+  the scheme is *not* driving chrome. Flipping the wallpaper-colours switch or rewriting
+  the scheme calls `invalidate()`, which also clears the cached predicate.
+- `targetSdkVersion` stays 28 on every edition (decided, not re-litigated). Consequences
+  already handled by today's code and inherited here: dynamic-colour framework resources
+  exist only where the OS provides them (API 31+), the scheme loader is API 30+, AGSL is
+  API 33+. Material You mode needs no new API: it reads theme attributes, which resolve on
+  every API level through one of the three palettes above.
+
+## 2. The mode switch
+
+### Stored value
+
+One new key, orthogonal to everything above:
+
+| | |
+|---|---|
+| Key | `surface_rendering_mode` (`TERMUX_APP.KEY_SURFACE_RENDERING_MODE`) |
+| Values | `glass` (default), `material_you` |
+| Absent / unknown | `glass` — a store written by a newer build degrades to today's behaviour |
+| Getter/setter | `TermuxAppSharedPreferences.getSurfaceRenderingMode()` / `setSurfaceRenderingMode(...)`, following the existing `knownOrDefault` enum-string pattern |
+
+It is **not** a Look and **not** a material family: a Look never writes it
+(`SurfacePresets.applyOne` ignores it, like it ignores the dock Style), applying or saving a
+Look never reads it, and it is never part of a preset match. While Material You is selected,
+the glass keys are simply not consulted for migrated surfaces — they are *not* rewritten,
+so switching back to glass restores the exact previous look, Custom copy included. That
+round-trip property is the point of keeping the switch above the Looks rather than beside
+them.
+
+### Where it lives in the UI
+
+In the **Appearance editor**, as the first control, above the Look slider (working name
+"Surface", user copy: *Liquid glass / Material You*, one-sentence hint: "Material You dresses
+the launcher in your wallpaper or scheme colours, without the glass."). Rationale:
+
+- It is a surface-look decision, and Appearance is where every other surface-look decision
+  lives; Settings would split "how the terminal behaves" from "how chrome is painted".
+- The editor already owns snapshot/dirty/Undo semantics. The mode joins
+  `AppearanceSnapshot` (field, capture, restore, signature — done in the prototype) so
+  flipping it is undoable and counts as unsaved changes exactly like a slider move.
+- In Material You mode the Glass/Look controls stay visible but disabled (they describe the
+  other mode's paint). Hiding them would make the return trip undiscoverable and would
+  break the editor's layout stability at large font scales.
+
+The segmented control takes `minWidth=0` + autosize and single-line ellipsised labels —
+the standard density/font-scale defence (AGENTS.md, "Hit every surface").
+
+### How the renderer picks per surface
+
+One pure predicate, mirroring `GlassStack.lookFor`'s role:
+
+```java
+MaterialYouSurface.isMaterialYou(preferences)   // null prefs -> glass
+```
+
+plus, per surface, *availability*: a surface uses the Material You painter only when the
+mode is on **and** that surface has been migrated (phase table §5). Until then it draws
+glass — which is why the blur capture legitimately stays alive during the rollout, and why
+there is no half-migrated mode that needs its own cache policy. The decision is taken where
+the drawable is built (`GlassSurfaceFactory.dockSurface` today; the equivalent funnel per
+surface later), never in `onDraw`, never per frame: the factory reads the preference on
+every build, which is already how tint strength is read.
+
+### Switching live (no restart mid-session glitches)
+
+Flipping the switch writes the pref through the editor's normal Done path, then calls
+`ChromeRenderer.redressFromState()` — the same full re-dress a Style change performs: ink
+memory dropped, every backdrop marked stale, one coalesced apply this frame. Two rules
+make it glitch-free:
+
+1. **Paint only, never geometry.** The mode changes what a surface is filled with, never
+   its size, position, lift or radius derivation. Keyboard up/down, dock lift and
+   flush-dock absorption therefore cannot jump on a switch.
+2. **Every rebuild key names the mode.** Several surfaces cache their built drawable behind
+   an explicit key list (frame gutter key, under-keyboard backdrop, dock tint keys). Each
+   list gains `getSurfaceRenderingMode()`; a key that omits it would keep serving the other
+   mode's drawable. Phase 1 (§5) is mostly this audit.
+
+The blur frames are **not** cleared on switching to Material You: keeping them makes the
+return to glass instant, and their budget is already bounded and pressure-released
+(`onTrimMemory` → `WallpaperBlurCache.clear()`). Clearing is a Phase-6 option, weighed
+against the return-trip cost, not a correctness requirement.
+
+## 3. Colour: dynamic roles, scheme chrome, light/dark/black
+
+Material You mode resolves fills through theme attributes via `M3`, never through
+`glassBaseColor()`/`GlassLook`. That single choice inherits all three existing palettes:
+
+| Source | How the role resolves in Material You mode |
+|---|---|
+| Wallpaper dynamic colours on (`isTerminalDynamicColorsEnabled()`) | `values-v31`/`values-night-v31` system colours; scheme loader off (the two are mutually exclusive, `TermuxApplication`) |
+| Terminal scheme driving chrome (`LauncherSchemeTheme.isSchemeChromeActive()`) | `LauncherThemeTokens` roles loaded over Material's personalized resources; `M3` reads the same attributes, so no bypass is possible |
+| Neither (static installs, API < 30 scheme) | M3 baseline roles from the Material library theme |
+
+Consequences to hold onto:
+
+- **No `isSchemeChromeActive()` bypass sites in the new code.** The existing bypass
+  (`resolveAccessoryGlassBaseColor` reading `system_neutral1_900` in wallpaper mode) exists
+  so *glass* matches the system; Material You surfaces read `colorSurfaceContainer` etc.
+  directly, which the scheme loader already rewires. Any future hand-read of a framework
+  colour in the Material You painters must gate on `isSchemeChromeActive()` like the sites
+  listed in §1 — or, preferably, not exist.
+- **Black schemes** flow through automatically: a near-black scheme background *is* the
+  derived `surface`, and the container ladder lifts from it
+  (`LauncherThemeTokens.container(...)`, contrast-repaired at 4.5:1 for text). Night-mode
+  flips (`isNightThemeActive()`) only select which static palette answers; they do not
+  change role assignments.
+- **Light glass / Mist's light opacity** (`SurfacePresets.MIST_LIGHT_OPACITY`,
+  `GlassLook.isLightGlass`) are glass-mode concerns and are not consulted in Material You
+  mode. `ChromeShade` polarity publishing (`ChromeRenderer.noteChromeShade`) keeps working:
+  in Material You mode the polarity vote should come from the resolved container role
+  instead of the glass base once Phase 1 lands (noted as a phase task, §5).
+- **On-colours come paired**: text/icons on a Material You surface use the matching
+  `onSurface*`/`onPrimaryContainer` role, never the glass ink resolution (`ChromeInk`
+  bands). The band veil machinery is glass-only; an opaque role fill needs no veil because
+  the token derivation already guarantees the text ratio.
+
+### Role map (tonal elevation, one step up from the ground stood on)
+
+| Surface | Fill | On-colour | Stroke/divider |
+|---|---|---|---|
+| Dock (Docked plank & Floating card) | `colorSurfaceContainer` | `colorOnSurface` | `colorOutlineVariant` hairline |
+| Status strip / window bar | `colorSurfaceContainerLow` | `colorOnSurface` (clock: `colorOnSurfaceVariant`) | none flush; `outlineVariant` when Floating |
+| Keyboard capsule + under-pill strip | `colorSurfaceContainerHigh` | `colorOnSurface`; pressed key `colorPrimaryContainer`/`colorOnPrimaryContainer` | `outlineVariant` |
+| Canvas slab behind panes | `colorSurfaceContainerLowest` | — (terminal draws its own scheme colours) | focused pane: `colorPrimary` (today's active-colour rule, now a role) |
+| Drawer plane / palette / editor sheets | `colorSurfaceContainerLow` plane, `scrim` behind sheets | `colorOnSurface` | `outlineVariant` |
+| Chips, suggestion bar, A–Z | `colorSecondaryContainer` family as today, resolved as roles | `colorOnSecondaryContainer` | — |
+
+## 4. Per-surface design
+
+The invariant for every row: **geometry, radii derivation and touch behaviour are the
+Style/Layout model's in both modes; only the fill (and its stroke) changes.** Radii keep
+coming from `resolveAutoCornerRadiusDp` (stored `-1` = follow Style) and the per-surface
+clamps (`PaneShape.radiusForBounds`); Material shape tokens are *not* introduced as a
+second radius source — Layout owns corners (ADR 0003/`SurfacePresets.isLayoutOwned`), and
+a token that silently overrode the user's corner setting would be a bug. What Material You
+adds is only this: where glass drew gathered light at the edge, Material You draws the
+`outlineVariant` hairline, and where glass needed a seam (a docked edge against the screen
+or the next slab), Material You draws nothing — same `ChromeEdgeRule` answers, different
+paint.
+
+### Dock — Docked
+
+Docked is flush at rest, so every dp of radius is new encroachment (AGENTS.md). Material
+You keeps that: the plank is a square `surfaceContainer` sheet joining the frame gutter and
+the strip, no stroke on screen edges or joins, radius exactly where the glass rim's radius
+was (the inner opening edge only). The frame gutter (`applyFrameGutterGlass`,
+`GlassStack.build` with `ChromeEdgeRule.ALL` seams) becomes the same flat fill grown under
+the system bars — no backdrop, no refraction. Phase 1.
+
+### Dock — Floating
+
+The capsule/card keeps `UnderKeyboardBand` geometry and its side inset; the fill becomes
+`surfaceContainer` + `outlineVariant` stroke, clipped by the same host outline. No shadow:
+the launcher is home, always in one window; a Material elevation shadow would be drawn
+over the wallpaper behind it and costs an offscreen pass. Tonal
+separation replaces it (open decision D3, §7). *(Prototype today: the fill + stroke, no
+frost stand-down yet.)*
+
+### Status strip / window bar / off-dock plank
+
+`statusBarSurface(...)` funnel → `surfaceContainerLow`, stroke following the same
+`ChromeEdgeRule` answers (`statusBarSeamEdges`). The behind-system-bar extension strip
+takes the identical fill with no veil question to ask. The A–Z letters and extra keys that
+today ask `noteDockGlassUnder`/`ChromeInk` stand on the role fill with paired on-colours;
+Phase 2 drops their band measurement in Material You mode only.
+
+### Keyboard (up and down)
+
+This is where the glass model's slice/foot machinery exists, and where Material You must
+prove it needs none of it:
+
+- **Up**: the keyboard capsule/host takes `surfaceContainerHigh`; keys use the container
+  ladder + `primaryContainer` pressed state; legends `onSurface`. The under-pill strip
+  takes the *same* `surfaceContainerHigh` fill as the keyboard above it (today it renders
+  slice `[f, 1]` of one light model so the foot lands once). Same fill above and below
+  the seam = no seam, in both keyboard states, with no slice arithmetic.
+- **Down**: the dock rows take `surfaceContainer` (their standing role). The foot that
+  glass drew at the slab's bottom has no Material You equivalent — tonal steps carry the
+  read instead.
+- The capsule-under-keyboard veil (`veilOnlyLayer` over unified dock glass) has no
+  equivalent: in Material You mode the keyboard is opaque paint over opaque paint.
+- Reveal gate, geometry choreographer, dock lift and flush absorption are untouched —
+  the mode is read at build time, and a build never gates drawing.
+
+### Panes / canvas (one pane and many)
+
+The Canvas slot's slab (today `PaneGlass`/`PaneGlassBackdropView` behind each pane) becomes
+a flat `surfaceContainerLowest` slab; the terminal's own background (scheme colour, its own
+opacity setting) still draws over it, so wallpaper-passthrough terminals keep working —
+Phase 4 decides how a transparent terminal background reads over an opaque slab (open
+decision D2). Split panes keep `PaneShape.radiusForBounds` clamping; the focused pane's
+active colour and the attention glow keep their current sources, resolved as roles.
+Minimised/Home-float frames follow the same slab.
+
+### Drawer, palette, editor sheets
+
+Full-pane planes (today clipped plane glass, `planeGlassCornerRadiusPx`) become
+`surfaceContainerLow` planes over a `scrim` dim; cards inside step up the ladder
+(`surfaceContainer`, then `High`). The command palette and the Appearance/Layout editor
+cards already resolve many colours as roles — they adopt the fill through the same seams
+rather than restyling by hand. Editor preset tiles: in Material You mode the tile previews
+draw role swatches instead of glass (`GlassSurfaceFactory.withLook` stays glass-mode only).
+
+### System IME interplay
+
+No code path here shows the system keyboard, so `onSystemImeRequested()` /
+`mAcceptSystemImeInsets` are unaffected. The in-app keyboard's *own* show/hide is the
+keyboard-up/down case above.
+
+## 5. Phased plan (additive; glass is never removed)
+
+| Phase | Surface(s) | Work | Risk |
+|---|---|---|---|
+| 0 — prototype (this branch) | Dock tint funnel only | Pref + `MaterialYouSurface` + `GlassSurfaceFactory.dockSurface` branch + snapshot + unit test. No UI; frost behind the dock still captured and now covered by an opaque fill | Low. Default is glass; the branch is unreachable without the pref. Known wart: wasted frost draws behind the opaque dock until Phase 1 |
+| 1 — switch + dock done | Appearance editor switch; dock, frame gutter, nav strip, off-dock plank | Editor segmented control + Done→`redressFromState()`; mode in every rebuild key; `WallpaperFrostPainter`/`ChromeSpec` stand the dock's backdrop down in Material You mode; `ChromeShade` polarity from the role | Medium. The rebuild-key audit is the whole risk: a missed key serves stale paint from the other mode. Mitigation: grep every `List<Object> key` rebuild site and assert mode inclusion in tests |
+| 2 — status | Status strip, window bar, system-bar extension, A–Z/extra-keys ink | `statusBarSurface` funnel; drop band measurement in Material You mode | Low-medium. Clock/ chip contrast on `surfaceContainerLow` across static palettes — verify on emulator, light + dark |
+| 3 — keyboard | Capsule, keys, under-keyboard card/strip | Role fills per §4; pressed/disabled state layers via `M3` | Medium. Keyboard-up/down seam and reveal timing; must re-verify the gate's three fail-safes fire identically (they are mode-independent by construction) |
+| 4 — canvas | Pane slabs, Home floats, Display frame | Flat slab behind `PaneGlassBackdropView` sites; role-based focus/attention colours | Medium. Transparent-terminal-background interaction (D2); split-pane radius clamps |
+| 5 — planes & sheets | Drawer, palette, editor cards/tiles, suggestion bar, chips | Role planes + scrim; editor tiles as swatches | Low. Mostly colour-role plumbing that partly exists |
+| 6 — steady state (optional) | — | Decide whether Material You mode may release the blur cache at rest (return-trip reblur cost vs ~1 MB/radius held). Glass code path untouched either way | Low. A policy constant beside `WallpaperBlurCache`, not a deletion |
+
+Each phase ships dark behind the same switch, so any phase can be left unmigrated
+indefinitely: the mode then simply means "Material You where available, glass elsewhere",
+and capture stays alive for the glass remainder. Reaching users: this is a behaviour
+feature, so it branches from and merges via `pre` (`pre` → `dev` → editions) per AGENTS.md.
+This design branch is off `main` per the task brief and is **not** a release path.
+
+## 6. Prototype on this branch
+
+Contained, dock only, unreachable by default:
+
+- `termux-shared/.../TermuxPreferenceConstants.java` — `KEY_SURFACE_RENDERING_MODE`,
+  `SURFACE_RENDERING_GLASS`/`SURFACE_RENDERING_MATERIAL_YOU`, default `glass`.
+- `termux-shared/.../TermuxAppSharedPreferences.java` — getter/setter
+  (`getSurfaceRenderingMode`/`setSurfaceRenderingMode`).
+- `app/.../chrome/MaterialYouSurface.java` (new) — the pure predicate, the per-slot role
+  map (`roleAttrFor`), and the dock fill builder (`M3.surfaceContainer` +
+  `outlineVariant`-sourced stroke at half alpha of the resolved outline colour).
+- `app/.../chrome/GlassSurfaceFactory.java` — `dockSurface(...)` returns the Material You
+  fill when the mode is on; the glass arguments (alpha/slice/foot/grain/tint) are
+  deliberately unused on that path. Glass mode falls through unchanged.
+- `app/.../surfaces/AppearanceSnapshot.java` — mode captured/restored/signed, ready for
+  the Phase-1 editor control.
+- `app/.../chrome/MaterialYouSurfaceTest.java` (new) + a `prefs` field on
+  `FakeChromeSurfaces` — default/fallback, glass-stack-still-built, opaque tonal fill
+  ignoring glass arguments, role map.
+
+To try it on a staging/debug build (no UI yet): set the pref with `run-as` + `sed`
+(`surface_rendering_mode=material_you`) **before** force-stopping — the launcher relaunches
+as home and reads prefs on the way up (AGENTS.md §1) — then launch. It is dock tint only:
+the frosted frame behind it is still drawn and covered, so expect an opaque Material You
+dock over still-capturing glass elsewhere. That limitation is Phase 1's job, stated here
+so nobody mistakes the prototype for the mode.
+
+Local Gradle cannot verify this branch: the host has no Android SDK
+(`ANDROID_HOME` unset, no `local.properties`). Verification owed on CI/emulator:
+`:app:testDebugUnitTest --tests "com.termux.app.chrome.MaterialYouSurfaceTest"` plus
+`GlassStackTest` (the `FakeChromeSurfaces` change), then an emulator pass over
+Docked/Floating × keyboard up/down × light/dark.
+
+## 7. Performance and memory vs glass
+
+Rules cited are `docs/agents/performance.md`.
+
+- **No new stores, no new budget.** The Material You painters hold no bitmaps: a
+  `GradientDrawable` fill and a stroke. `WallpaperBlurCache`'s 72 MB / 6-radii budget is
+  unchanged and now serves glass mode (and unmigrated surfaces) only.
+- **Per-frame cost strictly drops where migrated.** Glass draws: shared-frame sample +
+  frost filter + (AGSL program or `RenderEffect`) + up to five tint layers
+  (base, light model, veil, grain, rim). Material You draws: one filled shape with a
+  stroke. Both are built at chrome-apply time, never per frame (rule 3); at rest neither
+  mode draws anything (rule 1) — the mode adds no clock, sampler or poller.
+- **Memory, reasoned (owes a device check):** a fully migrated Material You session holds
+  zero blur radii (~1 MB each at quarter resolution for the radii in use) versus glass's
+  held frames. Against the pong idle baseline (203–213 MB PSS, mean 207 MB, 2026-10-12)
+  the expected direction is down by the frames actually held, not by the 72 MB ceiling.
+  Per `docs/agents/performance.md` "Done": before/after `scripts/perf-baseline.sh memory`
+  on pong, same build type, plus frame times for page slides (`perf-frametime.sh pong.txt`)
+  — AGSL removal should help the page-change path, but the emulator cannot measure it
+  (ANGLE/lavapipe reports everything janky), so no frame claim is made from here.
+- **Startup:** Material You mode skips capture/blur asks for migrated surfaces, so the
+  first-frame frost gate has less to wait for; the gate itself is unchanged (fail-safe
+  rules are mode-independent).
+
+## 8. Surface checklist (AGENTS.md, "Hit every surface")
+
+| Concern | Applies? | How |
+|---|---|---|
+| Dock styles (Docked square-at-rest vs Floating card) | Yes | Same geometry/radii derivation both modes; only fill+stroke change (§4) |
+| Keyboard up and down | Yes | §4: strip follows the surface above; no slice/foot; reveal gate untouched |
+| One pane and many | Yes (Phase 4) | Slab fill changes; `PaneShape` clamps untouched |
+| Inherited and detached | Yes | Mode is above inheritance: it gates *whether* glass values are consulted at all; detached glass cells are preserved verbatim for the return trip |
+| Reverse states | Yes | Switch works both ways live (§2); glass prefs never rewritten in Material You mode |
+| Themes and scheme incl. `LauncherSchemeTheme.isSchemeChromeActive()` | Yes | §3: roles resolve through the same three palettes; new code must not bypass the scheme predicate |
+| Density and font scale | Yes | Paint-only change; editor control sizing per §2 |
+| Editions | No identity change | No applicationId, bootstrap, manifest, signing or ABI impact; the pref key is edition-neutral, so main/nix-edition/io-vaj-package need no per-edition decision beyond the normal `pre`→`dev`→edition merge flow |
+| System IME | No | No new show-keyboard path (§4) |
+
+## 9. Open decisions for the developer
+
+- **D1 — Switch placement.** Appearance editor top row (proposed) vs a Settings entry under
+  Look. Editor keeps Undo/dirty semantics for free; Settings is more discoverable for
+  someone who never opens the editor.
+- **D2 — Transparent terminal background in Material You mode.** Opaque
+  `surfaceContainerLowest` slab behind a transparent terminal shows a flat colour where
+  glass showed blurred wallpaper. Accept, or keep the canvas on glass even in Material You
+  mode (mode becomes per-surface availability, forever)?
+- **D3 — Floating elevation.** Tonal-only (proposed) vs a real M3 shadow under Floating
+  cards. Shadow is an extra offscreen pass on the home screen; tonal matches Android's
+  own dock treatment.
+- **D4 — Phase 6 cache policy.** Release held blur frames at rest in Material You mode
+  (saves ~1 MB/radius, costs a reblur on return to glass) or keep them for an instant
+  round trip?
+- **D5 — Editor presentation in Material You mode.** Disable the Glass/Look controls
+  (proposed) or replace the Look page with Material You options (container step, stroke
+  on/off)? The latter is new settings surface; the former ships the mode with zero new
+  knobs.
+- **D6 — Naming in user copy.** "Liquid glass" vs the Looks' own vocabulary (Clear/Mist/
+  Tint/Solid are *Looks within* glass mode). The switch labels must not imply Tint-the-Look
+  and Material You are the same thing — they differ exactly in that Tint still samples the
+  blurred frame.
