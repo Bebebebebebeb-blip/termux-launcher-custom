@@ -126,33 +126,99 @@ public class TerminalPaneCornerTabTapTest {
     }
 
     /**
-     * Split, the same corner carries close, move and maximise and nothing else: no editor doors,
-     * no minimal glyph, tiling switch, settings or help. Each slot hands its own action over.
+     * Split, the same corner carries close, move, swap and maximise and nothing else: no editor
+     * doors, no minimal glyph, tiling switch, settings or help. Each slot hands its own action over.
      */
     @Test
-    public void aSplitPanesTabCarriesCloseMoveAndMaximiseOnly() {
+    public void aSplitPanesTabCarriesCloseMoveSwapAndMaximiseOnly() {
         Fixture fixture = fixture();
         assertTrue(fixture.controller.split(LinearLayout.VERTICAL));
         fixture.layout();
         fixture.showTab();
 
-        assertEquals("three buttons in a split", 3, fixture.slots().length);
-        assertEquals(Arrays.asList(2, 0, 1), fixture.actionsAtEverySlot());
+        assertEquals("four buttons in a split", 4, fixture.slots().length);
+        assertEquals(Arrays.asList(2, 0, 10, 1), fixture.actionsAtEverySlot());
     }
 
-    /** The three buttons, and what each is called, as the policy asks for them. */
+    /** The four buttons, and what each is called, as the policy asks for them. */
     @Test
-    public void theSplitTabPolicyIsCloseMoveMaximiseAndDropsWhatCannotApply() {
-        // Tiled: all three, close first.
-        assertEquals(Arrays.asList(2, 0, 1), ids(TerminalPaneController.splitTabActions(false)));
-        // Maximised: no neighbour to move onto.
+    public void theSplitTabPolicyIsCloseMoveSwapMaximiseAndDropsWhatCannotApply() {
+        // Tiled: all four, close first, swap third.
+        assertEquals(Arrays.asList(2, 0, 10, 1),
+            ids(TerminalPaneController.splitTabActions(false)));
+        // Maximised: no neighbour to move or swap onto.
         assertEquals(Arrays.asList(2, 1), ids(TerminalPaneController.splitTabActions(true)));
         for (boolean maximised : new boolean[] {false, true}) {
             for (int id : TerminalPaneController.splitTabActions(maximised)) {
                 assertTrue("never an editor door: " + id, id != 3 && id != 5 && id != 8);
                 assertTrue("never the minimal glyph: " + id, id != 9);
+                assertTrue("never a swap arrow on the tab itself: " + id,
+                    id < 11 || id > 14);
+            }
+            if (maximised) {
+                for (int id : TerminalPaneController.splitTabActions(true)) {
+                    assertTrue("no move grip or swap without a neighbour: " + id,
+                        id != 0 && id != 10);
+                }
             }
         }
+    }
+
+    /**
+     * The swap button trades the tab for one arrow per neighbour plus Back: a top pane stacked
+     * over another has only the pane below it, so only the down arrow is drawn. Back brings the
+     * tab's own buttons back and swaps nothing.
+     */
+    @Test
+    public void theSwapPadOffersOnlyTheNeighboursArrowsAndBackUndoesIt() {
+        Fixture fixture = fixture();
+        assertTrue(fixture.controller.split(LinearLayout.VERTICAL));
+        fixture.layout();
+        TerminalPaneController.Window window = fixture.window;
+        TerminalPaneController.Split root = (TerminalPaneController.Split) window.root;
+        TerminalSession top = ((TerminalPaneController.Leaf) root.a).session;
+        TerminalSession bottom = ((TerminalPaneController.Leaf) root.b).session;
+        fixture.showTab();
+
+        // Slot 2 is swap: the pad replaces the tab's buttons.
+        fixture.tapSlot(2);
+        assertEquals("down arrow and back only", Arrays.asList(14, 15),
+            fixture.actionsAtEverySlot());
+
+        fixture.tapSlot(1);
+        assertEquals("back restores the tab's own buttons", Arrays.asList(2, 0, 10, 1),
+            fixture.actionsAtEverySlot());
+        assertEquals("and nothing swapped on the way", top,
+            ((TerminalPaneController.Leaf) root.a).session);
+        assertTrue(fixture.controls.isControlsShown());
+    }
+
+    /**
+     * An arrow on the pad swaps the pane that way in the same tap, the tab follows the moved
+     * shell into its new cell, and the tab goes back to its own buttons.
+     */
+    @Test
+    public void aSwapPadArrowExchangesThePanesAndTheTabFollowsTheShell() {
+        Fixture fixture = fixture();
+        assertTrue(fixture.controller.split(LinearLayout.VERTICAL));
+        fixture.layout();
+        TerminalPaneController.Window window = fixture.window;
+        TerminalPaneController.Split root = (TerminalPaneController.Split) window.root;
+        TerminalSession top = ((TerminalPaneController.Leaf) root.a).session;
+        TerminalSession bottom = ((TerminalPaneController.Leaf) root.b).session;
+        fixture.showTab();
+
+        fixture.tapSlot(2);
+        fixture.tapSlot(0);
+
+        assertEquals("the panes traded places", bottom,
+            ((TerminalPaneController.Leaf) root.a).session);
+        assertEquals(top, ((TerminalPaneController.Leaf) root.b).session);
+        assertEquals("focus followed the moved shell", top,
+            fixture.controller.getActiveSession());
+        assertEquals("and the tab is its own buttons again", Arrays.asList(2, 0, 10, 1),
+            fixture.actionsAtEverySlot());
+        assertTrue(fixture.controls.isControlsShown());
     }
 
     @NonNull
@@ -164,7 +230,7 @@ public class TerminalPaneCornerTabTapTest {
 
     /**
      * Minimal mode is a saved layout, not a pane state: a split made in it shows both panes, as
-     * in the normal layout, and the split's tab is the usual close, move and maximise.
+     * in the normal layout, and the split's tab is the usual close, move, swap and maximise.
      */
     @Test
     public void aSplitInMinimalModeShowsBothPanes() {
@@ -177,7 +243,7 @@ public class TerminalPaneCornerTabTapTest {
             ReflectionHelpers.getField(fixture.controller, "mMaximizedLeaf"));
         assertEquals(2, fixture.controller.tiledPaneCount());
         fixture.showTab();
-        assertEquals(Arrays.asList(2, 0, 1), fixture.actionsAtEverySlot());
+        assertEquals(Arrays.asList(2, 0, 10, 1), fixture.actionsAtEverySlot());
     }
 
     /**
@@ -221,7 +287,8 @@ public class TerminalPaneCornerTabTapTest {
         assertTrue(fixture.controller.split(LinearLayout.VERTICAL));
         fixture.layout();
         fixture.showTab();
-        fixture.tapSlot(2);
+        // Slot 3 is maximise, after close, move and swap.
+        fixture.tapSlot(3);
         fixture.layout();
         assertEquals(1, fixture.controller.tiledPaneCount());
         // A maximised pane keeps its tab out, on its own corner.
@@ -237,7 +304,10 @@ public class TerminalPaneCornerTabTapTest {
         assertEquals("no tab moved onto a pane that is not on screen", before, after);
     }
 
-    /** Maximised there is no neighbour to move onto, so that slot goes and the rest shuffle up. */
+    /**
+     * Maximised there is no neighbour to move or swap onto, so those slots go and the rest
+     * shuffle up.
+     */
     @Test
     public void aMaximisedPanesTabDropsTheMoveGrip() {
         Fixture fixture = fixture();
@@ -245,8 +315,8 @@ public class TerminalPaneCornerTabTapTest {
         fixture.layout();
         fixture.showTab();
 
-        // Slot 2 is maximise: the pane takes the whole wall, and its tab is re-asserted on it.
-        fixture.tapSlot(2);
+        // Slot 3 is maximise: the pane takes the whole wall, and its tab is re-asserted on it.
+        fixture.tapSlot(3);
         fixture.layout();
         assertNotNull("the pane is maximized",
             ReflectionHelpers.getField(fixture.controller, "mMaximizedLeaf"));

@@ -4157,21 +4157,23 @@ public class TerminalPaneController {
     }
 
     /**
-     * The buttons of a split pane's corner tab, in the order they are drawn: close, move and
-     * maximise, and nothing else. The grip needs a neighbour to move onto, so a maximised pane
-     * has none. Minimal mode is a layout, not a pane state, so a split's tab is the same in it.
+     * The buttons of a split pane's corner tab, in the order they are drawn: close, move, swap
+     * and maximise, and nothing else. The grip and the swap need a neighbour, so a maximised pane
+     * has neither. Minimal mode is a layout, not a pane state, so a split's tab is the same in it.
+     * Swap itself opens the arrow pad ({@code ACTION_SWAP_LEFT} and kin), which is not part of
+     * this list: only the directions with a neighbour are ever drawn there.
      *
      * @return the overlay's action ids
      */
     @NonNull
     static int[] splitTabActions(boolean maximised) {
-        int count = 1 + (maximised ? 0 : 1) + 1;
-        int[] ids = new int[count];
-        int at = 0;
-        ids[at++] = PaneInteractionOverlay.ACTION_CLOSE;
-        if (!maximised) ids[at++] = PaneInteractionOverlay.ACTION_MOVE_PANE;
-        ids[at++] = PaneInteractionOverlay.ACTION_MAXIMIZE;
-        return ids;
+        if (maximised) {
+            return new int[] {PaneInteractionOverlay.ACTION_CLOSE,
+                PaneInteractionOverlay.ACTION_MAXIMIZE};
+        }
+        return new int[] {PaneInteractionOverlay.ACTION_CLOSE,
+            PaneInteractionOverlay.ACTION_MOVE_PANE, PaneInteractionOverlay.ACTION_SWAP,
+            PaneInteractionOverlay.ACTION_MAXIMIZE};
     }
 
     static float snapFirstWeightToCell(float total, float availablePixels,
@@ -4266,6 +4268,14 @@ public class TerminalPaneController {
         private static final int ACTION_WALLPAPER = 8;
         /** Minimal mode on or off for the terminal place; the glyph shows which. */
         private static final int ACTION_MINIMAL = 9;
+        /** Open the swap pad: one arrow per neighbour, plus back — never a direction itself. */
+        private static final int ACTION_SWAP = 10;
+        private static final int ACTION_SWAP_LEFT = 11;
+        private static final int ACTION_SWAP_RIGHT = 12;
+        private static final int ACTION_SWAP_UP = 13;
+        private static final int ACTION_SWAP_DOWN = 14;
+        /** Leave the swap pad without swapping; the tab's own buttons come back. */
+        private static final int ACTION_SWAP_BACK = 15;
 
         private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         /** Scratch for the handle pips, so a drag does not allocate a rect per frame. */
@@ -4290,6 +4300,8 @@ public class TerminalPaneController {
         /** Which of that leaf's corners the finger is on, or {@link CornerZones#NONE}. */
         private int mPressedCorner = CornerZones.NONE;
         @Nullable private Leaf mControlLeaf;
+        /** The tab is showing swap arrows for {@link #mControlLeaf} instead of its own buttons. */
+        private boolean mSwapPadOpen;
         @Nullable private Leaf mMovingLeaf;
         @Nullable private Leaf mMoveTarget;
         private float mDownX;
@@ -4368,9 +4380,11 @@ public class TerminalPaneController {
          * What the tab carries, for the pane it is out on. Alone, a pane has nothing to move,
          * maximise or close, so it offers the one "Appearance" door instead — the wallpaper
          * picker, which leads on to the Look and Layout editors, as every place on the wall does —
-         * with minimal mode, the tiling switch, settings and help. In a split it is the three things a pane can do to itself
-         * and nothing else ({@link #splitTabActions}); the editors are reached from a lone pane's
-         * corner, the other places and the terminal long-press menu, not from here.
+         * with minimal mode, the tiling switch, settings and help. In a split it is the things a
+         * pane can do to itself and nothing else ({@link #splitTabActions}); the editors are
+         * reached from a lone pane's corner, the other places and the terminal long-press menu,
+         * not from here. Swap trades the tab's buttons for one arrow per neighbour plus Back, so
+         * an arrow is only ever drawn where a neighbour actually borders the pane.
          */
         private void applyControlActions() {
             List<PaneControlsView.Action> actions = new ArrayList<>(5);
@@ -4396,6 +4410,15 @@ public class TerminalPaneController {
                 actions.add(PaneControlsView.Action.label(ACTION_HELP,
                     CornerTabGlyphs.help(getContext()),
                     context.getString(R.string.pane_controls_help)));
+            } else if (mSwapPadOpen) {
+                EnumSet<PaneSwapPolicy.Direction> directions = swapDirectionsFor(mControlLeaf);
+                for (PaneSwapPolicy.Direction dir : PaneSwapPolicy.Direction.values()) {
+                    if (!directions.contains(dir)) continue;
+                    actions.add(PaneControlsView.Action.label(swapActionForDirection(dir),
+                        swapArrow(dir), context.getString(swapDescriptionRes(dir))));
+                }
+                actions.add(PaneControlsView.Action.label(ACTION_SWAP_BACK,
+                    context.getString(R.string.pane_corner_tab_swap_back)));
             } else {
                 for (int id : splitTabActions(mMaximizedLeaf != null)) {
                     if (id == ACTION_CLOSE) {
@@ -4406,6 +4429,10 @@ public class TerminalPaneController {
                         actions.add(PaneControlsView.Action.drawn(ACTION_MOVE_PANE,
                             this::drawMoveMark, PaneControlsView.TINT_TERTIARY,
                             context.getString(R.string.pane_corner_tab_move_description)));
+                    } else if (id == ACTION_SWAP) {
+                        actions.add(PaneControlsView.Action.drawn(ACTION_SWAP,
+                            this::drawSwapMark, PaneControlsView.TINT_PRIMARY,
+                            context.getString(R.string.pane_corner_tab_swap_description)));
                     } else if (id == ACTION_MAXIMIZE) {
                         actions.add(PaneControlsView.Action.drawn(ACTION_MAXIMIZE,
                             this::drawMaximizeMark, PaneControlsView.TINT_PRIMARY,
@@ -4445,6 +4472,66 @@ public class TerminalPaneController {
         @Nullable private Drawable mAutoTilingOnIcon;
         @Nullable private Drawable mAutoTilingOffIcon;
 
+        /** The pad button for one direction, its arrow glyph, and what TalkBack calls it. */
+        private static int swapActionForDirection(@NonNull PaneSwapPolicy.Direction dir) {
+            switch (dir) {
+                case LEFT: return ACTION_SWAP_LEFT;
+                case RIGHT: return ACTION_SWAP_RIGHT;
+                case UP: return ACTION_SWAP_UP;
+                default: return ACTION_SWAP_DOWN;
+            }
+        }
+
+        @Nullable
+        private static PaneSwapPolicy.Direction swapDirectionForAction(int action) {
+            switch (action) {
+                case ACTION_SWAP_LEFT: return PaneSwapPolicy.Direction.LEFT;
+                case ACTION_SWAP_RIGHT: return PaneSwapPolicy.Direction.RIGHT;
+                case ACTION_SWAP_UP: return PaneSwapPolicy.Direction.UP;
+                case ACTION_SWAP_DOWN: return PaneSwapPolicy.Direction.DOWN;
+                default: return null;
+            }
+        }
+
+        @NonNull
+        private static String swapArrow(@NonNull PaneSwapPolicy.Direction dir) {
+            switch (dir) {
+                case LEFT: return "←";
+                case RIGHT: return "→";
+                case UP: return "↑";
+                default: return "↓";
+            }
+        }
+
+        private static int swapDescriptionRes(@NonNull PaneSwapPolicy.Direction dir) {
+            switch (dir) {
+                case LEFT: return R.string.pane_corner_tab_swap_left_description;
+                case RIGHT: return R.string.pane_corner_tab_swap_right_description;
+                case UP: return R.string.pane_corner_tab_swap_up_description;
+                default: return R.string.pane_corner_tab_swap_down_description;
+            }
+        }
+
+        /**
+         * Two arrows passing each other — the swap button's mark: out along the top, back along
+         * the bottom, so it reads as an exchange rather than a move grip's plain rules.
+         */
+        private void drawSwapMark(@NonNull Canvas canvas, @NonNull RectF button,
+                                  @NonNull Paint paint, float density) {
+            float cx = button.centerX();
+            drawSwapArrow(canvas, cx, button.centerY() - dp(2.5f), -1, paint);
+            drawSwapArrow(canvas, cx, button.centerY() + dp(2.5f), 1, paint);
+        }
+
+        private void drawSwapArrow(@NonNull Canvas canvas, float cx, float cy, int sign,
+                                   @NonNull Paint paint) {
+            float tipX = cx + sign * dp(4.5f);
+            float shoulderX = cx + sign * dp(2.5f);
+            canvas.drawLine(cx - sign * dp(4.5f), cy, tipX, cy, paint);
+            canvas.drawLine(tipX, cy, shoulderX, cy - dp(2), paint);
+            canvas.drawLine(tipX, cy, shoulderX, cy + dp(2), paint);
+        }
+
         /** The grip: two rules, the handle a pane is dragged onto another by. */
         private void drawMoveMark(@NonNull Canvas canvas, @NonNull RectF button,
                                   @NonNull Paint paint, float density) {
@@ -4478,7 +4565,9 @@ public class TerminalPaneController {
         void onTreeRendered() {
             resetTouchState();
             // What the tab carries follows the tree: a pane that has just been split has a
-            // neighbour to move onto, and a maximized one has none.
+            // neighbour to move onto, and a maximized one has none. A pad left open over a tree
+            // that just changed has nothing honest left to point at, so it starts closed.
+            mSwapPadOpen = false;
             applyControlActions();
             if (isMaximized()) {
                 mControlLeaf = mMaximizedLeaf;
@@ -4707,7 +4796,16 @@ public class TerminalPaneController {
         private void runControlAction(int action) {
             Leaf leaf = mControlLeaf;
             if (leaf == null) return;
-            if (action == ACTION_HELP) {
+            if (action == ACTION_SWAP) {
+                // The tab stays out and trades its buttons for the arrows; Back is the way out.
+                mSwapPadOpen = true;
+                applyControlActions();
+            } else if (action == ACTION_SWAP_BACK) {
+                mSwapPadOpen = false;
+                applyControlActions();
+            } else if (swapDirectionForAction(action) != null) {
+                runSwapPad(leaf, swapDirectionForAction(action));
+            } else if (action == ACTION_HELP) {
                 // Help first, the tab second: help reads the ? to hang its own buttons beside it,
                 // and dismisses every tab on the wall on its way up.
                 mHost.showHelpOverlay();
@@ -4735,6 +4833,22 @@ public class TerminalPaneController {
                 dismissControls();
                 mHost.openWallpaperPicker();
             }
+        }
+
+        /**
+         * One pad arrow pressed: swap this tab's pane that way. The tab follows the shell it was
+         * opened on into its new cell and goes back to its own buttons — and when nothing borders
+         * that edge any more, the pad simply closes, having changed nothing.
+         */
+        private void runSwapPad(@NonNull Leaf leaf, @NonNull PaneSwapPolicy.Direction dir) {
+            Leaf movedTo = swapLeafTowards(leaf, dir);
+            mSwapPadOpen = false;
+            if (movedTo != null) {
+                mControlLeaf = movedTo;
+                mHost.onActivePaneChanged();
+                mHost.onTreesChanged();
+            }
+            applyControlActions();
         }
 
         private void swapPanePositions(@NonNull Leaf source, @NonNull Leaf target,
@@ -5075,6 +5189,7 @@ public class TerminalPaneController {
                 mActiveWindow == null ? 0 : leavesOf(mActiveWindow.root).size(),
                 mMaximizedLeaf != null)) return;
             mControlLeaf = leaf;
+            mSwapPadOpen = false;
             applyControlActions();
             mControls.show(corner == CornerZones.NONE ? defaultControlCorner() : corner);
             mHost.onPaneControlsShown();
@@ -5082,12 +5197,14 @@ public class TerminalPaneController {
 
         private void dismissControlsForHelp() {
             if (mControls.isControlsShown()) mHost.onPaneControlsDismissed();
+            mSwapPadOpen = false;
             mControlLeaf = null;
             mControls.dismissNow();
             invalidate();
         }
 
         private void dismissControls() {
+            mSwapPadOpen = false;
             if (isMaximized()) return;
             if (mControls.isControlsShown()) mHost.onPaneControlsDismissed();
             mControls.dismiss();
