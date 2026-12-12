@@ -1,12 +1,16 @@
 package com.termux.app.wall;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Application;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Rect;
 import android.os.Build;
 import android.view.LayoutInflater;
@@ -24,6 +28,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 
 /**
  * The Widgets page's frame line. On glass it is the slab's lit rim; with the glass off but the
@@ -97,6 +102,65 @@ public class WidgetPaneFrameBorderTest {
         assertEquals(PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA, page.backdropDimAlpha());
     }
 
+    /**
+     * While the live video plays, this page's slab shows it through instead of its frosted
+     * poster — the terminal panes' passthrough, on the wall page's own dim: veiled at the
+     * shipped 88 as a place, unveiled while pinned as the free windows' desktop. A still
+     * wallpaper keeps the frost in both states, exactly as before. The stand-in video is
+     * (42, 30, 50) under a tint of 0, so the passthrough pixels are the veil's alone.
+     * Native graphics: the assertions are on drawn pixels.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void theVideoShowsThroughTheSlabWhileItPlays() {
+        WidgetPaneFrame page = page(activity());
+        Bitmap poster = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
+        poster.eraseColor(0xFFFF0000);
+        PosterStyle style = new PosterStyle(poster);
+        page.applyStyle(style);
+        PaneGlassBackdropView glass = page.findViewById(R.id.widget_pane_glass);
+
+        assertEquals("still: the frosted poster stands", 0xFFFF0000, drawOver(glass));
+        assertFalse(page.videoPassthrough());
+
+        page.setVideoPassthrough(true);
+        assertTrue(page.videoPassthrough());
+        int veiled = drawOver(glass);
+        int[] video = {42, 30, 50};
+        int[] channels = {android.graphics.Color.red(veiled), android.graphics.Color.green(veiled),
+            android.graphics.Color.blue(veiled)};
+        for (int i = 0; i < 3; i++) {
+            int expected = Math.round(video[i] * (255 - PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA)
+                / 255f);
+            assertTrue("the video survives at the wall page's dim (channel " + i + ", expected ~"
+                + expected + ")", Math.abs(channels[i] - expected) <= 2);
+        }
+
+        page.applyStyle(style);
+        assertTrue("a re-dress keeps the passthrough", page.videoPassthrough());
+        assertEquals("and the video still shows through", veiled, drawOver(glass));
+
+        page.setBackdropUndimmed(true);
+        assertEquals("pinned, no veil stands over the video", 0xFF2A1E32, drawOver(glass));
+
+        page.setVideoPassthrough(false);
+        assertEquals("the video gone, the frost stands again — pinned or not",
+            0xFFFF0000, drawOver(glass));
+
+        page.setBackdropUndimmed(false);
+        assertEquals(PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA, page.backdropDimAlpha());
+    }
+
+    /** Draws the slab over a stand-in video frame and reads its centre pixel back. */
+    private static int drawOver(PaneGlassBackdropView glass) {
+        Bitmap video = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
+        Paint paint = new Paint();
+        paint.setColor(0xFF2A1E32);   // (42, 30, 50)
+        new Canvas(video).drawRect(0, 0, WIDTH, HEIGHT, paint);
+        glass.draw(new Canvas(video));
+        return video.getPixel(WIDTH / 2, HEIGHT / 2);
+    }
+
     /** A style with nothing but the two switches and a radius. */
     private static final class Style implements PaneSurfaceStyle {
         private final boolean mGlass;
@@ -120,6 +184,30 @@ public class WidgetPaneFrameBorderTest {
         }
         @Override public int paneGlassGrainStrength() { return 0; }
         @Override public float paneGlassCornerRadiusPx() { return 24f; }
+        @Override public int paneGapDp() { return 4; }
+    }
+
+    /** Glass over a poster frame, with no tint: what stands between the video and the eye is the veil alone. */
+    private static final class PosterStyle implements PaneSurfaceStyle {
+        private final Bitmap mPoster;
+
+        PosterStyle(@NonNull Bitmap poster) { mPoster = poster; }
+
+        @Override public boolean isPaneGlassActive() { return true; }
+        @Override public boolean paneBorderEnabled() { return true; }
+        @Override @Nullable public Bitmap paneGlassBlurFrame() { return mPoster; }
+        @Override @NonNull public Rect paneGlassBlurFrameRect() {
+            return new Rect(0, 0, WIDTH, HEIGHT);
+        }
+        @Override @Nullable public android.graphics.ColorFilter paneGlassFrostFilter() {
+            return null;
+        }
+        @Override public int paneGlassTintColor() { return 0; }
+        @Override @Nullable public android.graphics.drawable.Drawable paneGlassGrainLayer() {
+            return null;
+        }
+        @Override public int paneGlassGrainStrength() { return 0; }
+        @Override public float paneGlassCornerRadiusPx() { return 0f; }
         @Override public int paneGapDp() { return 4; }
     }
 }

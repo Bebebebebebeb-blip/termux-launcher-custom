@@ -1,5 +1,6 @@
 package com.termux.app.wall;
 
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -97,6 +98,15 @@ public final class PaneWallController implements PaneWallLayout.Listener {
          * their glass already; the terminal's slabs are the host's.
          */
         default void onPagePoseChanged() { }
+        /**
+         * The Widgets page moved or resized while the live video plays through its slab (the
+         * keyboard, a place resize): the host re-dresses the wallpaper backdrop, whose
+         * dim-only layer leaves the page's rect undimmed while the video plays (see
+         * {@link PaneWallController#liveVideoRect(@NonNull Rect)}). Fires only while the
+         * passthrough stands; a slide reaches the same place through the wall's offset,
+         * which re-dresses the panes' holes already.
+         */
+        default void onLiveVideoPageLayoutChanged() { }
     }
 
     /** Saved-instance-state key for the page the wall is showing. */
@@ -107,6 +117,13 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     @Nullable private WidgetPaneFrame mWidgetsPage;
     @Nullable private com.termux.app.x11.X11PaneFrame mDisplayPage;
     @Nullable private PaneSurfaceStyle mStyle;
+    /**
+     * Whether the live wallpaper video currently shows through the Widgets page's slab.
+     * Remembered here so a page built while the video runs comes up in the same mode, as
+     * the terminal controller remembers it for its panes; pushed to the page at the same
+     * moments the activity pushes it there.
+     */
+    private boolean mLiveVideoPassthrough;
     /** How much of the pages' outlines the last frame left showing; 1 at rest. */
     private float mOutlineAlpha = 1f;
 
@@ -138,8 +155,12 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         // is ever built for it. A pin left standing from before the switch comes off here.
         if (mHost.isTerminalOnly()) mWall.setDesktopPinned(false);
         // A place coming or going can end a pin (no Widgets page, no desktop): the page's
-        // slab follows the pin that is actually in force now.
-        if (mWidgetsPage != null) mWidgetsPage.setBackdropUndimmed(mWall.isDesktopPinned());
+        // slab follows the pin that is actually in force now — and the video's passthrough
+        // with it, both restated because a place dressed while either stood must agree.
+        if (mWidgetsPage != null) {
+            mWidgetsPage.setBackdropUndimmed(mWall.isDesktopPinned());
+            mWidgetsPage.setVideoPassthrough(mLiveVideoPassthrough);
+        }
     }
 
     /**
@@ -158,8 +179,45 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     public boolean setDesktopPinned(boolean pinned) {
         boolean effective = pinned && hasWidgetsPage() && !mHost.isTerminalOnly();
         boolean pinnedNow = mWall.setDesktopPinned(effective);
-        if (mWidgetsPage != null) mWidgetsPage.setBackdropUndimmed(pinnedNow);
+        if (mWidgetsPage != null) {
+            mWidgetsPage.setBackdropUndimmed(pinnedNow);
+            // The pin decides the veil over what shows through the slab (none while
+            // pinned, the shipped dim as a place); the video's passthrough itself stands
+            // either way, restated so the slab agrees with the pin it is dressed under.
+            mWidgetsPage.setVideoPassthrough(mLiveVideoPassthrough);
+        }
         return pinnedNow;
+    }
+
+    /**
+     * The live wallpaper started or stopped: the Widgets page's slab flips between its
+     * frosted poster and letting the video through, as the terminal panes' slabs do
+     * ({@link com.termux.app.terminal.TerminalPaneController#setLiveVideoPassthrough}).
+     * A page built later reads the remembered flag in {@link #attachWidgetsPage}. The
+     * veil over the video stays the page's own dim: the shipped wall-page default while
+     * the page is a place, none while it stands pinned as the free windows' desktop.
+     * The pin changes only that veil; the frost stands down here for the video alone,
+     * so a still wallpaper's pinned desktop keeps its frosted slab exactly as it did.
+     */
+    public void setLiveVideoPassthrough(boolean passthrough) {
+        if (mLiveVideoPassthrough == passthrough) return;
+        mLiveVideoPassthrough = passthrough;
+        if (mWidgetsPage != null) mWidgetsPage.setVideoPassthrough(passthrough);
+    }
+
+    /**
+     * The Widgets page's rect in the wallpaper backdrop's dim-only layer while the video
+     * plays through its slab: the whole frame, the page being a place of its own. As a
+     * place (or sliding in) the wall dim is left out from under the slab and stands only
+     * in the margins around the frame; pinned behind the free windows the wall's ground
+     * carries no dim at all, so the hole changes nothing there — the desktop shows
+     * through the slab at its tint alone, as the panes' desktop passthrough already
+     * leaves it.
+     *
+     * @return true when {@code out} was filled
+     */
+    public boolean liveVideoRect(@NonNull Rect out) {
+        return mWidgetsPage != null && mWidgetsPage.liveVideoRect(out);
     }
 
     /** Whether the Widgets page stands pinned behind the terminal now. */
@@ -176,6 +234,14 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         mWall.addView(frame, 0);
         mWidgetsPage = frame;
         mWall.setPageView(PaneWallPage.WIDGETS, frame);
+        frame.setVideoPassthrough(mLiveVideoPassthrough);
+        // The keyboard and a place resize move this page by laying it out again; while
+        // the video plays through its slab, the backdrop's undimmed hole moves with it
+        // (a slide, which only translates, is caught by the wall's offset pass).
+        frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if ((l != ol || t != ot || r != or || b != ob) && mLiveVideoPassthrough)
+                mHost.onLiveVideoPageLayoutChanged();
+        });
         applyStyle(mStyle);
         return frame;
     }

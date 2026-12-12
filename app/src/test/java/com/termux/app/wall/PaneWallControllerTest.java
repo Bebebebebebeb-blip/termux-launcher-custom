@@ -8,11 +8,19 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.FrameLayout;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.terminal.PaneGlassBackdropView;
+import com.termux.app.terminal.PaneSurfaceStyle;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -38,6 +46,7 @@ public class PaneWallControllerTest {
         boolean widgets = true;
         boolean display = true;
         Boolean terminalOffScreen;
+        int livePageMoves;
 
         @Override public boolean reducedMotion() { return true; }
         @Override public boolean isTerminalOnly() { return terminalOnly; }
@@ -46,6 +55,7 @@ public class PaneWallControllerTest {
         @Override public void onTerminalOffScreenChanged(boolean offScreen) {
             terminalOffScreen = offScreen;
         }
+        @Override public void onLiveVideoPageLayoutChanged() { livePageMoves++; }
     }
 
     private Activity activity;
@@ -259,6 +269,123 @@ public class PaneWallControllerTest {
         assertEquals("unpinned, the slab is a place's own again",
             com.termux.app.terminal.PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA,
             page.backdropDimAlpha());
+    }
+
+    /**
+     * The live video's passthrough reaches the Widgets page's slab at the same moments it
+     * reaches the terminal panes' — start and stop — and survives the passes that re-dress
+     * the page (a dress, a pin, a places refresh): the pin decides only the veil over what
+     * shows through, never whether the video shows.
+     */
+    @Test public void theVideoPassthroughReachesTheWidgetsSlabAndStandsEveryRestate() {
+        controller.attachWidgetsPage(LayoutInflater.from(activity));
+        WidgetPaneFrame page = controller.widgetsPage();
+        assertFalse("a still wallpaper, no passthrough", page.videoPassthrough());
+
+        controller.setLiveVideoPassthrough(true);
+        assertTrue(page.videoPassthrough());
+
+        controller.applyStyle(null);
+        assertTrue("a re-dress must not bring the frost back", page.videoPassthrough());
+
+        assertTrue(controller.setDesktopPinned(true));
+        assertTrue("pinned, the passthrough stands", page.videoPassthrough());
+        assertEquals("and the pin still takes the veil off", 0, page.backdropDimAlpha());
+
+        assertFalse(controller.setDesktopPinned(false));
+        assertTrue("unpinned again, still standing", page.videoPassthrough());
+        assertEquals(PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA, page.backdropDimAlpha());
+
+        controller.refreshPages();
+        assertTrue("a places refresh restates it", page.videoPassthrough());
+
+        controller.setLiveVideoPassthrough(false);
+        assertFalse("the video gone, the frost stands again", page.videoPassthrough());
+    }
+
+    /** A page built while the video is already playing comes up showing it through. */
+    @Test public void aPageBuiltWhileTheVideoPlaysComesUpInPassthrough() {
+        controller.setLiveVideoPassthrough(true);
+        controller.attachWidgetsPage(LayoutInflater.from(activity));
+        assertTrue(controller.widgetsPage().videoPassthrough());
+    }
+
+    /**
+     * The page's rect joins the backdrop's dim exclusions only while its slab is showing
+     * the video through: as its own place, or pinned behind the terminal — never while a
+     * still stands, and never while the page is away.
+     */
+    @Test public void theWidgetsRectJoinsTheExclusionsOnlyWhileShowingTheVideo() {
+        controller.attachWidgetsPage(LayoutInflater.from(activity));
+        WidgetPaneFrame page = controller.widgetsPage();
+        page.applyStyle(new GlassStyle());
+        controller.goTo(PaneWallPage.WIDGETS, false);
+        relayoutWall(1080, 1800);
+
+        Rect out = new Rect();
+        assertFalse("a still wallpaper leaves the dim standing", controller.liveVideoRect(out));
+
+        controller.setLiveVideoPassthrough(true);
+        assertTrue(controller.liveVideoRect(out));
+        assertTrue("the hole is the page's own bounds",
+            out.width() > 0 && out.height() > 0 && out.left >= 0 && out.top >= 0
+                && out.right <= 1080 && out.bottom <= 1800);
+
+        controller.goTo(PaneWallPage.TERMINAL, false);
+        assertFalse("paged away, the page holes nothing", controller.liveVideoRect(out));
+
+        assertTrue(controller.setDesktopPinned(true));
+        assertTrue("pinned behind the terminal, it holes again", controller.liveVideoRect(out));
+
+        controller.setLiveVideoPassthrough(false);
+        assertFalse("the video gone, the dim covers the page again",
+            controller.liveVideoRect(out));
+    }
+
+    /**
+     * A Widgets page laid out afresh while the video plays through it tells the host, so
+     * the backdrop's undimmed hole follows it — silently while no video stands.
+     */
+    @Test public void aMovingWidgetsPageTellsTheHostWhileTheVideoPlays() {
+        controller.attachWidgetsPage(LayoutInflater.from(activity));
+        controller.goTo(PaneWallPage.WIDGETS, false);
+        relayoutWall(1080, 1800);
+
+        relayoutWall(1200, 1800);
+        assertEquals("silent while no video stands", 0, host.livePageMoves);
+
+        controller.setLiveVideoPassthrough(true);
+        relayoutWall(1080, 1800);
+        assertTrue("laying the page out at a new size tells the host", host.livePageMoves > 0);
+
+        int settled = host.livePageMoves;
+        controller.setLiveVideoPassthrough(false);
+        relayoutWall(1200, 1800);
+        assertEquals("and telling stops with the passthrough", settled, host.livePageMoves);
+    }
+
+    private void relayoutWall(int width, int height) {
+        wall.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        wall.layout(0, 0, width, height);
+    }
+
+    /** Glass on, with nothing behind it but the switches: the slab shows, undressed. */
+    private static final class GlassStyle implements PaneSurfaceStyle {
+        @Override public boolean isPaneGlassActive() { return true; }
+        @Override public boolean paneBorderEnabled() { return false; }
+        @Override @Nullable public Bitmap paneGlassBlurFrame() { return null; }
+        @Override @NonNull public Rect paneGlassBlurFrameRect() { return new Rect(); }
+        @Override @Nullable public android.graphics.ColorFilter paneGlassFrostFilter() {
+            return null;
+        }
+        @Override public int paneGlassTintColor() { return 0x40000000; }
+        @Override @Nullable public android.graphics.drawable.Drawable paneGlassGrainLayer() {
+            return null;
+        }
+        @Override public int paneGlassGrainStrength() { return 0; }
+        @Override public float paneGlassCornerRadiusPx() { return 24f; }
+        @Override public int paneGapDp() { return 4; }
     }
 
     @Test public void wallGoParsesNamesAndDirections() {

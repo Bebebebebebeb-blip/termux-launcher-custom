@@ -1348,6 +1348,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int mWallGroundColor = Color.TRANSPARENT;
     /** Whether the ground has been painted at all yet; before that the colour is derived. */
     private boolean mWallGroundPainted;
+    /**
+     * Scratch for the dim-only backdrop's exclusions while a live video plays: the
+     * terminal panes' rects, plus the Widgets page's whole frame when its slab is
+     * showing the video through. Refilled per dress; the backdrop copies them.
+     */
+    private final List<Rect> mLiveVideoExclusions = new ArrayList<>();
+    private final Rect mWidgetsLiveRect = new Rect();
 
     private float mTerminalToolbarDefaultHeight;
     private final Handler mAzGestureHandler = new Handler(Looper.getMainLooper());
@@ -4057,6 +4064,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void updateWallpaperBackdrop() {
         boolean liveVideo = mLiveWallpaperView != null && mLiveWallpaperView.isLiveActive();
         if (mPaneController != null) mPaneController.setLiveVideoPassthrough(liveVideo);
+        if (mPaneWallController != null) mPaneWallController.setLiveVideoPassthrough(liveVideo);
         WallpaperBackdropView backdrop = mWallpaperBackdropView;
         if (backdrop == null) return;
         View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
@@ -4071,9 +4079,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // frosted frame, undimmed by the wall dim), so letting the wall dim stand under a
             // passthrough slab would dim the video twice over on top of the slab's tint and
             // veil: at a strong wall dim the art behind the text all but vanished. The panes
-            // showing the video through keep the dim the slab itself draws.
+            // showing the video through keep the dim the slab itself draws — and so does
+            // the Widgets page while its slab shows the video through, its hole the whole
+            // frame: the dim stands in the margins around the page, never under its glass.
+            mLiveVideoExclusions.clear();
+            if (mPaneController != null)
+                mLiveVideoExclusions.addAll(mPaneController.liveVideoPaneRects());
+            if (mPaneWallController != null
+                    && mPaneWallController.liveVideoRect(mWidgetsLiveRect))
+                mLiveVideoExclusions.add(mWidgetsLiveRect);
             backdrop.showDimOnly(getWallpaperCaptureFrameRect(), wallGroundColor(),
-                mPaneController != null ? mPaneController.liveVideoPaneRects() : null);
+                mLiveVideoExclusions);
             return;
         }
         if (wallpaperBackdropMode() != WallpaperBackdropPolicy.Mode.SELF_DRAWN) {
@@ -20158,6 +20174,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 @Override public void onPagePoseChanged() {
                     if (mPaneController != null) mPaneController.invalidatePaneGlassPositions();
+                }
+                @Override public void onLiveVideoPageLayoutChanged() {
+                    // The Widgets page moved under the video: the backdrop's undimmed
+                    // hole follows it, as the panes' do. Guarded on the video standing
+                    // so the still path pays nothing for the hook.
+                    if (mLiveWallpaperView != null && mLiveWallpaperView.isLiveActive())
+                        updateWallpaperBackdrop();
                 }
                 @Override public void onWallPageSettled(
                         @NonNull com.termux.app.wall.PaneWallPage page) {

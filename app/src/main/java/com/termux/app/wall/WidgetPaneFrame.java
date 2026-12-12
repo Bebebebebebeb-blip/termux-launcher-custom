@@ -3,6 +3,7 @@ package com.termux.app.wall;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
@@ -21,6 +22,7 @@ import com.termux.app.chrome.CornerHold;
 import com.termux.app.chrome.CornerHoldArbiter;
 import com.termux.app.chrome.CornerTabGlyphs;
 import com.termux.app.chrome.CornerZones;
+import com.termux.app.chrome.GlassAnchor;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.terminal.PaneContentFrame;
 import com.termux.app.terminal.PaneGlass;
@@ -102,6 +104,19 @@ public final class WidgetPaneFrame extends PaneContentFrame {
      * belongs to the little floating panes, never to the desktop behind them.
      */
     private boolean mBackdropUndimmed;
+    /**
+     * Whether the live wallpaper video shows through this page's slab: while it plays, the
+     * frosted poster frame and the grain stand down, exactly as on a terminal pane's slab
+     * (see {@link PaneGlassBackdropView#setVideoPassthrough}); the veil it then draws is
+     * this page's own dim — the shipped wall-page default as a place, none while pinned
+     * ({@link #setBackdropUndimmed}). Remembered here so a page built or dressed while the
+     * video runs comes up in the same mode; the wall controller pushes it at the same
+     * moments the activity pushes it to the terminal panes.
+     */
+    private boolean mVideoPassthrough;
+    /** Scratch for {@link #liveVideoRect}. */
+    private final int[] mVideoRectLocation = new int[2];
+    private final int[] mVideoRectRoot = new int[2];
     @Nullable private View mGrid;
     @Nullable private PaneSurfaceStyle mStyle;
     @Nullable private PaneControlsView mControls;
@@ -608,6 +623,44 @@ public final class WidgetPaneFrame extends PaneContentFrame {
     }
 
     /**
+     * The live wallpaper started or stopped: this page's slab flips between its frosted
+     * poster and letting the video through, as the terminal panes' slabs do. Idempotent;
+     * restated after every {@link #applyStyle}, whose pass re-feeds the slab.
+     */
+    public void setVideoPassthrough(boolean passthrough) {
+        mVideoPassthrough = passthrough;
+        if (mGlass != null) mGlass.setVideoPassthrough(passthrough);
+    }
+
+    /** Whether live video currently shows through this page's slab. */
+    boolean videoPassthrough() {
+        return mVideoPassthrough;
+    }
+
+    /**
+     * This page's rect in the screen space the wallpaper backdrop's dim-only layer works
+     * in, while its slab is showing the live video through: the laid-out origin with the
+     * wall page's slide folded back in, exactly as the terminal controller asks for its
+     * panes' rects. The page is a whole place, so the rect is the frame's own — the wall
+     * dim stands around the frame and is left out from under its slab, whose tint and veil
+     * are the dim there. False (and {@code out} untouched) while no passthrough stands, the
+     * page wears no slab, or the page is not showing.
+     *
+     * @return true when {@code out} was filled
+     */
+    public boolean liveVideoRect(@NonNull Rect out) {
+        if (!mVideoPassthrough || mGlass == null || mGlass.getVisibility() != View.VISIBLE
+                || getVisibility() != View.VISIBLE || getParent() == null
+                || mGlass.getWidth() <= 0 || mGlass.getHeight() <= 0) return false;
+        float slideX = GlassAnchor.layoutOriginOnScreen(mGlass, mVideoRectLocation,
+            mVideoRectRoot);
+        int left = Math.round(mVideoRectLocation[0] + slideX);
+        int top = mVideoRectLocation[1];
+        out.set(left, top, left + mGlass.getWidth(), top + mGlass.getHeight());
+        return true;
+    }
+
+    /**
      * Dress the page. Idempotent and cheap, so it can run on every surface-editor slider tick and
      * on every frost refresh, exactly as the panes' own pass does.
      */
@@ -617,6 +670,9 @@ public final class WidgetPaneFrame extends PaneContentFrame {
         float requestedRadiusPx = PaneGlass.radiusPx(style, density);
         boolean glass = PaneGlass.apply(style, this, mGlass, requestedRadiusPx);
         if (mBackdropUndimmed && mGlass != null) mGlass.setPaneDimAlpha(0);
+        // The video's passthrough is this page's own too: a dress re-feeds the slab, and
+        // must not bring the frost back over a playing video.
+        if (mGlass != null) mGlass.setVideoPassthrough(mVideoPassthrough);
         // The page's frame line: the slab's lit rim on glass, the terminal's plain stroke while
         // the border preference is on without it. Drawn on the page itself, so it moves with the
         // page and fades with the other pages' rims, and so the border drag that pages the wall
