@@ -2984,7 +2984,7 @@ public class LauncherCtlApiServer {
             "\n" +
             "Usage:\n" +
             "  launcherctl launch <app name, package, or activity>\n" +
-            "  launcherctl pane open [--cwd DIR] [--title NAME] [--tag TAG] [--no-focus] [--print-id]\n" +
+            "  launcherctl pane open [--cwd DIR] [--title NAME] [--tag TAG] [--no-focus] [--float] [--print-id]\n" +
             "                        [--from ID] [--direction right|left|down|up]\n" +
             "                        [--size 0.1-0.9 | --columns N | --rows N] [--] [CMD ARGS...]\n" +
             "  launcherctl pane current | get <id> | list\n" +
@@ -3078,6 +3078,7 @@ public class LauncherCtlApiServer {
             "  --title NAME           name the pane\n" +
             "  --tag TAG              a label kept with the pane, shown by list and get\n" +
             "  --no-focus             leave the focus where it is\n" +
+            "  --float                open the new pane as a floating window instead of a tile\n" +
             "  --print-id             print only the new pane's id, one line, instead of JSON\n" +
             "  --from ID              split pane ID (default: $TERMUX_LAUNCHER_PANE, the pane this\n" +
             "                         runs in, else the focused pane)\n" +
@@ -3378,13 +3379,14 @@ public class LauncherCtlApiServer {
             "    open)\n" +
             "      # Without --cwd the pane starts where this command runs, as a split in tmux or kitty\n" +
             "      # does; the launcher's own default is the home directory.\n" +
-            "      cwd=\"${PWD:-}\" title= tag= focus=true from= direction= size= columns= rows= print=\n" +
+            "      cwd=\"${PWD:-}\" title= tag= focus=true float=false from= direction= size= columns= rows= print=\n" +
             "      while [ \"$#\" -gt 0 ]; do\n" +
             "        case \"$1\" in\n" +
             "          --cwd) need_value \"$#\" \"$1\"; cwd=\"$2\"; shift 2 ;;\n" +
             "          --title) need_value \"$#\" \"$1\"; title=\"$2\"; shift 2 ;;\n" +
             "          --tag) need_value \"$#\" \"$1\"; tag=\"$2\"; shift 2 ;;\n" +
             "          --no-focus) focus=false; shift ;;\n" +
+            "          --float) float=true; shift ;;\n" +
             "          --print-id) print=id; shift ;;\n" +
             "          --from) need_value \"$#\" \"$1\"; from=\"$2\"; shift 2 ;;\n" +
             "          --direction|--split) need_value \"$#\" \"$1\"; direction=\"$2\"; shift 2 ;;\n" +
@@ -3400,6 +3402,7 @@ public class LauncherCtlApiServer {
             "      [ -n \"$cwd\" ] && body=\"$body,\\\"cwd\\\":$(printf '%s' \"$cwd\" | json_str)\"\n" +
             "      [ -n \"$title\" ] && body=\"$body,\\\"title\\\":$(printf '%s' \"$title\" | json_str)\"\n" +
             "      [ -n \"$tag\" ] && body=\"$body,\\\"tag\\\":$(printf '%s' \"$tag\" | json_str)\"\n" +
+            "      [ \"$float\" = true ] && body=\"$body,\\\"float\\\":true\"\n" +
             "      # The launcher answers with the new pane's id alone, as text, instead of the JSON.\n" +
             "      [ -n \"$print\" ] && body=\"$body,\\\"print\\\":\\\"id\\\"\"\n" +
             "      # Numbers go as strings: the server parses them, so a typo is a clear 400, not bad JSON.\n" +
