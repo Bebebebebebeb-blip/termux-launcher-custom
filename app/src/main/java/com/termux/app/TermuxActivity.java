@@ -2994,8 +2994,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // and around the panes show the wallpaper, or under Docked the frame glass, at whatever
             // opacity the Wallpaper control asks for. Without it the tint is folded into the dim.
             // Settled before the panes are dressed: they read this colour for their corner arcs.
+            // In free-window mode the ground carries no dim at all: only the floating panes
+            // darken, each on its own slab, and the desktop between them shows the wallpaper
+            // untouched. Tiled panes keep the ground above exactly as they always had it.
             mWallGroundColor = com.termux.app.terminal.TerminalSurfacePolicy.wallGround(glassPane,
-                terminalSurfaceColor, wallpaperDim);
+                terminalSurfaceColor, wallpaperDim,
+                mPaneController != null && mPaneController.isFreeWindowsEnabled());
             mWallGroundPainted = true;
             applyUnifiedBackgroundDim(mWallGroundColor);
             applyTerminalBorderAppearance();
@@ -4055,6 +4059,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private int wallGroundColor() {
         if (mWallGroundPainted) return mWallGroundColor;
+        // Before the first surface pass the ground is still the tiled one; in free-window mode
+        // the desktop carries no dim, so the unpainted answer is transparent there too.
+        if (mPaneController != null && mPaneController.isFreeWindowsEnabled()
+                && shouldUseWallpaperPassthroughMode()) {
+            return Color.TRANSPARENT;
+        }
         return shouldUseWallpaperPassthroughMode() ? resolveWallpaperBackdropDimColor()
             : getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfaceBase,
                 R.color.termux_surface_base);
@@ -24835,6 +24845,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             getPreferences().setPaneWindowMode(enabled
                 ? TermuxPreferenceConstants.TERMUX_APP.PANE_WINDOW_MODE_FREE
                 : TermuxPreferenceConstants.TERMUX_APP.PANE_WINDOW_MODE_TILED);
+            // The desktop ground follows the mode: undimmed between free windows, the tiled
+            // ground back the moment the panes dock. Neither the render the toggle already
+            // asked for nor a later chrome pass is guaranteed to re-ask, so repaint it here.
+            applyTerminalSurfaceAppearance();
+            updateWallpaperBackdrop();
             AppNotice.show(TermuxActivity.this, AppNoticeItem.Kind.INFO, "\uDB81\uDD70",
                 getString(enabled ? R.string.pane_controls_free_windows_on_title
                     : R.string.pane_controls_free_windows_off_title),

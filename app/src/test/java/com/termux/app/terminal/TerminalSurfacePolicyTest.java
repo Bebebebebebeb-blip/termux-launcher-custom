@@ -47,6 +47,24 @@ public class TerminalSurfacePolicyTest {
         assertEquals("with slabs the root carries only the wallpaper dim", dim, fresh);
     }
 
+    /**
+     * Free windows float over the desktop: only the little pane slabs darken, so the ground
+     * between and around them carries no dim at all — with glass and without, at any tint and
+     * any wallpaper dim. Tiled mode (the last argument off) is the old rule unchanged.
+     */
+    @Test
+    public void freeWindowsLeaveTheDesktopGroundUndimmed() {
+        int tint = 0x99101820;
+        int dim = 0x33000000;
+        assertEquals(0, TerminalSurfacePolicy.wallGround(true, tint, dim, true));
+        assertEquals(0, TerminalSurfacePolicy.wallGround(false, tint, dim, true));
+        assertEquals(0, TerminalSurfacePolicy.wallGround(false, 0xFF000000, 0xFF000000, true));
+        assertEquals(TerminalSurfacePolicy.wallGround(true, tint, dim),
+            TerminalSurfacePolicy.wallGround(true, tint, dim, false));
+        assertEquals(TerminalSurfacePolicy.wallGround(false, tint, dim),
+            TerminalSurfacePolicy.wallGround(false, tint, dim, false));
+    }
+
     @Test
     public void withoutSlabsTheTintIsFoldedIntoTheDim() {
         int ground = TerminalSurfacePolicy.wallGround(false, 0xFF000000, 0x33000000);
