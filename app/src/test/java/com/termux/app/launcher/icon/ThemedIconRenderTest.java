@@ -7,6 +7,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 
+import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
@@ -73,6 +74,41 @@ public class ThemedIconRenderTest {
         assertTrue("the tint's blue carries a mid-green pixel", blue > green);
         assertTrue("and further than the tint's red does", blue > red);
         assertTrue("the green itself is spent on luminance", green < 100);
+    }
+
+    /**
+     * Material You mode forces the dynamic tint with the themed-icons preference off: the
+     * decision the dock consumes ({@link MaterialYouSurface#iconTintApplies}) handed to the
+     * same cache seam the preference drives. Glass with the preference off renders untinted
+     * (asserted by the next test), so the mode — not the pref — is what moved.
+     */
+    @Test
+    public void materialYouMode_tintsWithThePrefOff() {
+        DockIconCache cache = cache();
+        cache.setThemedTint(MaterialYouSurface.iconTintApplies(false, true), TINT);
+
+        int pixel = centrePixel(cache.icon(entry("a", new ColorDrawable(0xFF00FF00)), SIZE_PX));
+
+        int green = (pixel >> 8) & 0xFF;
+        int blue = pixel & 0xFF;
+        assertTrue("Material You forces the tint: blue carries a mid-green pixel", blue > green);
+    }
+
+    /** The tint is render-time only: the raw artwork handed in keeps its own pixels. */
+    @Test
+    public void aMaterialYouTintedRender_leavesTheRawArtworkUntouched() {
+        android.graphics.Bitmap raw = android.graphics.Bitmap.createBitmap(
+            8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+        raw.eraseColor(0xFF00FF00);
+        Drawable source = new android.graphics.drawable.BitmapDrawable(resources, raw);
+        DockIconCache cache = cache();
+        cache.setThemedTint(MaterialYouSurface.iconTintApplies(false, true), TINT);
+
+        Drawable rendered = cache.icon(entry("a", source), SIZE_PX);
+
+        assertNotEquals(0xFF00FF00, centrePixel(rendered));
+        assertEquals("the store's pixels are the green they were fed", 0xFF00FF00,
+            raw.getPixel(4, 4));
     }
 
     @Test

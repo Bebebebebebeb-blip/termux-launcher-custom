@@ -81,6 +81,72 @@ public class MaterialYouSurfaceTest {
         assertEquals(dock.getColor().getDefaultColor(), other.getColor().getDefaultColor());
     }
 
+    /**
+     * The dynamic icon tint decision: glass leaves the themed-icons preference in charge,
+     * Material You forces the tint on — the mode is the opt-in — and the tint role follows
+     * the mode (the dock fill's on-colour in Material You, {@code colorPrimary} in glass).
+     */
+    @Test
+    public void materialYouForcesTheIconTint_glassLeavesThePreferenceInCharge() {
+        assertFalse(MaterialYouSurface.iconTintApplies(false, false));
+        assertTrue(MaterialYouSurface.iconTintApplies(true, false));
+        assertTrue(MaterialYouSurface.iconTintApplies(false, true));
+        assertTrue(MaterialYouSurface.iconTintApplies(true, true));
+
+        assertEquals(com.google.android.material.R.attr.colorOnSurfaceVariant,
+            MaterialYouSurface.iconTintAttr(true));
+        assertEquals(androidx.appcompat.R.attr.colorPrimary,
+            MaterialYouSurface.iconTintAttr(false));
+    }
+
+    /**
+     * Expressive shape tokens per slot, with the Docked/Floating rule kept un-unified: Docked
+     * rests square so its token is 0, Floating's cards take the extra-large corner, the
+     * keyboard capsule one in both styles, the canvas slab the large one.
+     */
+    @Test
+    public void expressiveCornersKeepDockedSquareAndRoundFloating() {
+        assertEquals(0, MaterialYouSurface.expressiveCornerRadiusDp(SurfaceSlot.DOCK, false));
+        assertEquals(MaterialYouSurface.SHAPE_EXTRA_LARGE_DP,
+            MaterialYouSurface.expressiveCornerRadiusDp(SurfaceSlot.DOCK, true));
+        assertEquals(0, MaterialYouSurface.expressiveCornerRadiusDp(SurfaceSlot.STATUS, false));
+        assertEquals(MaterialYouSurface.SHAPE_EXTRA_LARGE_DP,
+            MaterialYouSurface.expressiveCornerRadiusDp(SurfaceSlot.STATUS, true));
+        assertEquals(MaterialYouSurface.SHAPE_EXTRA_LARGE_DP,
+            MaterialYouSurface.expressiveCornerRadiusDp(SurfaceSlot.KEYBOARD, false));
+        assertEquals(MaterialYouSurface.SHAPE_EXTRA_LARGE_DP,
+            MaterialYouSurface.expressiveCornerRadiusDp(SurfaceSlot.KEYBOARD, true));
+        assertEquals(MaterialYouSurface.SHAPE_LARGE_DP,
+            MaterialYouSurface.expressiveCornerRadiusDp(SurfaceSlot.CANVAS, false));
+        assertEquals(MaterialYouSurface.SHAPE_LARGE_DP,
+            MaterialYouSurface.expressiveCornerRadiusDp(SurfaceSlot.CANVAS, true));
+        assertTrue(MaterialYouSurface.SHAPE_EXTRA_LARGE_DP > MaterialYouSurface.SHAPE_LARGE_DP);
+    }
+
+    /** The emphasized motion tokens are the published md.sys.motion values, in duration order. */
+    @Test
+    public void theEmphasizedMotionTokensAreThePublishedOnes() {
+        assertEquals(0.2f, MaterialYouSurface.EMPHASIZED_X1, 0f);
+        assertEquals(0f, MaterialYouSurface.EMPHASIZED_Y1, 0f);
+        assertEquals(0f, MaterialYouSurface.EMPHASIZED_X2, 0f);
+        assertEquals(1f, MaterialYouSurface.EMPHASIZED_Y2, 0f);
+        assertEquals(0.05f, MaterialYouSurface.EMPHASIZED_DECELERATE_X1, 0f);
+        assertEquals(0.7f, MaterialYouSurface.EMPHASIZED_DECELERATE_Y1, 0f);
+        assertEquals(0.1f, MaterialYouSurface.EMPHASIZED_DECELERATE_X2, 0f);
+        assertEquals(1f, MaterialYouSurface.EMPHASIZED_DECELERATE_Y2, 0f);
+        assertEquals(0.3f, MaterialYouSurface.EMPHASIZED_ACCELERATE_X1, 0f);
+        assertEquals(0f, MaterialYouSurface.EMPHASIZED_ACCELERATE_Y1, 0f);
+        assertEquals(0.8f, MaterialYouSurface.EMPHASIZED_ACCELERATE_X2, 0f);
+        assertEquals(0.15f, MaterialYouSurface.EMPHASIZED_ACCELERATE_Y2, 0f);
+        assertEquals(300, MaterialYouSurface.DURATION_MEDIUM2_MS);
+        assertEquals(400, MaterialYouSurface.DURATION_MEDIUM4_MS);
+        assertEquals(500, MaterialYouSurface.DURATION_LONG2_MS);
+        assertTrue(MaterialYouSurface.DURATION_MEDIUM2_MS
+            < MaterialYouSurface.DURATION_MEDIUM4_MS);
+        assertTrue(MaterialYouSurface.DURATION_MEDIUM4_MS
+            < MaterialYouSurface.DURATION_LONG2_MS);
+    }
+
     @Test
     public void eachSurfaceNamesItsOwnContainerRole() {
         assertEquals(com.google.android.material.R.attr.colorSurfaceContainer,
