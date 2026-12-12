@@ -312,6 +312,117 @@ public class LayoutEditorPlanTest {
             plan.restore(LayoutEditorPlan.TrayItem.STATUS_BAR));
     }
 
+    /** The Elements list shows every bar in the shown orientation, and a tap hides or shows it there alone. */
+    @Test
+    public void anElementsTapHidesAndShowsABarInTheShownOrientationAlone() {
+        LayoutEditorPlan plan = enterOnTerminalInPortrait();
+
+        List<LayoutElements.Row> rows = plan.elements();
+        assertEquals(4, rows.size());
+        for (LayoutElements.Row row : rows) {
+            assertEquals(PORTRAIT, row.orientation);
+            assertTrue(row.element + " stands to start", row.shown);
+        }
+        assertEquals(LayoutElements.rowOf(rows, com.termux.app.place.Element.APPS),
+            LayoutElements.rowOf(plan.elements(), com.termux.app.place.Element.APPS));
+
+        assertEquals(LayoutEditorPlan.Drop.LIVE,
+            plan.toggleElement(com.termux.app.place.Element.APPS));
+        assertTrue(places.resolve(PORTRAIT).slot(com.termux.app.place.Element.APPS).hidden);
+        assertFalse("landscape keeps its pinned apps",
+            places.resolve(LANDSCAPE).slot(com.termux.app.place.Element.APPS).hidden);
+        assertTrue("putting a bar away from the list is an unsaved change", plan.isDirty());
+        assertTrue("the tray sees the same state",
+            plan.trayItems().contains(LayoutEditorPlan.TrayItem.PINNED_APPS));
+        assertFalse(LayoutElements.rowOf(plan.elements(),
+            com.termux.app.place.Element.APPS).shown);
+
+        assertEquals(LayoutEditorPlan.Drop.LIVE,
+            plan.toggleElement(com.termux.app.place.Element.APPS));
+        assertFalse(places.resolve(PORTRAIT).slot(com.termux.app.place.Element.APPS).hidden);
+        assertFalse("shown again, the list is clean", plan.isDirty());
+
+        plan.showOrientation(LANDSCAPE);
+        assertEquals("the other orientation is read when the toggle turns to it",
+            LANDSCAPE, LayoutElements.rowOf(plan.elements(),
+                com.termux.app.place.Element.APPS).orientation);
+        assertEquals(LayoutEditorPlan.Drop.MINIATURE,
+            plan.toggleElement(com.termux.app.place.Element.APPS));
+        assertTrue(places.resolve(LANDSCAPE).slot(com.termux.app.place.Element.APPS).hidden);
+        assertFalse("portrait untouched by the landscape tap",
+            places.resolve(PORTRAIT).slot(com.termux.app.place.Element.APPS).hidden);
+        assertTrue(plan.isDirty());
+
+        plan.revert();
+        assertFalse(plan.isDirty());
+        assertFalse(places.resolve(LANDSCAPE).slot(com.termux.app.place.Element.APPS).hidden);
+    }
+
+    /** A bar put away from the list comes back to the edge it left, like a tray chip. */
+    @Test
+    public void anElementsTapBringsABarBackToTheEdgeItLeft() {
+        places.setSlot(PORTRAIT, com.termux.app.place.Element.EXTRA_KEYS,
+            com.termux.app.place.Slot.on(Edge.TOP, com.termux.app.place.Element.EXTRA_KEYS));
+        LayoutEditorPlan plan = enterOnTerminalInPortrait();
+
+        plan.toggleElement(com.termux.app.place.Element.EXTRA_KEYS);
+        assertTrue(places.resolve(PORTRAIT)
+            .slot(com.termux.app.place.Element.EXTRA_KEYS).hidden);
+
+        plan.toggleElement(com.termux.app.place.Element.EXTRA_KEYS);
+        assertEquals("back on the top edge", Edge.TOP,
+            plan.shownLayout().slot(com.termux.app.place.Element.EXTRA_KEYS).edge);
+        assertFalse(plan.isDirty());
+    }
+
+    /** The A–Z index toggles on its own, with the pinned apps put away or standing. */
+    @Test
+    public void theAzIndexTogglesWithThePinnedAppsEitherWay() {
+        LayoutEditorPlan plan = enterOnTerminalInPortrait();
+
+        plan.toggleElement(com.termux.app.place.Element.APPS);
+        assertTrue("the index stands alone without the pinned apps",
+            LayoutElements.rowOf(plan.elements(), com.termux.app.place.Element.AZ).shown);
+
+        assertEquals(LayoutEditorPlan.Drop.LIVE,
+            plan.toggleElement(com.termux.app.place.Element.AZ));
+        assertFalse(LayoutElements.rowOf(plan.elements(),
+            com.termux.app.place.Element.AZ).shown);
+        assertTrue(places.slot(PORTRAIT, com.termux.app.place.Element.AZ).hidden);
+
+        assertEquals(LayoutEditorPlan.Drop.LIVE,
+            plan.toggleElement(com.termux.app.place.Element.AZ));
+        assertTrue(LayoutElements.rowOf(plan.elements(),
+            com.termux.app.place.Element.AZ).shown);
+    }
+
+    /**
+     * The list reads the resolved layout: with the terminal toolbar switch off the extra keys
+     * show as hidden even though their slot stands somewhere, and showing them from the list
+     * turns the toolbar back on, as placing them does.
+     */
+    @Test
+    public void theListReadsTheExtraKeysThroughTheToolbarSwitch() {
+        android.app.Application app = RuntimeEnvironment.getApplication();
+        TermuxAppSharedPreferences preferences =
+            new TermuxAppSharedPreferences(app, prefs, null);
+        preferences.setShowTerminalToolbar(false);
+        LayoutEditorPlan plan = enterOnTerminalInPortrait();
+
+        assertFalse("resolved hidden while the toolbar is off",
+            LayoutElements.rowOf(plan.elements(),
+                com.termux.app.place.Element.EXTRA_KEYS).shown);
+        assertFalse("its own slot still stands",
+            places.slot(PORTRAIT, com.termux.app.place.Element.EXTRA_KEYS).hidden);
+
+        assertEquals(LayoutEditorPlan.Drop.LIVE,
+            plan.toggleElement(com.termux.app.place.Element.EXTRA_KEYS));
+        assertTrue("showing the keys turns the toolbar back on",
+            preferences.shouldShowTerminalToolbar());
+        assertTrue(LayoutElements.rowOf(plan.elements(),
+            com.termux.app.place.Element.EXTRA_KEYS).shown);
+    }
+
     /** A type chip writes the orientation on the toggle alone. */
     @Test
     public void aTypeChipWritesTheOrientationOnTheToggleAlone() {

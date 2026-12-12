@@ -185,6 +185,8 @@ final class AppearanceEditorPanel {
     private final MaterialButtonToggleGroup mOrientation;
     private final MaterialButtonToggleGroup mStyle;
     private final MaterialButton mHidden;
+    /** The Elements menu's button, in Row A's gap between Style and eye-off. */
+    private final MaterialButton mElements;
     private final View mHiddenHighlight;
     private final HorizontalScrollView mHiddenTiles;
     private final ChipGroup mHiddenTileGroup;
@@ -265,6 +267,7 @@ final class AppearanceEditorPanel {
         mHidden = root.findViewById(R.id.layout_editor_hidden);
         TooltipCompat.setTooltipText(mHidden,
             context.getString(R.string.appearance_editor_hidden_tooltip));
+        mElements = root.findViewById(R.id.layout_editor_elements);
         mHiddenHighlight = root.findViewById(R.id.layout_editor_hidden_highlight);
         mHiddenTiles = root.findViewById(R.id.layout_editor_hidden_tiles);
         mHiddenTileGroup = root.findViewById(R.id.layout_editor_hidden_tile_group);
@@ -281,7 +284,7 @@ final class AppearanceEditorPanel {
         mAppearanceGroup.setReferencedIds(new int[] {R.id.appearance_editor_look,
             R.id.appearance_editor_look_labels});
         mLayoutGroup.setReferencedIds(new int[] {R.id.layout_editor_orientation,
-            R.id.appearance_editor_style, R.id.layout_editor_hidden});
+            R.id.appearance_editor_style, R.id.layout_editor_elements, R.id.layout_editor_hidden});
         applyGroups(EditorMode.LOOK);
         applyRow2(false);
         paintSheet();
@@ -999,6 +1002,14 @@ final class AppearanceEditorPanel {
      */
     @NonNull MaterialButton hiddenControl() {
         return mHidden;
+    }
+
+    /**
+     * The Elements button: its menu lists every hideable bar for the orientation on the toggle
+     * (DECISIONS: the list, not a drag, is how a bar is put away or brought back).
+     */
+    @NonNull MaterialButton elementsControl() {
+        return mElements;
     }
 
     /** The 64dp highlight behind eye-off: its rect is the drop area the canvas is given. */

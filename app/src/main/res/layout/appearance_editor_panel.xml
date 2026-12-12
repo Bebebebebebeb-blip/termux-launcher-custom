@@ -61,7 +61,8 @@
          widest "Custom" ≈ 44, under stops (W - 32 - 2 × track padding) / 4 apart: ≥ 70 at 360.
        Appearance Row B: at most six columns, five 12dp gaps: (W - 32 - 60) / 6 = 44.7 / 53.2
          / 73.5, each wider than the 28dp track; fewer columns share the same width equally.
-       Layout Row A: 96 + 8 + 96 + gap + 48 = 248 + gap; gap 80 / 131 / 253. The 64dp highlight
+       Layout Row A: 96 + 8 + 96 + gap + 48 = 248 + gap; gap 80 / 131 / 253. The Elements button
+         takes the gap (less 4dp margins either side) at every width. The 64dp highlight
          is centred on eye-off: 8dp of it stand past the button's end, inside the sheet's 16dp
          padding.
        Layout Row B: two columns, one 16dp gap: 156 / 181.5 / 242.5; "Corner radius · 40 dp"
@@ -500,6 +501,31 @@
             app:iconSize="24dp" />
     </com.google.android.material.button.MaterialButtonToggleGroup>
 
+    <!-- Elements: a menu of every hideable bar with whether it shows in the orientation on the
+         toggle; a tap shows or hides it there, in that orientation alone. It takes the gap
+         between Style and eye-off: at 360dp that gap is 80dp, so the button is 0dp-wide there
+         with 4dp margins, one line, ellipsized rather than pushing eye-off off the sheet. -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/layout_editor_elements"
+        style="@style/Widget.Material3.Button.TonalButton"
+        android:layout_width="0dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
+        android:contentDescription="@string/layout_editor_elements_description"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:minWidth="0dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:text="@string/layout_editor_elements_title"
+        android:tooltipText="@string/layout_editor_elements_description"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@id/layout_editor_orientation"
+        app:layout_constraintEnd_toStartOf="@id/layout_editor_hidden"
+        app:layout_constraintStart_toEndOf="@id/appearance_editor_style"
+        app:layout_constraintTop_toTopOf="@id/layout_editor_orientation" />
+
     <!-- Eye-off's drop highlight: 64dp, larger than the 48dp target it stands behind, shown
          (INVISIBLE otherwise, so it never moves anything) only while a lifted element may be
          put away. Its rect is the drop area LayoutEditorController gives the canvas. -->
@@ -710,5 +736,5 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:visibility="gone"
-        app:constraint_referenced_ids="layout_editor_orientation,appearance_editor_style,layout_editor_hidden" />
+        app:constraint_referenced_ids="layout_editor_orientation,appearance_editor_style,layout_editor_elements,layout_editor_hidden" />
 </androidx.constraintlayout.widget.ConstraintLayout>

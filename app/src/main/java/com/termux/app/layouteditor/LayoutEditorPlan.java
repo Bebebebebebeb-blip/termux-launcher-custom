@@ -293,6 +293,37 @@ public final class LayoutEditorPlan {
         mPlaces.setSlot(mShownOrientation, item.element, slot.withHidden(false));
         return liveFollows() ? Drop.LIVE : Drop.MINIATURE;
     }
+
+    // ---------------------------------------------------------------------------- the elements
+
+    /**
+     * The Elements list for the orientation on the toggle: every hideable element and whether the
+     * resolved layout shows it there. The other orientation keeps its own list, read when the
+     * toggle is turned to it.
+     */
+    @NonNull
+    public List<LayoutElements.Row> elements() {
+        return LayoutElements.rows(shownLayout(), mShownOrientation);
+    }
+
+    /**
+     * One row of the Elements list tapped: the element is shown or put away in the shown
+     * orientation alone. Hiding keeps the edge it goes away from (the store writes the restore
+     * edge, the alphabets index keeping its own beside its switch), and showing brings it back
+     * there at its old stack position — the same round-trip a hidden tile makes, so the list and
+     * the tiles are two views of one state. An element the list does not offer writes nothing. A
+     * write for an orientation the phone is not in moves the layout canvas alone, like a drop.
+     */
+    @NonNull
+    public Drop toggleElement(@NonNull Element element) {
+        LayoutElements.Row row = LayoutElements.rowOf(elements(), element);
+        if (row == null)
+            return Drop.NONE;
+        Slot raw = mPlaces.slot(mShownOrientation, element);
+        mPlaces.setSlot(mShownOrientation, element, LayoutElements.toggledSlot(raw, row.shown));
+        return liveFollows() ? Drop.LIVE : Drop.MINIATURE;
+    }
+
     /**
      * The place on the layout canvas. A second door opened while the editor is up moves it rather than
      * starting a session over, so what Discard puts back is still the arrangement the user first
