@@ -36,6 +36,20 @@ under twenty items; past that, the oldest are re-judged first.
   flick and the corner tab swap nothing (and a maximised or lone tiled pane still offers no
   swap), with the keyboard up and down · emulator or pong over adb, with the developer's
   go-ahead.
+- 2026-12-12 · branch feat/free-desktop · On the emulator or pong: Free windows on, and the
+  Home desktop — widgets and app shortcuts — stands behind the floating windows: a widget in
+  a gap between windows takes taps and long-presses, a window still drags and resizes from
+  its corners, and swiping or a place tile no longer pages away while free; Free windows off
+  puts the tiled terminal page back exactly as it was. Keyboard up and down over the free
+  windows leaves the desktop readable above the dock, and a live video wallpaper still shows
+  behind the desktop where Home shows it (frosted through the desktop's own glass, live
+  through a pane's when pane passthrough is on) · emulator or pong over adb, with the
+  developer's go-ahead.
+- 2026-12-12 · branch feat/free-desktop · On pong: set the Pane dim to its strongest, then
+  Free windows on · passes when the desktop behind the windows is no darker than Home itself
+  (widgets and wallpaper undimmed — only the little floating panes carry the dim), and a
+  single floated pane or the scratchpad in a tiled window pins no desktop (the terminal page
+  stays behind them as before) · pong over adb, with the developer's go-ahead.
 - 2026-12-12 · branch feat/build-next (feat/pane-dim merged in, then feat/pane-dim-zero) · On
   pong with a short H.264 video set on Home: Appearance › Look › Custom, Terminal tapped,
   **Pane dim** at 0, at the starting level and at the strongest · passes when the panes darken
@@ -506,6 +520,12 @@ under twenty items; past that, the oldest are re-judged first.
   freshly freed panes cascade somewhere readable, are the move handle and resize corner easy
   thumb targets with the keyboard up and down, and does the corner tab behave sensibly on a
   free pane · pong, by hand.
+- 2026-12-12 · branch feat/free-desktop · On pong with the desktop behind free windows:
+  does the Home page showing through the gaps feel like the same Home (widgets at their
+  usual brightness, nothing dimmed over the desktop), are the windows easy to pick up and
+  put down over the widgets without the desktop's long-press menus firing, and does turning
+  Free windows off land back on the terminal page exactly where the thumb expects it ·
+  pong, by hand.
 
 ### Themed icons taste (12-12)
 - 2026-12-12 · commit "feat(icons): themed icons follow the current colours" · Taste on pong with

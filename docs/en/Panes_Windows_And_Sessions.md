@@ -130,6 +130,21 @@ top-left corner and resize it from its bottom-right corner. Tap the pill at its 
 and **Dock**, or run the action again to dock it. The last tiled pane in a window cannot float.
 Inside the pane, touch works as usual: a hold-and-drag still goes to the running program.
 
+## Free windows
+
+**Free windows** in the palette turns every pane in the window into a movable, resizable
+window (move it by its top-left corner, resize it from its bottom-right). Turn it off and the
+panes go back to the tiles they were, just as you left them.
+
+Behind the floating windows you see your Home screen instead of the wallpaper alone: your
+widgets are there in the gaps between the windows, and a tap on one reaches it, exactly as it
+does on Home. Arrange the windows as you like and the desktop stays put behind them. Your
+widgets are not dimmed for this — only the window panes themselves carry their usual shading.
+While free windows are on, swiping to another place is paused until you turn them off; the
+keyboard swipe on the bottom border still works as always. A single floating pane and the
+scratchpad are unchanged: they float over the tiled window, with the terminal behind them as
+before.
+
 ## The scratchpad
 
 **Toggle scratchpad** (``Ctrl+Alt+` ``) shows or hides a floating terminal of its own. Hiding it

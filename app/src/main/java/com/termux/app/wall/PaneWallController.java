@@ -133,6 +133,32 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         mWall.setReducedMotion(mHost.reducedMotion());
         mWall.setPages(PaneWallPolicy.availablePages(mHost.isTerminalOnly(),
             mHost.isWidgetsEnabled(), mHost.isDisplayEnabled()));
+        // A place coming or going can end a pin (no Widgets page, no desktop): the page's
+        // slab follows the pin that is actually in force now.
+        if (mWidgetsPage != null) mWidgetsPage.setBackdropUndimmed(mWall.isDesktopPinned());
+    }
+
+    /**
+     * Stand the Widgets page behind the terminal as the free windows' desktop, or take it
+     * back off. Only in force with a Widgets page built and on the wall; without one there
+     * is no desktop to show and this answers false — free windows then keep the look they
+     * have today. While pinned the page's slab carries no Pane dim (see
+     * {@link WidgetPaneFrame#setBackdropUndimmed}); the floating panes' own slabs are
+     * dressed by the terminal controller and keep theirs.
+     *
+     * @return whether the desktop is pinned now
+     */
+    public boolean setDesktopPinned(boolean pinned) {
+        boolean effective = pinned && hasWidgetsPage()
+            && mWall.pages().contains(PaneWallPage.WIDGETS);
+        boolean pinnedNow = mWall.setDesktopPinned(effective);
+        if (mWidgetsPage != null) mWidgetsPage.setBackdropUndimmed(pinnedNow);
+        return pinnedNow;
+    }
+
+    /** Whether the Widgets page stands pinned behind the terminal now. */
+    public boolean isDesktopPinned() {
+        return mWall.isDesktopPinned();
     }
 
     /** Build the wall's Widgets page: the app-widget grid, dressed as a pane. */

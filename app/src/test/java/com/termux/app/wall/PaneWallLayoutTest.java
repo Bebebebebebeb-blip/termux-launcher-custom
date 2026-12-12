@@ -105,6 +105,98 @@ public class PaneWallLayoutTest {
         assertEquals(View.INVISIBLE, display.getVisibility());
     }
 
+    @Test
+    public void aPinnedDesktopStandsBehindTheTerminalAtItsOwnRest() {
+        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
+        assertTrue(wall.setDesktopPinned(true));
+        assertTrue(wall.isDesktopPinned());
+        assertEquals(PaneWallPage.TERMINAL, wall.currentPage());
+        // The desktop at the terminal's rest, fully showing; the Display page stays away.
+        assertEquals(0f, widgets.getTranslationX(), EPS);
+        assertEquals(View.VISIBLE, widgets.getVisibility());
+        assertEquals(0f, terminal.getTranslationX(), EPS);
+        assertEquals(View.VISIBLE, terminal.getVisibility());
+        assertEquals(1f, terminal.getAlpha(), EPS);
+        assertEquals(View.INVISIBLE, display.getVisibility());
+        assertTrue(wall.isPageOnScreen(PaneWallPage.WIDGETS));
+
+        // And it comes back off exactly as it went on: parked a width to the left again.
+        assertFalse(wall.setDesktopPinned(false));
+        assertFalse(wall.isDesktopPinned());
+        assertEquals(-WIDTH, widgets.getTranslationX(), EPS);
+        assertEquals(View.INVISIBLE, widgets.getVisibility());
+        assertEquals(0f, terminal.getTranslationX(), EPS);
+    }
+
+    @Test
+    public void pagingIsRefusedWhileTheDesktopIsPinned() {
+        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
+        wall.setDesktopPinned(true);
+        assertFalse(wall.goTo(PaneWallPage.WIDGETS, false));
+        assertFalse(wall.goTo(PaneWallPage.DISPLAY, false));
+        assertFalse(wall.goBy(1, false));
+        assertFalse(wall.goBy(-1, false));
+        assertEquals(PaneWallPage.TERMINAL, wall.currentPage());
+        assertEquals(0f, widgets.getTranslationX(), EPS);
+        assertEquals(0f, terminal.getTranslationX(), EPS);
+        assertTrue("the terminal itself is still a place it can be on",
+            wall.goTo(PaneWallPage.TERMINAL, false));
+
+        wall.setDesktopPinned(false);
+        assertTrue("unpinned, the wall pages again", wall.goTo(PaneWallPage.WIDGETS, false));
+        assertEquals(PaneWallPage.WIDGETS, wall.currentPage());
+    }
+
+    @Test
+    public void pinningFromTheWidgetsPageBringsTheWallBackToTheTerminal() {
+        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
+        wall.goTo(PaneWallPage.WIDGETS, false);
+        assertEquals(PaneWallPage.WIDGETS, wall.currentPage());
+
+        assertTrue(wall.setDesktopPinned(true));
+        assertEquals(PaneWallPage.TERMINAL, wall.currentPage());
+        assertEquals(0f, terminal.getTranslationX(), EPS);
+        assertEquals(0f, widgets.getTranslationX(), EPS);
+        assertEquals(View.VISIBLE, widgets.getVisibility());
+    }
+
+    @Test
+    public void thereIsNoDesktopToPinWithoutAWidgetsPage() {
+        build(Robolectric.buildActivity(Activity.class).setup().get(), false, false);
+        assertFalse(wall.setDesktopPinned(true));
+        assertFalse(wall.isDesktopPinned());
+        assertEquals(Collections.singletonList(PaneWallPage.TERMINAL), wall.pages());
+        assertEquals(0f, terminal.getTranslationX(), EPS);
+    }
+
+    @Test
+    public void aTapInTheGapReachesThePinnedDesktop() {
+        // The terminal page holds nothing that takes touches (the free mode's empty
+        // placeholder); the desktop behind it holds a grid that does. A tap between the
+        // floating panes is the desktop's, exactly as on its own place.
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        build(activity, true, true);
+        Content grid = new Content(activity);
+        ((FrameLayout) widgets).addView(grid, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        wall.setDesktopPinned(true);
+        wall.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        wall.layout(0, 0, WIDTH, HEIGHT);
+
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN,
+            WIDTH / 2f, HEIGHT / 2f, 0L));
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE,
+            WIDTH / 2f + 20f, HEIGHT / 2f, 50L));
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP,
+            WIDTH / 2f + 20f, HEIGHT / 2f, 80L));
+        assertEquals("the whole tap fell through the terminal page to the desktop",
+            Arrays.asList(android.view.MotionEvent.ACTION_DOWN,
+                android.view.MotionEvent.ACTION_MOVE, android.view.MotionEvent.ACTION_UP),
+            grid.actions);
+        assertEquals(PaneWallPage.TERMINAL, wall.currentPage());
+    }
+
     /**
      * Unlike the other places, the Terminal page never goes INVISIBLE off screen: it stays
      * VISIBLE and is faded to alpha 0 instead, so its display lists (kitty animation frames, the
@@ -1366,6 +1458,35 @@ public class PaneWallLayoutTest {
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f,
             HEIGHT + 150f, 80L));
         assertEquals(Collections.singletonList(false), keyboardSwipes);
+    }
+
+    @Test
+    public void theKeyboardSwipeStillWorksWhileTheDesktopIsPinned() {
+        // Pinned, paging is refused but the border's other two gestures are not: over the
+        // free windows the keyboard still has to be reachable up and down under the finger.
+        buildWithContent();
+        listenForKeyboardSwipes();
+        wall.setDesktopPinned(true);
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f,
+            HEIGHT - 4f, 0L));
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f,
+            HEIGHT - 204f, 50L));
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f,
+            HEIGHT - 204f, 80L));
+        assertEquals(Collections.singletonList(true), keyboardSwipes);
+        assertEquals(PaneWallPage.TERMINAL, wall.currentPage());
+        assertEquals(0f, terminal.getTranslationX(), EPS);
+        assertFalse(wall.isDragging());
+
+        // And a hold on that border, which pages when unpinned, pages nothing here.
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f,
+            HEIGHT - 1f, 1000L));
+        letTheHoldElapse();
+        assertFalse("a held border cannot page away from the pinned desktop",
+            wall.isDragging());
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f,
+            HEIGHT - 1f, 1400L));
+        assertEquals(PaneWallPage.TERMINAL, wall.currentPage());
     }
 
     @Test

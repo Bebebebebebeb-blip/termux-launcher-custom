@@ -1352,6 +1352,29 @@ public class TerminalPaneControllerTest {
     }
 
     @Test
+    public void freeWindows_onlyAFreeWindowCountsAsOneForTheDesktop() {
+        // The wall pins the Home desktop behind the window on screen only while that
+        // window is a free window. One pane floating in a tiled window — toggle_float's
+        // doing, as the scratchpad's is — must never count: that window still tiles.
+        FrameLayout host = new FrameLayout(RuntimeEnvironment.getApplication());
+        TerminalPaneController controller = newSplittingController(host);
+        layoutHost(host, 600, 1000);
+        PaneFixture fixture = fourPaneFixture(controller);
+
+        assertFalse(controller.isActiveWindowFree());
+        assertEquals(TerminalPaneController.FLOAT_TOGGLE_FLOATED,
+            controller.toggleFloatActivePane());
+        assertFalse("a lone floating pane is not a free window",
+            controller.isActiveWindowFree());
+
+        assertTrue(controller.toggleFreeWindows());
+        assertTrue("every pane floating is", controller.isActiveWindowFree());
+
+        assertFalse(controller.toggleFreeWindows());
+        assertFalse("and tiled again is not", controller.isActiveWindowFree());
+    }
+
+    @Test
     public void freeWindows_enterFloatsEveryPaneAndExitRestoresTheTree() {
         FrameLayout host = new FrameLayout(RuntimeEnvironment.getApplication());
         TerminalPaneController controller = newSplittingController(host);

@@ -96,6 +96,12 @@ public final class WidgetPaneFrame extends PaneContentFrame {
 
     private final PaneRim mRim = new PaneRim();
     @Nullable private PaneGlassBackdropView mGlass;
+    /**
+     * Whether this page stands as the pinned desktop behind the free windows. While it
+     * does, its slab carries no Pane dim veil ({@link #setBackdropUndimmed}): the dim
+     * belongs to the little floating panes, never to the desktop behind them.
+     */
+    private boolean mBackdropUndimmed;
     @Nullable private View mGrid;
     @Nullable private PaneSurfaceStyle mStyle;
     @Nullable private PaneControlsView mControls;
@@ -581,6 +587,27 @@ public final class WidgetPaneFrame extends PaneContentFrame {
     }
 
     /**
+     * Whether this slab draws with no Pane dim veil. Set while the page is the pinned
+     * desktop behind the free windows, and cleared when it goes back to being a place of
+     * its own; reasserted after every {@link #applyStyle}, whose pass restates the shipped
+     * default dim on a wall page's slab. The slab's glass itself — frost, tint and grain —
+     * is untouched either way: this is only the veil the Pane dim setting adds.
+     */
+    public void setBackdropUndimmed(boolean undimmed) {
+        mBackdropUndimmed = undimmed;
+        if (mGlass != null) {
+            mGlass.setPaneDimAlpha(undimmed ? 0
+                : PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA);
+        }
+    }
+
+    /** The dim this page's slab draws with right now, or -1 before the slab exists. */
+    @androidx.annotation.VisibleForTesting
+    int backdropDimAlpha() {
+        return mGlass == null ? -1 : mGlass.paneDimAlpha();
+    }
+
+    /**
      * Dress the page. Idempotent and cheap, so it can run on every surface-editor slider tick and
      * on every frost refresh, exactly as the panes' own pass does.
      */
@@ -589,6 +616,7 @@ public final class WidgetPaneFrame extends PaneContentFrame {
         float density = getResources().getDisplayMetrics().density;
         float requestedRadiusPx = PaneGlass.radiusPx(style, density);
         boolean glass = PaneGlass.apply(style, this, mGlass, requestedRadiusPx);
+        if (mBackdropUndimmed && mGlass != null) mGlass.setPaneDimAlpha(0);
         // The page's frame line: the slab's lit rim on glass, the terminal's plain stroke while
         // the border preference is on without it. Drawn on the page itself, so it moves with the
         // page and fades with the other pages' rims, and so the border drag that pages the wall

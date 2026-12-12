@@ -20268,6 +20268,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private float mTerminalFrameLineAlpha = 1f;
 
     /**
+     * Stand the real Home desktop behind the free windows, or take it away. Keyed on the
+     * window on screen being a free window — never on a pane merely floating in a tiled
+     * one — and called from every pane render and from the free-mode switch itself, which
+     * together cover the toggle, a window converting lazily as it is shown, a window
+     * switching, and the persisted mode adopted at start-up. The wall's record stays on
+     * the Terminal page throughout, so the terminal's keyboard, dock and focus geometry
+     * are exactly as they were; only what shows in the gaps between the panes changes.
+     * Without a Widgets page there is no desktop to show and nothing is pinned.
+     */
+    private void syncFreeDesktopBehindWindows() {
+        if (mPaneWallController == null || mPaneController == null) return;
+        boolean pinned = mPaneWallController.setDesktopPinned(
+            mPaneController.isActiveWindowFree());
+        if (pinned == mFreeDesktopPinned) return;
+        mFreeDesktopPinned = pinned;
+        // The grid's sizes reach its providers only while the page rests on screen; pinned
+        // it rests here, behind the panes, exactly as it does on its own place.
+        if (mWidgetPaneController != null) mWidgetPaneController.onWallPageShown(pinned);
+        syncTerminalFrameLineTravel();
+    }
+
+    /**
      * The terminal's own frame line ({@code terminal_border_overlay}, the plain border around a
      * lone pane) is chrome laid over the wall rather than a rim the page carries, so it cannot
      * move with the page: it fades as the terminal page leaves its rest, over the same stretch the
@@ -20280,8 +20302,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View borderView = hotView(R.id.terminal_border_overlay);
         View paneHost = hotView(R.id.terminal_pane_host);
         if (borderView == null || paneHost == null) return;
-        float alpha = com.termux.app.wall.PaneWallPolicy.pageOutlineAlpha(
-            paneHost.getTranslationX(), mPaneWallController.wall().getWidth());
+        // Pinned, the desktop behind the free panes wears the Widgets page's own rim and
+        // every floating pane wears its slab's: a frame line around the whole terminal
+        // would box the desktop and the windows together in one sheet.
+        float alpha = mFreeDesktopPinned ? 0f
+            : com.termux.app.wall.PaneWallPolicy.pageOutlineAlpha(
+                paneHost.getTranslationX(), mPaneWallController.wall().getWidth());
         if (alpha == mTerminalFrameLineAlpha) return;
         mTerminalFrameLineAlpha = alpha;
         borderView.setAlpha(alpha);
@@ -20320,6 +20346,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Where the wall stands relative to its rest, as its last offset callback said. */
     private float mWallOffsetPx;
+    /**
+     * Whether the Widgets desktop stands pinned behind the terminal for the free windows
+     * on screen, as {@link #syncFreeDesktopBehindWindows} last put it there.
+     */
+    private boolean mFreeDesktopPinned;
     /** Scratch for the place strip's clip while it slides; setClipBounds copies it. */
     private final Rect mTmpStripClip = new Rect();
 
@@ -24841,6 +24872,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void onFreeWindowsChanged(boolean enabled) {
+            // The switch with no window on screen renders nothing, so the desktop follows
+            // the mode here as well as on the render the toggle itself drives.
+            syncFreeDesktopBehindWindows();
             if (getPreferences() == null) return;
             getPreferences().setPaneWindowMode(enabled
                 ? TermuxPreferenceConstants.TERMUX_APP.PANE_WINDOW_MODE_FREE
@@ -24941,6 +24975,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void onPanesRendered() {
+            // The desktop behind the windows follows the arrangement just rendered (a
+            // free window shown, a tiled one returned to), before the frame line is
+            // re-decided against it.
+            syncFreeDesktopBehindWindows();
             // Who owns the frame line depends on how many panes are up, so re-decide it here.
             applyTerminalBorderAppearance();
         }

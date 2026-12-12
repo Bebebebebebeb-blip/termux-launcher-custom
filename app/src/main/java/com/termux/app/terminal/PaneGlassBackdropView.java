@@ -352,8 +352,9 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         return true;
     }
 
-    /** The dim this slab is drawn with right now. Package-private for tests. */
-    int paneDimAlpha() {
+    /** The dim this slab is drawn with right now. Public for the wall page that must prove
+     *  its slab undimmed while it stands as the free windows' desktop. */
+    public int paneDimAlpha() {
         return mDimAlpha;
     }
 

@@ -154,6 +154,63 @@ public class PaneWallControllerTest {
         assertEquals(2, wall.getChildCount());
     }
 
+    @Test public void theDesktopPinsOnlyOnceTheWidgetsPageIsBuilt() {
+        // No Widgets page built yet: nothing to pin behind the terminal.
+        assertFalse(controller.setDesktopPinned(true));
+        assertFalse(controller.isDesktopPinned());
+
+        controller.attachWidgetsPage(LayoutInflater.from(activity));
+        assertTrue(controller.setDesktopPinned(true));
+        assertTrue(controller.isDesktopPinned());
+        View widgets = wall.pageView(PaneWallPage.WIDGETS);
+        assertEquals(0f, widgets.getTranslationX(), 0.01f);
+        assertEquals(View.VISIBLE, widgets.getVisibility());
+        assertEquals(PaneWallPage.TERMINAL, controller.currentPage());
+
+        // Every way of paging is refused while pinned, names included.
+        assertFalse(controller.goTo(PaneWallPage.WIDGETS, false));
+        assertFalse(controller.goTo("widgets"));
+        assertFalse(controller.goTo("display"));
+        assertEquals(PaneWallPage.TERMINAL, controller.currentPage());
+
+        // Unpinning puts the page back a width away and paging works again.
+        assertFalse(controller.setDesktopPinned(false));
+        assertEquals(-1080f, widgets.getTranslationX(), 0.01f);
+        assertEquals(View.INVISIBLE, widgets.getVisibility());
+        assertTrue(controller.goTo(PaneWallPage.WIDGETS, false));
+        assertEquals(PaneWallPage.WIDGETS, controller.currentPage());
+    }
+
+    @Test public void pinningFromTheWidgetsPageHandsTheWallToTheTerminal() {
+        controller.attachWidgetsPage(LayoutInflater.from(activity));
+        assertTrue(controller.goTo(PaneWallPage.WIDGETS, false));
+
+        assertTrue(controller.setDesktopPinned(true));
+        assertEquals(PaneWallPage.TERMINAL, controller.currentPage());
+        assertTrue(controller.isTerminalShowing());
+    }
+
+    @Test public void thePinnedDesktopsSlabCarriesNoPaneDim() {
+        controller.attachWidgetsPage(LayoutInflater.from(activity));
+        WidgetPaneFrame page = controller.widgetsPage();
+        assertEquals("a wall page's slab wears the shipped default dim",
+            com.termux.app.terminal.PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA,
+            page.backdropDimAlpha());
+
+        assertTrue(controller.setDesktopPinned(true));
+        assertEquals("pinned as the free windows' desktop, its slab is undimmed",
+            0, page.backdropDimAlpha());
+        // A re-dress (a wallpaper change, a slider tick) restates the default in its pass;
+        // the pin has to survive it.
+        controller.applyStyle(null);
+        assertEquals(0, page.backdropDimAlpha());
+
+        assertFalse(controller.setDesktopPinned(false));
+        assertEquals("unpinned, the slab is a place's own again",
+            com.termux.app.terminal.PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA,
+            page.backdropDimAlpha());
+    }
+
     @Test public void wallGoParsesNamesAndDirections() {
         assertTrue(controller.goTo("display"));
         assertEquals(PaneWallPage.DISPLAY, controller.currentPage());
