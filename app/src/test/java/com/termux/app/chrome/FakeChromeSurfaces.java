@@ -81,10 +81,13 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
         return views.get(viewId);
     }
 
+    /** The preferences the factory reads; null (the default) reads as no preferences. */
+    @Nullable TermuxAppSharedPreferences prefs;
+
     @Nullable
     @Override
     public TermuxAppSharedPreferences preferences() {
-        return null;
+        return prefs;
     }
 
     /** The legibility control as the preferences would answer it; Default unless a test moves it. */

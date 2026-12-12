@@ -3358,6 +3358,24 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             Math.max(0, Math.min(100, intensity)), false);
     }
 
+    /**
+     * Which rendering mode dresses the surfaces: {@code material_you} only when that exact
+     * value is stored, {@code glass} (today's liquid glass) otherwise. An unknown value from a
+     * newer build reads as glass rather than failing.
+     */
+    @NonNull
+    public String getSurfaceRenderingMode() {
+        return knownOrDefault(TERMUX_APP.KEY_SURFACE_RENDERING_MODE,
+            TERMUX_APP.DEFAULT_SURFACE_RENDERING_MODE,
+            TERMUX_APP.SURFACE_RENDERING_GLASS, TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
+    }
+
+    public void setSurfaceRenderingMode(@Nullable String mode) {
+        SharedPreferenceUtils.setString(mSharedPreferences,
+            TERMUX_APP.KEY_SURFACE_RENDERING_MODE,
+            mode == null ? TERMUX_APP.DEFAULT_SURFACE_RENDERING_MODE : mode, false);
+    }
+
     /** The glass tint colour a preset chose; {@code scheme} unless it named another that we know. */
     @NonNull
     public String getSurfaceGlassTint() {

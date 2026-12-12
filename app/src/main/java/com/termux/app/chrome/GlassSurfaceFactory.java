@@ -164,6 +164,16 @@ public final class GlassSurfaceFactory {
     public Drawable dockSurface(float barAlpha, float sliceStart, float sliceEnd, boolean withFoot,
                                 int tintStrengthPercent) {
         TermuxAppSharedPreferences preferences = mSurfaces.preferences();
+        // Material You mode (prototype: the dock only): one opaque tonal fill, so the opacity,
+        // slice, foot, grain and tint arguments are deliberately unused here — tonal elevation
+        // replaces the light model. The fill is opaque, so any frost a caller still lays
+        // behind it is covered; capture itself stands down surface by surface as each surface
+        // migrates (see project-docs/active/material-you-expansion.md). Glass mode falls
+        // through to exactly the stack it always built.
+        if (MaterialYouSurface.isMaterialYou(preferences)) {
+            return MaterialYouSurface.dock(mSurfaces.context(),
+                Math.max(1, Math.round(mSurfaces.dpToPx(1))), mSurfaces.outlineColor());
+        }
         int grain = preferences != null
             ? preferences.getDockGlassGrain()
             : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN;

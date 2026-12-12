@@ -1567,6 +1567,20 @@ public final class TermuxPreferenceConstants {
         public static final String DEFAULT_SURFACE_MATERIAL = SURFACE_MATERIAL_GLASS;
         public static final int DEFAULT_SURFACE_MATERIAL_INTENSITY = 50;
 
+        /**
+         * Which rendering mode dresses the surfaces: {@link #SURFACE_RENDERING_GLASS} (the
+         * default, today's liquid glass) or {@link #SURFACE_RENDERING_MATERIAL_YOU}.
+         *
+         * <p>Orthogonal to the material family above, to a Look and to the dock Style: it is the
+         * Material You mode beside Liquid Glass, not a Look. A Look never writes it, a stored
+         * look that carries it is ignored on apply, and an unknown or absent value reads as
+         * glass, so a store written by a newer build degrades to the shipped behaviour.</p>
+         */
+        public static final String KEY_SURFACE_RENDERING_MODE = "surface_rendering_mode";
+        public static final String SURFACE_RENDERING_GLASS = "glass";
+        public static final String SURFACE_RENDERING_MATERIAL_YOU = "material_you";
+        public static final String DEFAULT_SURFACE_RENDERING_MODE = SURFACE_RENDERING_GLASS;
+
         /*
          * What a preset carries beyond the numbers: the glass's tint colour, its rim, and how glass
          * surfaces move. Each is a small enum-like string so a preset stays a plain map and the
