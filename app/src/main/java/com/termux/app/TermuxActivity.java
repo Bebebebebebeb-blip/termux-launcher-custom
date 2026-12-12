@@ -1464,7 +1464,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private View.OnLayoutChangeListener mAccessoryLayoutChangeListener;
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mWallpaperPickerLauncher;
     @Nullable private ActivityResultLauncher<CropImageContractOptions> mWallpaperCropLauncher;
-    @Nullable private ActivityResultLauncher<Uri> mLiveVideoPickerLauncher;
+    @Nullable private ActivityResultLauncher<String[]> mLiveVideoPickerLauncher;
     /**
      * The slot the wallpaper picker page's Photo… named for the photo now being picked, and where
      * the page goes back to when the pick and the crop end. Not dropped by onStop: the photo
