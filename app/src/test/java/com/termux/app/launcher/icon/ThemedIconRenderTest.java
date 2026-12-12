@@ -77,36 +77,63 @@ public class ThemedIconRenderTest {
     }
 
     /**
-     * Material You mode forces the dynamic tint with the themed-icons preference off: the
-     * decision the dock consumes ({@link MaterialYouSurface#iconTintApplies}) handed to the
-     * same cache seam the preference drives. Glass with the preference off renders untinted
-     * (asserted by the next test), so the mode — not the pref — is what moved.
+     * Material You without a monochrome layer is the original artwork, not the tint: the mode
+     * forces its treatment on with the themed-icons preference off (the decision the dock
+     * consumes, {@link MaterialYouSurface#iconTintApplies}), but a plain green icon comes back
+     * green-dominant where glass's tinted composite turns blue-dominant
+     * ({@link #aTintedComposite_landsInTheTintColourAtItsOwnLuminance}).
      */
     @Test
-    public void materialYouMode_tintsWithThePrefOff() {
+    public void materialYouMode_withoutAMonochromeLayer_keepsTheOriginalArtwork() {
         DockIconCache cache = cache();
-        cache.setThemedTint(MaterialYouSurface.iconTintApplies(false, true), TINT);
+        cache.setThemedTint(MaterialYouSurface.iconTintApplies(false, true), TINT, true, true);
 
         int pixel = centrePixel(cache.icon(entry("a", new ColorDrawable(0xFF00FF00)), SIZE_PX));
 
         int green = (pixel >> 8) & 0xFF;
         int blue = pixel & 0xFF;
-        assertTrue("Material You forces the tint: blue carries a mid-green pixel", blue > green);
+        assertTrue("no filter in Material You without a layer: green stays dominant",
+            green > blue);
+    }
+
+    /**
+     * Material You with a monochrome layer draws that layer solid in the tint — the system
+     * palette's accent, handed in here — with the preference off: the shipped glyph, recoloured
+     * whole, and neither the blue plate nor the red foreground of the composite.
+     */
+    @Test
+    public void materialYouMode_withAMonochromeLayer_drawsItSolidInTheSystemTint() {
+        Drawable monochrome = new ColorDrawable(0xFFFFFFFF);
+        Drawable adaptive = new AdaptiveIconDrawable(
+            new ColorDrawable(0xFF0000FF), new ColorDrawable(0xFFFF0000)) {
+            @Override public Drawable getMonochrome() {
+                return monochrome;
+            }
+        };
+        DockIconCache cache = cache();
+        cache.setThemedTint(MaterialYouSurface.iconTintApplies(false, true), TINT, true, true);
+
+        int pixel = centrePixel(cache.icon(entry("a", adaptive), SIZE_PX));
+
+        assertEquals("the glyph is the tint, not the blue plate or the red foreground",
+            TINT, pixel);
     }
 
     /** The tint is render-time only: the raw artwork handed in keeps its own pixels. */
     @Test
-    public void aMaterialYouTintedRender_leavesTheRawArtworkUntouched() {
+    public void aMaterialYouRender_leavesTheRawArtworkUntouched() {
         android.graphics.Bitmap raw = android.graphics.Bitmap.createBitmap(
             8, 8, android.graphics.Bitmap.Config.ARGB_8888);
         raw.eraseColor(0xFF00FF00);
         Drawable source = new android.graphics.drawable.BitmapDrawable(resources, raw);
         DockIconCache cache = cache();
-        cache.setThemedTint(MaterialYouSurface.iconTintApplies(false, true), TINT);
+        cache.setThemedTint(MaterialYouSurface.iconTintApplies(false, true), TINT, true, true);
 
         Drawable rendered = cache.icon(entry("a", source), SIZE_PX);
 
-        assertNotEquals(0xFF00FF00, centrePixel(rendered));
+        int green = (centrePixel(rendered) >> 8) & 0xFF;
+        int blue = centrePixel(rendered) & 0xFF;
+        assertTrue("rendered from the original artwork, untinted", green > blue);
         assertEquals("the store's pixels are the green they were fed", 0xFF00FF00,
             raw.getPixel(4, 4));
     }

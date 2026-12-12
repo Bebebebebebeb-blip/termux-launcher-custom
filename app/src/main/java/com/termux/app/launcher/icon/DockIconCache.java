@@ -56,7 +56,7 @@ public final class DockIconCache {
      * Bumped whenever the render pipeline changes shape, so stale keys (and stale render
      * signatures upstream) never resurrect artwork from an older treatment.
      */
-    public static final int RENDER_PIPELINE_VERSION = 3;
+    public static final int RENDER_PIPELINE_VERSION = 4;
 
     private static final int SHADOW_COLOR = 0x47000000;
     /** Smallest icon budget we will hand out, even on a memory-starved device. */
@@ -104,6 +104,12 @@ public final class DockIconCache {
     @NonNull private volatile String themedToken = "";
     /** The opaque tint colour behind {@link #themedToken}; meaningless while it is empty. */
     private volatile int themedTintColor;
+    /**
+     * Whether the current treatment is Material You's, in which only a shipped monochrome layer
+     * is recoloured and everything else keeps its original artwork. Encoded in {@link #themedToken}
+     * as well, so a render begun under one mode cannot be stored under the other.
+     */
+    private volatile boolean themedMaterialYou;
     /**
      * Bumped by every {@link #invalidateAll()}. A render on the worker notes it before starting and
      * stores its result only if it has not moved, so a render begun under the old treatment cannot
@@ -208,15 +214,34 @@ public final class DockIconCache {
      * @return true when the tint actually moved, and the cache was therefore dropped.
      */
     public boolean setThemedTint(boolean enabled, int tintColor) {
-        String next = ThemedIconPolicy.cacheToken(enabled, tintColor);
+        return setThemedTint(enabled, tintColor, false, false);
+    }
+
+    /**
+     * {@link #setThemedTint(boolean, int)} under a named rendering mode and tint source. In
+     * Material You mode only an icon's shipped monochrome layer is recoloured (solid in
+     * {@code tintColor}) and every other icon keeps its original artwork, so the mode is part of
+     * what a render is keyed under — a glass tint restated at the same colour under Material You
+     * is a different treatment and drops the cache. {@code systemTint} says the colour came from
+     * the system palette rather than the launcher's scheme tint, so a source flip drops the cache
+     * even when both resolve to the same colour; a palette move changes the colour itself and so
+     * drops it too. Glass callers keep the two-argument form and its shipped token.
+     *
+     * @return true when the treatment actually moved, and the cache was therefore dropped.
+     */
+    public boolean setThemedTint(boolean enabled, int tintColor, boolean materialYou,
+                                 boolean systemTint) {
+        String next = ThemedIconPolicy.cacheToken(enabled, materialYou, tintColor, systemTint);
         if (themedToken.equals(next)) {
             // Same token: an alpha-only difference in the resolved colour is not a new
             // treatment, so the warm cache stands and only the held colour is refreshed.
             themedTintColor = tintColor;
+            themedMaterialYou = materialYou;
             return false;
         }
         themedToken = next;
         themedTintColor = tintColor;
+        themedMaterialYou = materialYou;
         invalidateAll();
         return true;
     }
@@ -282,6 +307,7 @@ public final class DockIconCache {
         int startEpoch = epoch;
         String identity = iconPackIdentity;
         String token = themedToken;
+        boolean materialYou = themedMaterialYou;
         int tint = themedTintColor;
         Badge badge = badgeFor(entry);
         String key = renderKey(entry, sizePx, badge, identity, token);
@@ -291,8 +317,10 @@ public final class DockIconCache {
         }
         LauncherIconStore.Artwork artwork = rawArtworkDetailed(entry);
         Drawable raw = artwork.drawable;
+        // The mode is named beside the token it was snapshotted with: in Material You an icon
+        // without a monochrome layer is OFF (its original artwork), where glass tints it.
         ThemedIconPolicy.Mode themedMode = ThemedIconPolicy.modeFor(
-            !token.isEmpty(), monochromeLayer(raw) != null);
+            !token.isEmpty(), materialYou, monochromeLayer(raw) != null);
         Drawable built = normalize(raw, sizePx, !entry.iconPackArtwork, badge, themedMode, tint);
         // A stand-in is rendered for now and never kept: the pack it waits for redraws it.
         if (built != null && !artwork.provisional
@@ -404,7 +432,9 @@ public final class DockIconCache {
 
         // The artwork to draw: the monochrome layer when the treatment asks for it and the icon
         // ships one, the composited icon otherwise. An icon promised a layer it does not have
-        // falls back to the tinted composite rather than to nothing.
+        // falls back to the tinted composite rather than to nothing — the glass answer for a
+        // direct caller; the Material You caller in {@link #icon} never promises one, because
+        // there an icon without a layer keeps its original artwork instead.
         ThemedIconPolicy.Mode effectiveMode = themedMode;
         Drawable themedSource = src;
         if (effectiveMode == ThemedIconPolicy.Mode.MONOCHROME_LAYER) {

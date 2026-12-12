@@ -35,6 +35,45 @@ public class ThemedIconPolicyTest {
             ThemedIconPolicy.modeFor(true, false));
     }
 
+    /**
+     * Material You forces the treatment on — the preference no longer decides it — but only the
+     * layer an app shipped for theming is recoloured. An icon without one is OFF: its original
+     * artwork, never the luminance filter glass would lay over it.
+     */
+    @Test
+    public void materialYouWithAMonochromeLayer_drawThatLayer_whateverThePreferenceSays() {
+        assertEquals(ThemedIconPolicy.Mode.MONOCHROME_LAYER,
+            ThemedIconPolicy.modeFor(false, true, true));
+        assertEquals(ThemedIconPolicy.Mode.MONOCHROME_LAYER,
+            ThemedIconPolicy.modeFor(true, true, true));
+    }
+
+    @Test
+    public void materialYouWithoutOne_keepsTheOriginalArtwork() {
+        assertEquals(ThemedIconPolicy.Mode.OFF,
+            ThemedIconPolicy.modeFor(false, true, false));
+        assertEquals(ThemedIconPolicy.Mode.OFF,
+            ThemedIconPolicy.modeFor(true, true, false));
+    }
+
+    /** The reverse state, exact: with Material You off, every shipped glass outcome stands. */
+    @Test
+    public void glassMode_isUnchangedByTheMaterialYouBranch() {
+        assertEquals(ThemedIconPolicy.Mode.OFF,
+            ThemedIconPolicy.modeFor(false, false, true));
+        assertEquals(ThemedIconPolicy.Mode.OFF,
+            ThemedIconPolicy.modeFor(false, false, false));
+        assertEquals(ThemedIconPolicy.Mode.MONOCHROME_LAYER,
+            ThemedIconPolicy.modeFor(true, false, true));
+        assertEquals(ThemedIconPolicy.Mode.TINTED,
+            ThemedIconPolicy.modeFor(true, false, false));
+        // And the two-argument glass entry point answers the same for every combination.
+        assertEquals(ThemedIconPolicy.modeFor(false, false, true),
+            ThemedIconPolicy.modeFor(false, true));
+        assertEquals(ThemedIconPolicy.modeFor(true, false, false),
+            ThemedIconPolicy.modeFor(true, false));
+    }
+
     @Test
     public void offIsTheEmptyToken_soUntintedKeysKeepTheirShape() {
         assertEquals("", ThemedIconPolicy.cacheToken(false, TINT));
@@ -56,6 +95,49 @@ public class ThemedIconPolicyTest {
     public void theTokenIgnoresTheTintAlpha() {
         assertEquals(ThemedIconPolicy.cacheToken(true, 0xFF6750A4),
             ThemedIconPolicy.cacheToken(true, 0x006750A4));
+    }
+
+    /**
+     * The Material You token names the mode, because the mode alone changes what one colour does
+     * to an icon without a layer; it ignores the preference, because the mode forces the
+     * treatment on either way.
+     */
+    @Test
+    public void theMaterialYouTokenNamesTheMode_andIgnoresThePreference() {
+        assertEquals("themed-my:6750a4",
+            ThemedIconPolicy.cacheToken(false, true, TINT, false));
+        assertEquals(ThemedIconPolicy.cacheToken(false, true, TINT, false),
+            ThemedIconPolicy.cacheToken(true, true, TINT, false));
+        assertNotEquals(ThemedIconPolicy.cacheToken(true, TINT),
+            ThemedIconPolicy.cacheToken(false, true, TINT, false));
+        assertNotEquals("", ThemedIconPolicy.cacheToken(false, true, TINT, false));
+    }
+
+    /**
+     * A tint-source flip is a new treatment even at the same colour: the system palette and the
+     * scheme tint can coincide today and diverge tomorrow, so the token changes with the source,
+     * and with movement inside either source.
+     */
+    @Test
+    public void theTokenNamesTheTintSource_andMovesWithIt() {
+        assertEquals("themed-my-system:6750a4",
+            ThemedIconPolicy.cacheToken(false, true, TINT, true));
+        assertNotEquals(ThemedIconPolicy.cacheToken(false, true, TINT, true),
+            ThemedIconPolicy.cacheToken(false, true, TINT, false));
+        assertNotEquals(ThemedIconPolicy.cacheToken(false, true, TINT, true),
+            ThemedIconPolicy.cacheToken(false, true, 0xFF00696D, true));
+        assertEquals(ThemedIconPolicy.cacheToken(false, true, 0xFF6750A4, true),
+            ThemedIconPolicy.cacheToken(false, true, 0x006750A4, true));
+    }
+
+    /** Glass keeps the shipped empty token and spelling when Material You is off. */
+    @Test
+    public void theGlassTokenIsUnchanged_whenMaterialYouIsOff() {
+        assertEquals("", ThemedIconPolicy.cacheToken(false, false, TINT, false));
+        assertEquals("themed:6750a4",
+            ThemedIconPolicy.cacheToken(true, false, TINT, false));
+        assertEquals(ThemedIconPolicy.cacheToken(true, TINT),
+            ThemedIconPolicy.cacheToken(true, false, TINT, false));
     }
 
     @Test

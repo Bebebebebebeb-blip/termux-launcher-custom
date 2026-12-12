@@ -8,8 +8,11 @@ import android.view.animation.Interpolator;
 import android.view.animation.PathInterpolator;
 
 import androidx.annotation.AttrRes;
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
+import androidx.core.content.ContextCompat;
 
 import com.termux.app.material.M3;
 import com.termux.app.terminal.Motion;
@@ -36,8 +39,9 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
  * their builder in, not by inventing a second mapping.</p>
  *
  * <p>Two further decisions live here because they are mode decisions, not paint: the dynamic
- * icon tint ({@link #iconTintApplies} / {@link #iconTintAttr}), which the dock's rendered-icon
- * cache consumes, and the M3 Expressive shape and motion tokens ({@link
+ * icon tint ({@link #iconTintApplies} / {@link #iconTintAttr} / {@link #systemIconTintColor}),
+ * which the dock's rendered-icon cache consumes, and the M3 Expressive shape and motion tokens
+ * ({@link
  * #expressiveCornerRadiusDp}, the {@code EMPHASIZED_*} / {@code DURATION_*} constants), which
  * Phase 1b now consumes at the capsule and editor-motion seams named in their javadoc — and
  * only there, so glass keeps its shipped geometry and curves everywhere else.</p>
@@ -108,23 +112,71 @@ public final class MaterialYouSurface {
     }
 
     /**
-     * The role the icon tint resolves from. Glass keeps the shipped {@code colorPrimary};
-     * Material You takes {@code colorOnSurfaceVariant} — the on-colour paired with the dock's
+     * The role the icon tint resolves from when it is not the system palette's own colour (see
+     * {@link #systemIconTintColor}). Glass keeps the shipped {@code colorPrimary}; Material You
+     * takes {@code colorOnSurfaceVariant} — the on-colour paired with the dock's
      * {@code surfaceContainer} fill, one step quieter than the {@code colorOnSurface} the dock's
      * labels take, so glyphs sit under the words they stand beside. Like every role here it
      * resolves through the view's theme, so it follows the wallpaper palette, the terminal
-     * scheme when it drives chrome, and the static baseline alike, with no scheme bypass.
+     * scheme when it drives chrome, and the static baseline alike, with no scheme bypass. In
+     * Material You this is the fallback tint: below API 31 there is no system palette to read,
+     * and a scheme driving chrome is never bypassed for the wallpaper's.
      *
      * <p>The tint is render-time only: {@code DockIconCache} maps the raw artwork through it (a
-     * monochrome layer drawn solid, anything else through the luminance tint matrix) and the
-     * raw artwork in the icon store is never written. The cache token already keys renders by
-     * the resolved colour, so a mode switch or a palette move re-renders through the same
-     * bounded cache and nothing else needs invalidating by hand.</p>
+     * monochrome layer drawn solid in Material You, anything without one left as its original
+     * artwork there; in glass, anything else through the luminance tint matrix) and the raw
+     * artwork in the icon store is never written. The cache token already keys renders by the
+     * resolved colour — and by the mode and source that produced it — so a mode switch, a source
+     * flip or a palette move re-renders through the same bounded cache and nothing else needs
+     * invalidating by hand.</p>
      */
     @AttrRes
     public static int iconTintAttr(boolean materialYou) {
         return materialYou ? com.google.android.material.R.attr.colorOnSurfaceVariant
             : androidx.appcompat.R.attr.colorPrimary;
+    }
+
+    /**
+     * The system palette colour a Material You monochrome glyph is drawn solid in, or 0 when
+     * there is none to read and the caller falls back to {@link #iconTintAttr}'s scheme tint.
+     *
+     * <p>The pairing is the dynamic scheme's own primary: {@code system_accent1_600} (tone 40)
+     * by day, {@code system_accent1_200} (tone 80) by night — the colours the framework's
+     * primary role takes from the wallpaper palette in each polarity, so glyphs sit at primary
+     * strength on the dock's tonal fill rather than at the on-colours' near-neutral tones. The
+     * resources are read from this context (night included), never from a theme attribute, which
+     * is exactly why the scheme gate comes first: while a terminal scheme drives the chrome
+     * ({@link com.termux.app.theme.LauncherSchemeTheme#isSchemeChromeActive}) the wallpaper
+     * palette is not the palette in force and reading it would bypass the scheme, so this
+     * answers 0 and the glyphs follow the scheme tint like the dock they stand on. Below API 31
+     * there is no system palette at all, and a resource that will not resolve (an OEM build, a
+     * sandbox) answers 0 the same way. An accent is never transparent black, so 0 cannot be
+     * mistaken for a colour.
+     */
+    @ColorInt
+    public static int systemIconTintColor(@NonNull Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 0;
+        if (com.termux.app.theme.LauncherSchemeTheme.isSchemeChromeActive(context)) return 0;
+        int resId = systemAccentColorResId(isNight(context));
+        if (resId == 0) return 0;
+        try {
+            return ContextCompat.getColor(context, resId);
+        } catch (RuntimeException ignored) {
+            return 0;
+        }
+    }
+
+    /** The system accent resource for the primary pairing above, per polarity. */
+    @VisibleForTesting
+    static int systemAccentColorResId(boolean night) {
+        return night ? android.R.color.system_accent1_200
+            : android.R.color.system_accent1_600;
+    }
+
+    private static boolean isNight(@NonNull Context context) {
+        return (context.getResources().getConfiguration().uiMode
+            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
 
     // ------------------------------------------------------------- Expressive shape tokens

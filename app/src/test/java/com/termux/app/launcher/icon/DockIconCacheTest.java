@@ -482,6 +482,69 @@ public class DockIconCacheTest {
         assertNull("the new tint has rendered nothing yet", cache.peek(app, 48));
     }
 
+    /**
+     * Material You is a treatment of its own in the key: restating glass's colour under the mode
+     * drops what glass rendered (a no-layer icon was tinted there and is original here), and
+     * restating the mode keeps the warm cache exactly as a restated glass tint does.
+     */
+    @Test
+    public void settingMaterialYouTint_dropsWhatGlassRendered_atTheSameColour() {
+        DockIconCache cache = cacheWithMemoryClass(0);
+        LauncherAppEntry app = entry("a");
+
+        assertTrue(cache.setThemedTint(true, 0xFF6750A4));
+        Drawable glass = cache.icon(app, 48);
+
+        assertTrue(cache.setThemedTint(false, 0xFF6750A4, true, false));
+        assertEquals("themed-my:6750a4", cache.themedToken());
+        assertEquals(0, cache.sizeBytes());
+
+        Drawable materialYou = cache.icon(app, 48);
+        assertNotSame("the mode's render is a new render, not glass's", glass, materialYou);
+        assertSame(materialYou, cache.peek(app, 48));
+
+        // Restating the mode — the preference either way — keeps the warm cache.
+        assertFalse(cache.setThemedTint(false, 0xFF6750A4, true, false));
+        assertFalse(cache.setThemedTint(true, 0xFF6750A4, true, false));
+        assertTrue(cache.sizeBytes() > 0);
+        assertSame(materialYou, cache.icon(app, 48));
+
+        // And back to glass at the same colour is again a different treatment.
+        assertTrue(cache.setThemedTint(true, 0xFF6750A4));
+        assertEquals("themed:6750a4", cache.themedToken());
+        assertEquals(0, cache.sizeBytes());
+    }
+
+    /**
+     * The tint's source is in the key beside its colour: a wallpaper-palette recolour and a
+     * scheme recolour that resolve to the same colour today are different treatments, and a
+     * palette move inside the system source drops the cache like any tint move.
+     */
+    @Test
+    public void flippingTheTintSource_dropsTheCache_atTheSameColour() {
+        DockIconCache cache = cacheWithMemoryClass(0);
+        LauncherAppEntry app = entry("a");
+
+        assertTrue(cache.setThemedTint(true, 0xFF6750A4, true, true));
+        assertEquals("themed-my-system:6750a4", cache.themedToken());
+        cache.icon(app, 48);
+        assertTrue(cache.sizeBytes() > 0);
+
+        assertFalse(cache.setThemedTint(true, 0xFF6750A4, true, true));
+        assertTrue(cache.sizeBytes() > 0);
+
+        assertTrue(cache.setThemedTint(true, 0xFF6750A4, true, false));
+        assertEquals("themed-my:6750a4", cache.themedToken());
+        assertEquals(0, cache.sizeBytes());
+
+        assertTrue(cache.setThemedTint(true, 0xFF6750A4, true, true));
+        cache.icon(app, 48);
+        assertTrue(cache.setThemedTint(true, 0xFF00696D, true, true));
+        assertEquals("themed-my-system:00696d", cache.themedToken());
+        assertEquals(0, cache.sizeBytes());
+        assertNull("a palette move has rendered nothing yet", cache.peek(app, 48));
+    }
+
     @Test
     public void aRenderOverlappingAThemedTintChange_isNotStored() {
         DockIconCache[] holder = new DockIconCache[1];
