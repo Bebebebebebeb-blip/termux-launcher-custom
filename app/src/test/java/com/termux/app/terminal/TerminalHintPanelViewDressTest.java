@@ -89,11 +89,16 @@ public class TerminalHintPanelViewDressTest {
         squat.setMinimumHeight(Math.round(20 * mDensity));
         mPanel.show(squat, false);
         measurePanel(false);
+        // Re-dress at the laid-out height: a terminal-frame change re-cuts the dress, which is
+        // what the size-change re-cut does on device during a real layout pass. The nudged
+        // radius keeps the inset arc above the cap so the cap is what binds.
+        mPanel.setTerminalFrame(Math.round(inset), Math.round(inset), Math.round(inset),
+            41 * mDensity);
 
-        float halfHeight = mPanel.getMeasuredHeight() / 2f;
+        float halfHeight = mPanel.getHeight() / 2f;
         float[] radii = cornerRadii();
-        assertEquals("the top arc stops at half the panel's height (measuredH="
-            + mPanel.getMeasuredHeight() + ", radii2=" + radii[2] + ")", halfHeight, radii[2], 1f);
+        assertEquals("the top arc stops at half the panel's height (height="
+            + mPanel.getHeight() + ", radii2=" + radii[2] + ")", halfHeight, radii[2], 1f);
         assertTrue(radii[0] > 0f);
     }
 
