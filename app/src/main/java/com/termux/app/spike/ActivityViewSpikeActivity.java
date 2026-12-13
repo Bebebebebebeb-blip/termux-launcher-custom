@@ -5,7 +5,6 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.UserHandle;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
@@ -261,12 +260,19 @@ public final class ActivityViewSpikeActivity extends AppCompatActivity {
 
     private boolean invokeStartActivity(Intent intent) throws Exception {
         Class<?> clazz = mActivityView.getClass();
-        // Exact tries, most likely first.
+        Object myUser = null;
+        try {
+            myUser = android.os.Process.class.getMethod("myUserHandle").invoke(null);
+        } catch (Throwable t) {
+            logErr("Process.myUserHandle reflective", t);
+        }
+        // Exact tries, most likely first. (UserHandle obtained reflectively: its
+        // myUserHandle() is SystemApi and absent from the compile stub.)
         Object[][] argSets = new Object[][]{
             {intent},
-            {intent, UserHandle.myUserHandle()},
+            {intent, myUser},
             {intent, new Bundle()},
-            {intent, UserHandle.myUserHandle(), null},
+            {intent, myUser, null},
         };
         for (Object[] args : argSets) {
             for (Method m : clazz.getDeclaredMethods()) {
