@@ -31,7 +31,9 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
  * Session label sitting to the left of the window pills. Named sessions show their name; unnamed
- * sessions show their one-based number. Tapping it opens the session switcher.
+ * sessions show their one-based number. Tapping it opens the session switcher. HyprYou's expanded
+ * bar asks for the number instead ({@link #setForceSessionNumber(boolean)}): the circle beside the
+ * current window pill then always carries the current session's number, named or not.
  */
 public final class SessionsIndicatorView extends LinearLayout {
 
@@ -47,6 +49,13 @@ public final class SessionsIndicatorView extends LinearLayout {
     private boolean mCapsuleSurface;
     private float mStatusBarRadiusPx;
     private boolean mShowingSessionNumber = true;
+    /** Show the one-based number even for a named session; the expanded HyprYou bar asks for it. */
+    private boolean mForceSessionNumber;
+    /** The last session handed over, kept so that flag can re-render it without a new bind. */
+    @Nullable private CharSequence mSessionLabel;
+    private int mSessionCount;
+    private int mSessionIndex = -1;
+    private boolean mHasSession;
     @Nullable private Integer mAccent;
     /**
      * The opaque colour of the band the chip is standing on, as the chrome measured it. Unset
@@ -130,6 +139,43 @@ public final class SessionsIndicatorView extends LinearLayout {
 
     /** currentIndex is 0-based; label is the session name or one-based fallback number. */
     public void setSession(@Nullable CharSequence label, int count, int currentIndex) {
+        mSessionLabel = label;
+        mSessionCount = count;
+        mSessionIndex = currentIndex;
+        mHasSession = true;
+        renderSession();
+    }
+
+    /**
+     * Whether the circle carries the one-based number rather than a session name: always when
+     * {@code forceNumber} stands (the expanded HyprYou bar), and otherwise exactly when the
+     * session is unnamed, as it always was.
+     */
+    static boolean showsSessionNumber(boolean forceNumber, @Nullable String sessionName) {
+        return forceNumber || TextUtils.isEmpty(sessionName);
+    }
+
+    /** The current session's one-based number within {@code count}, clamped; 0 when there is none. */
+    static int sessionNumber(int count, int currentIndex) {
+        if (count <= 0) return 0;
+        return Math.max(0, Math.min(currentIndex, count - 1)) + 1;
+    }
+
+    /**
+     * Asks for the current session's one-based number inside the circle even when the session is
+     * named — the expanded HyprYou bar, whose badge otherwise reads as an empty dark circle.
+     * The tap behaviour is the host's and does not change; off, the name (or the unnamed
+     * session's number) stands exactly as it always did. Re-renders the last bound session.
+     */
+    public void setForceSessionNumber(boolean forceNumber) {
+        if (mForceSessionNumber == forceNumber) return;
+        mForceSessionNumber = forceNumber;
+        if (mHasSession) renderSession();
+        applyColors();
+    }
+
+    private void renderSession() {
+        int count = mSessionCount;
         if (count <= 0) {
             mShowingSessionNumber = true;
             mLabel.setText("0");
@@ -138,12 +184,13 @@ public final class SessionsIndicatorView extends LinearLayout {
             requestLayout();
             return;
         }
-        int position = Math.max(0, Math.min(currentIndex, count - 1)) + 1;
-        String sessionName = TerminalNamePolicy.normalizeSession(label);
-        mShowingSessionNumber = TextUtils.isEmpty(sessionName);
+        int position = sessionNumber(count, mSessionIndex);
+        String sessionName = TerminalNamePolicy.normalizeSession(mSessionLabel);
+        mShowingSessionNumber = showsSessionNumber(mForceSessionNumber, sessionName);
         mLabel.setText(mShowingSessionNumber ? Integer.toString(position)
             : NerdFontSpans.span(getContext(), sessionName));
-        setContentDescription(mShowingSessionNumber
+        // A named session keeps its fuller spoken form even when the circle wears the number.
+        setContentDescription(TextUtils.isEmpty(sessionName)
             ? getResources().getString(
                 R.string.termux_sessions_indicator_content_description, position, count)
             : getResources().getString(
@@ -206,12 +253,17 @@ public final class SessionsIndicatorView extends LinearLayout {
         if (hyprYouMode()) {
             // A bar applet, whole: pill radius (1.825rem on the desktop, clamped to the chip's
             // half-height here) and its 0.625rem horizontal padding, flat surfaceContainer.
+            // A numeric circle is the exception: the row geometry makes it exactly as wide as
+            // it is tall, so the applet padding on both sides would eat the whole width and
+            // clip the number out of it — the empty dark circle the expanded bar showed. The
+            // digit keeps the small padding every other mode gives it.
             GradientDrawable chip = new GradientDrawable();
             chip.setCornerRadius(dp(24));
             chip.setColor(M3.surfaceContainer(getContext()));
             setBackground(chip);
-            if (getPaddingStart() != dp(10) || getPaddingEnd() != dp(10)) {
-                setPaddingRelative(dp(10), getPaddingTop(), dp(10), getPaddingBottom());
+            int sidePad = mShowingSessionNumber ? dp(3) : dp(10);
+            if (getPaddingStart() != sidePad || getPaddingEnd() != sidePad) {
+                setPaddingRelative(sidePad, getPaddingTop(), sidePad, getPaddingBottom());
             }
             mLabel.setTextColor(M3.onSurface(getContext()));
             return;

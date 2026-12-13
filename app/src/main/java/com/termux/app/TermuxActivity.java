@@ -20837,6 +20837,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void bindPlaceBadge(@Nullable com.termux.app.statusbar.SessionsIndicatorView badge) {
         if (badge == null || currentWallPage() != com.termux.app.wall.PaneWallPage.TERMINAL) return;
         int sessionIndex = mCurrentWSession == null ? -1 : mWSessions.indexOf(mCurrentWSession);
+        // HyprYou's expanded bar wears the current session's number in the circle; the compact
+        // bar and every other mode keep the name-or-number reading they always had.
+        badge.setForceSessionNumber(!isStatusBarCompact()
+            && com.termux.app.chrome.HyprYouSurface.isHyprYou(mPreferences));
         badge.setSession(currentStatusSessionName(), mWSessions.size(), sessionIndex);
     }
 

@@ -227,7 +227,10 @@ public final class TopPaneWidgetSlot extends ViewGroup implements TopPaneFeed.Ob
         return changed;
     }
 
-    /** The alignment the clock actually stands at: HyprYou's bar clock is a left module. */
+    /**
+     * The alignment the widget paints its face at: HyprYou paints left inside its tight cell,
+     * and the slot centres the cell — the pill, not the widget, takes the centre line.
+     */
     @Nullable private String effectiveClockAlignment() {
         return mHyprYouMode
             ? TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_ALIGNMENT_LEFT
@@ -241,9 +244,10 @@ public final class TopPaneWidgetSlot extends ViewGroup implements TopPaneFeed.Ob
 
     /**
      * The clock alignment decides where the clock stands, alone or beside the media row and the
-     * pinned cards; {@link TopPaneSlotRow} says where. In HyprYou both the slot's cell and the
-     * widget's own painting are forced left — the desktop's clock module stands at the bar's
-     * start — and the stored alignment stands again when the mode leaves.
+     * pinned cards; {@link TopPaneSlotRow} says where. In HyprYou the widget's own painting is
+     * forced left inside its tight cell and the slot centres the pill — this slot shows only
+     * in the expanded bar, where HyprYou carries no place marks to keep clear — and the stored
+     * alignment stands again when the mode leaves.
      */
     public void setClockAlignment(@Nullable String alignment) {
         boolean modeChanged = resolveHyprYouMode();
@@ -464,17 +468,20 @@ public final class TopPaneWidgetSlot extends ViewGroup implements TopPaneFeed.Ob
         int gap = Math.round(dp(GAP_DP));
         // The bar's home place icon sits beside the clock, whatever the clock's alignment; the
         // clock and everything else lay out after it. The neighbours peek past the edges behind
-        // the content and take no room.
-        int contentStart = StatusBarLensView.leadingCellWidthPx(getContext());
+        // the content and take no room. HyprYou's expanded bar carries no place marks at all,
+        // so nothing is kept clear for one: the run starts at the gutter, symmetric with its
+        // trailing edge, which is what lets the pill centre on the bar itself. This slot shows
+        // only expanded (gone compact), so HyprYou here is always the expanded case.
+        int contentStart = mHyprYouMode ? gutter
+            : StatusBarLensView.leadingCellWidthPx(getContext());
         int available = Math.max(0, width - gutter - contentStart);
 
         int clockHeight = height;
         float heightBudget = Math.max(1f, height - 2f * dp(CLOCK_AIR_DP));
         // Where the clock stands, and what is left beside it, follow the alignment in one place.
-        // HyprYou stands the clock at the run's start inside its pill: the tight fit width the
-        // shared path already measures (alone, the full-run cell would stretch the pill across
-        // the pane), capped short by the pill padding on both sides so the pill itself ends
-        // where the run ends.
+        // HyprYou centres its pill on the run: the tight fit width the shared path already
+        // measures (alone, the full-run cell would stretch the pill across the pane), capped
+        // short by the pill padding on both sides so the pill itself ends where the run ends.
         String alignment = effectiveClockAlignment();
         int pillPad = mHyprYouMode ? Math.round(dp(HYPRYOU_PILL_PAD_DP)) : 0;
         TopPaneSlotRow row;
@@ -486,7 +493,8 @@ public final class TopPaneWidgetSlot extends ViewGroup implements TopPaneFeed.Ob
             mClock.setFitBudget(cap, heightBudget, mClockShared);
             int clockWidth = Math.min(cap,
                 (int) Math.ceil(mClock.fitWidthPx(cap, heightBudget, mClockShared)));
-            row = TopPaneSlotRow.shared(width, contentStart, gutter, gap, clockWidth, alignment);
+            row = TopPaneSlotRow.centeredPill(contentStart, width - gutter, gap, clockWidth,
+                pillPad, 0);
         } else {
             // The clock scales as one entity to the room it is given: the full band minus the
             // air, and the run the strip or cards beside it leave, which is just over half of
@@ -497,8 +505,13 @@ public final class TopPaneWidgetSlot extends ViewGroup implements TopPaneFeed.Ob
             mClock.setFitBudget(cap, heightBudget, mClockShared);
             int clockWidth = Math.min(cap,
                 (int) Math.ceil(mClock.fitWidthPx(cap, heightBudget, mClockShared)));
-            row = TopPaneSlotRow.shared(width, contentStart, gutter, gap, clockWidth,
-                alignment);
+            // HyprYou centres the pill on the run, clamped so the side content keeps its least
+            // run after it; every other mode stands where it always stood.
+            row = mHyprYouMode
+                ? TopPaneSlotRow.centeredPill(contentStart, width - gutter, gap, clockWidth,
+                    pillPad, sideMin)
+                : TopPaneSlotRow.shared(width, contentStart, gutter, gap, clockWidth,
+                    alignment);
         }
         mClock.measure(MeasureSpec.makeMeasureSpec(row.clockWidth(), MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(clockHeight, MeasureSpec.EXACTLY));

@@ -172,12 +172,13 @@ public class TopPaneWidgetSlotAlignmentTest {
 
     // ---- HyprYou: the clock pill --------------------------------------------
     //
-    // HyprYou's desktop bar stands its clock module at the bar's start in a flat fully-round
-    // pill, whatever the stored clock alignment says, so in this mode both the slot's cell and
-    // the widget's own painting are forced left and the pill hugs the tight fit width.
+    // The expanded HyprYou bar carries no place marks, so no leading cell is kept clear and
+    // the run is the bar less its two gutters. The pill hugs the tight fit width and stands
+    // centred on that run whatever the stored clock alignment says; beside the media row it
+    // centres up to the point the row keeps its least run, and never overlaps the row.
 
     @Test
-    public void hyprYouAloneClockStandsInAPillAtTheTopLeftWhateverTheStoredAlignment() {
+    public void hyprYouAloneClockStandsInACentredPillWhateverTheStoredAlignment() {
         TermuxAppSharedPreferences preferences =
             TermuxAppSharedPreferences.build(mContext, false);
         assertTrue(preferences != null);
@@ -189,18 +190,20 @@ public class TopPaneWidgetSlotAlignmentTest {
             int pad = Math.round(10f * mDensity);
             int air = Math.round(4f * mDensity);
             Rect pill = center.view.hyprYouPillBounds();
-            assertEquals("the pill starts at the run's start, past the place icon",
-                mLeading, pill.left);
+            assertEquals("the pill is centred on the bar itself",
+                mWidth / 2f, (pill.left + pill.right) / 2f, 1f);
             assertEquals("the pill ends one applet padding past the clock",
                 center.clock.getRight() + pad, pill.right);
             assertEquals("the pill keeps 4dp off the slot's top", air, pill.top);
             assertEquals("and off its bottom", center.clock.getBottom() - air, pill.bottom);
             assertTrue("the pill stays inside the trailing gutter",
                 pill.right <= mWidth - mGutter);
-            assertEquals("the face paints left inside the pill, not centred",
-                mLeading + pad, center.paintedLeft(), 1f);
-            assertTrue("a centred stored alignment no longer centres the clock",
-                center.clockCentre() < mWidth / 2f);
+            assertTrue("and clear of the leading gutter too",
+                pill.left >= mGutter);
+            assertEquals("the face paints left inside its tight cell, centred with the pill",
+                pill.left + pad, center.paintedLeft(), 1f);
+            assertEquals("the painted face is centred with the pill",
+                mWidth / 2f, center.clockCentre(), 1f);
         } finally {
             preferences.setSurfaceRenderingMode(
                 TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_GLASS);
@@ -208,7 +211,7 @@ public class TopPaneWidgetSlotAlignmentTest {
     }
 
     @Test
-    public void hyprYouBesideMediaThePillStaysClearOfTheRow() {
+    public void hyprYouBesideMediaTheCentredPillStaysClearOfTheRow() {
         TermuxAppSharedPreferences preferences =
             TermuxAppSharedPreferences.build(mContext, false);
         assertTrue(preferences != null);
@@ -219,13 +222,24 @@ public class TopPaneWidgetSlotAlignmentTest {
             Slot right = slot(RIGHT, 65f);
             assertEquals(TopPaneSlotMode.MEDIA, right.view.getSlotMode());
             int pad = Math.round(10f * mDensity);
-            assertEquals("forced left even beside media", mLeading + pad, right.clock.getLeft());
             Rect pill = right.view.hyprYouPillBounds();
-            assertEquals(mLeading, pill.left);
+            assertEquals("the clock stands inside the pill", pill.left + pad,
+                right.clock.getLeft());
             assertEquals(right.clock.getRight() + pad, pill.right);
             assertEquals("the row keeps its gap off the pill, not the clock",
                 pill.right + mGap, right.media.getLeft());
             assertEquals(mWidth - mGutter, right.media.getRight());
+            assertTrue("the pill never reaches past the bar's centre toward the row",
+                (pill.left + pill.right) / 2f <= mWidth / 2f + 1f);
+            int runWidth = mWidth - 2 * mGutter;
+            int sideMin = Math.round(120f * mDensity);
+            if (pill.width() <= runWidth - sideMin - mGap) {
+                assertTrue("the row keeps its least run beside a centred pill",
+                    right.media.getWidth() >= sideMin - 1);
+            } else {
+                assertEquals("a pill wider than the run stands at its start",
+                    mGutter, pill.left);
+            }
         } finally {
             preferences.setSurfaceRenderingMode(
                 TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_GLASS);

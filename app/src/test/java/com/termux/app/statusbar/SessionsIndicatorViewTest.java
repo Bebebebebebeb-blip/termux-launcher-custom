@@ -45,6 +45,85 @@ public class SessionsIndicatorViewTest {
         assertFalse(view.isShowingSessionNumber());
     }
 
+    /** The number the circle carries: the current session's, one-based and clamped. */
+    @Test
+    public void sessionNumberIsOneBasedAndClampedToTheSessionList() {
+        assertEquals(1, SessionsIndicatorView.sessionNumber(3, 0));
+        assertEquals(2, SessionsIndicatorView.sessionNumber(3, 1));
+        assertEquals(3, SessionsIndicatorView.sessionNumber(3, 2));
+        assertEquals(1, SessionsIndicatorView.sessionNumber(3, -1));
+        assertEquals(3, SessionsIndicatorView.sessionNumber(3, 99));
+        assertEquals(0, SessionsIndicatorView.sessionNumber(0, 0));
+        assertEquals(0, SessionsIndicatorView.sessionNumber(-2, 1));
+
+        assertTrue(SessionsIndicatorView.showsSessionNumber(true, "main"));
+        assertTrue(SessionsIndicatorView.showsSessionNumber(true, null));
+        assertTrue(SessionsIndicatorView.showsSessionNumber(false, null));
+        assertFalse(SessionsIndicatorView.showsSessionNumber(false, "main"));
+    }
+
+    /**
+     * The expanded HyprYou bar asks for the number inside the circle even for a named session;
+     * off again, the name stands as it always did. The spoken form keeps the name either way.
+     */
+    @Test
+    public void forcedSessionNumberShowsTheNumberForANamedSessionAndBack() {
+        SessionsIndicatorView view = new SessionsIndicatorView(
+            ApplicationProvider.getApplicationContext(), null);
+        TextView label = (TextView) view.getChildAt(0);
+
+        view.setSession("main", 3, 1);
+        assertEquals("main", label.getText().toString());
+        assertFalse(view.isShowingSessionNumber());
+
+        view.setForceSessionNumber(true);
+        assertEquals("2", label.getText().toString());
+        assertTrue(view.isShowingSessionNumber());
+        assertTrue(view.getContentDescription().toString().contains("main"));
+
+        view.setSession("main", 3, 2);
+        assertEquals("3", label.getText().toString());
+
+        view.setForceSessionNumber(false);
+        assertEquals("main", label.getText().toString());
+        assertFalse(view.isShowingSessionNumber());
+    }
+
+    /**
+     * In HyprYou a numeric circle is exactly as wide as it is tall, so the applet's 10dp side
+     * padding would eat the whole width and clip the digit out — the empty dark circle. The
+     * number keeps the small padding; the name pill keeps the applet's.
+     */
+    @Test
+    public void hyprYouNumberCircleKeepsItsDigitInsideThePadding() {
+        android.content.Context context = ApplicationProvider.getApplicationContext();
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(
+                context, false);
+        assertTrue(preferences != null);
+        preferences.setSurfaceRenderingMode(
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                .SURFACE_RENDERING_HYPR_YOU);
+        try {
+            SessionsIndicatorView view = new SessionsIndicatorView(context, null);
+            view.setSession("main", 3, 1);
+            view.setForceSessionNumber(true);
+            int small = Math.round(3 * view.getResources().getDisplayMetrics().density);
+            assertEquals(small, view.getPaddingStart());
+            assertEquals(small, view.getPaddingEnd());
+            assertEquals("2", ((TextView) view.getChildAt(0)).getText().toString());
+
+            view.setForceSessionNumber(false);
+            int applet = Math.round(10 * view.getResources().getDisplayMetrics().density);
+            assertEquals(applet, view.getPaddingStart());
+            assertEquals(applet, view.getPaddingEnd());
+        } finally {
+            preferences.setSurfaceRenderingMode(
+                com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                    .SURFACE_RENDERING_GLASS);
+        }
+    }
+
     /**
      * The indicator wears the radius it is handed, in either style — the caller resolves it from
      * the status row's chip knob, falling back to the bar's own shape. The two chips in that row

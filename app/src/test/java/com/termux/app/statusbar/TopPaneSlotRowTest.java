@@ -119,4 +119,54 @@ public class TopPaneSlotRowTest {
         assertEquals(WIDTH - GUTTER - LEADING, row.clockWidth());
         assertEquals(0, row.sideWidth());
     }
+
+    // ---- HyprYou's centred pill -------------------------------------------------
+
+    private static final int PAD = 30;        // 10dp at 3x, one side of the pill
+    private static final int RUN_END = WIDTH - GUTTER;
+
+    private static float pillCentre(TopPaneSlotRow row) {
+        return (row.clockStart + row.clockEnd + 2 * PAD) / 2f;
+    }
+
+    @Test
+    public void centeredPillAloneStandsOnTheRunCentreLine() {
+        TopPaneSlotRow row = TopPaneSlotRow.centeredPill(GUTTER, RUN_END, GAP, CLOCK, PAD, 0);
+        assertEquals(CLOCK, row.clockWidth());
+        assertEquals(WIDTH / 2f, pillCentre(row), .5f);
+        assertEquals("nothing shares the slot alone", 0, row.sideWidth());
+    }
+
+    @Test
+    public void centeredPillBesideMediaCentresWhenTheRunCanHoldBoth() {
+        int width = 2560;
+        int face = 600;
+        TopPaneSlotRow row = TopPaneSlotRow.centeredPill(GUTTER, width - GUTTER, GAP, face,
+            PAD, 360);
+        assertEquals(width / 2f, pillCentre(row), .5f);
+        assertEquals("the side content starts one gap past the pill itself",
+            row.clockEnd + 2 * PAD + GAP, row.sideStart + 2 * PAD);
+        assertEquals(width - GUTTER, row.sideEnd);
+        assertTrue("and keeps far more than its minimum run",
+            row.sideEnd - (row.sideStart + 2 * PAD) > 360);
+    }
+
+    @Test
+    public void centeredPillOnANarrowRunKeepsTheMediaMinimumRun() {
+        TopPaneSlotRow row = TopPaneSlotRow.centeredPill(GUTTER, RUN_END, GAP, CLOCK, PAD, 360);
+        assertEquals("the media row keeps its least run after the pill",
+            360, row.sideEnd - (row.sideStart + 2 * PAD));
+        assertTrue("the pill stands as near the centre as that allows",
+            pillCentre(row) < WIDTH / 2f);
+        assertEquals(CLOCK, row.clockWidth());
+    }
+
+    @Test
+    public void centeredPillWiderThanItsRunIsCappedInsideIt() {
+        TopPaneSlotRow row = TopPaneSlotRow.centeredPill(GUTTER, RUN_END, GAP, WIDTH * 2,
+            PAD, 360);
+        assertEquals(GUTTER, row.clockStart);
+        assertTrue(row.clockEnd + 2 * PAD <= RUN_END);
+        assertTrue(row.clockWidth() >= 0);
+    }
 }

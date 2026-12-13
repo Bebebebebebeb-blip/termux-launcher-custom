@@ -71,6 +71,25 @@ public final class StatusBarLensPolicy {
         return Math.max(0f, 1f - presence(t));
     }
 
+    /**
+     * How much of every mark survives in HyprYou as the bar unfolds: full in the compact bar —
+     * where the neighbours still peek and still take a tap — and nothing in the expanded bar,
+     * where HyprYou's clock pill and media row own the top area and the places are switched from
+     * the extra-keys row instead. The fade rides the expansion itself, so a fold shows the marks
+     * dissolving out (and back in, closing) rather than snapping at either end. Every other mode
+     * keeps its marks at every expansion, untouched.
+     */
+    public static float expandedMarkScale(boolean hyprYou, float expansion) {
+        if (!hyprYou) return 1f;
+        float clamped = Math.max(0f, Math.min(1f, expansion));
+        return 1f - clamped;
+    }
+
+    /** Whether the expanded HyprYou bar stands with no place marks at all. */
+    public static boolean expandedMarksSuppressed(boolean hyprYou, float expansion) {
+        return expandedMarkScale(hyprYou, expansion) <= 0f;
+    }
+
     // ---------------------------------------------------------------- the lens opens inward
 
     /**

@@ -24,11 +24,13 @@ import androidx.core.graphics.ColorUtils;
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.chrome.GlassTokens;
+import com.termux.app.chrome.HyprYouSurface;
 import com.termux.app.chrome.OnGlass;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.place.PlaceLayout.Edge;
 import com.termux.app.wall.PaneWallPage;
 import com.termux.shared.termux.font.NerdFontSpans;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.Collections;
 import java.util.List;
@@ -40,7 +42,10 @@ import java.util.List;
  * clock's time band, on its line — and has no icon in the compact row, whose content is the
  * place's own. None of it takes room from the row. A drag moves the icons along one line — the
  * arriving one travels to home as the one at home leaves through the far edge — and a tap on a
- * neighbour slides the wall to its place.
+ * neighbour slides the wall to its place. HyprYou's expanded bar carries none of it: the marks
+ * dissolve with the expansion and are gone there, drawn and tapped alike, and the places are
+ * switched from the extra-keys row; the compact HyprYou bar peeks exactly as every other mode
+ * does.
  *
  * <p>A place is drawn in the colour its switch wears in the extra-keys row — the host hands those
  * colours over whenever the row restates them, so a key whose role the user changed changes the
@@ -110,6 +115,8 @@ public final class StatusBarLensView extends View {
     private int mWallWidthPx;
     /** 0 in the compact bar, 1 in the expanded one, in between while it folds. */
     private float mExpansion = 1f;
+    /** HyprYou as last resolved; the expanded bar stands without marks in that mode. */
+    private boolean mHyprYouMode;
     /** Where the clock puts the home icon in the expanded bar: its time line and band height. */
     private float mHomeCenterYPx = -1f;
     private float mHomeSizePx = -1f;
@@ -145,6 +152,26 @@ public final class StatusBarLensView extends View {
         for (int i = 0; i < mGlyphInks.length; i++) mGlyphInks[i] = new StatusBarInk.AlphaInkMemo();
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setWillNotDraw(false);
+        resolveHyprYouMode();
+    }
+
+    /**
+     * Re-reads HyprYou where the lens is dressed, as the clock slot and the sessions chip do:
+     * on attach and whenever the row restates the place colours (the bar's own refresh pass,
+     * which a mode switch runs). Never on the fold or wall-drag paths, which redraw per frame.
+     */
+    private void resolveHyprYouMode() {
+        boolean hyprYou = HyprYouSurface.isHyprYou(
+            TermuxAppSharedPreferences.build(getContext(), false));
+        if (hyprYou == mHyprYouMode) return;
+        mHyprYouMode = hyprYou;
+        invalidate();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        resolveHyprYouMode();
     }
 
     public void setListener(@Nullable Listener listener) { mListener = listener; }
@@ -253,6 +280,7 @@ public final class StatusBarLensView extends View {
      * the row restates its keys rather than being read once from the theme.
      */
     public void setPlaceAccents(@Nullable java.util.Map<PaneWallPage, Integer> accents) {
+        resolveHyprYouMode();
         boolean changed = false;
         for (PaneWallPage page : PaneWallPage.values()) {
             Integer given = accents == null ? null : accents.get(page);
@@ -342,10 +370,10 @@ public final class StatusBarLensView extends View {
         float density = getResources().getDisplayMetrics().density;
         StatusBarLensMetrics.Bar bar = mBar;
         if (bar == null || !bar.sameAs(width, height, density, mVertical, mBottom, mExpansion,
-            mAlongStartPx, mAlongEndPx, mHomeCenterYPx, mHomeSizePx, mChipRadiusPx)) {
+            mAlongStartPx, mAlongEndPx, mHomeCenterYPx, mHomeSizePx, mChipRadiusPx, mHyprYouMode)) {
             bar = new StatusBarLensMetrics.Bar(width, height, density, mVertical, mBottom,
                 mExpansion, mAlongStartPx, mAlongEndPx, mHomeCenterYPx, mHomeSizePx,
-                mChipRadiusPx);
+                mChipRadiusPx, mHyprYouMode);
             mBar = bar;
         }
         return bar;

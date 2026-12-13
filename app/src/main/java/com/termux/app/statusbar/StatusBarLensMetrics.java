@@ -159,10 +159,23 @@ public final class StatusBarLensMetrics {
         public final float homeSizePx;
         /** The corner the bar's chips wear; negative when the bar has not said. */
         public final float chipRadiusPx;
+        /**
+         * HyprYou: the marks dissolve as the bar expands and are gone expanded — see
+         * {@link StatusBarLensPolicy#expandedMarkScale(boolean, float)}. False in every other
+         * mode, where the marks stand exactly as they always did.
+         */
+        public final boolean hyprYou;
 
         public Bar(int widthPx, int heightPx, float density, boolean vertical, boolean bottom,
                    float expansion, int alongStartPx, int alongEndPx,
                    float homeCenterYPx, float homeSizePx, float chipRadiusPx) {
+            this(widthPx, heightPx, density, vertical, bottom, expansion, alongStartPx,
+                alongEndPx, homeCenterYPx, homeSizePx, chipRadiusPx, false);
+        }
+
+        public Bar(int widthPx, int heightPx, float density, boolean vertical, boolean bottom,
+                   float expansion, int alongStartPx, int alongEndPx,
+                   float homeCenterYPx, float homeSizePx, float chipRadiusPx, boolean hyprYou) {
             this.widthPx = widthPx;
             this.heightPx = heightPx;
             this.density = density;
@@ -174,6 +187,7 @@ public final class StatusBarLensMetrics {
             this.homeCenterYPx = homeCenterYPx;
             this.homeSizePx = homeSizePx;
             this.chipRadiusPx = chipRadiusPx;
+            this.hyprYou = hyprYou;
         }
 
         /** A plain row or column at rest in one of the two forms the bar persists in. */
@@ -191,13 +205,20 @@ public final class StatusBarLensMetrics {
         boolean sameAs(int widthPx, int heightPx, float density, boolean vertical, boolean bottom,
                        float expansion, int alongStartPx, int alongEndPx, float homeCenterYPx,
                        float homeSizePx, float chipRadiusPx) {
+            return sameAs(widthPx, heightPx, density, vertical, bottom, expansion, alongStartPx,
+                alongEndPx, homeCenterYPx, homeSizePx, chipRadiusPx, hyprYou);
+        }
+
+        boolean sameAs(int widthPx, int heightPx, float density, boolean vertical, boolean bottom,
+                       float expansion, int alongStartPx, int alongEndPx, float homeCenterYPx,
+                       float homeSizePx, float chipRadiusPx, boolean hyprYou) {
             return this.widthPx == widthPx && this.heightPx == heightPx
                 && this.density == density && this.vertical == vertical && this.bottom == bottom
                 && this.expansion == Math.max(0f, Math.min(1f, expansion))
                 && this.alongStartPx == Math.max(0, alongStartPx)
                 && this.alongEndPx == Math.max(0, alongEndPx)
                 && this.homeCenterYPx == homeCenterYPx && this.homeSizePx == homeSizePx
-                && this.chipRadiusPx == chipRadiusPx;
+                && this.chipRadiusPx == chipRadiusPx && this.hyprYou == hyprYou;
         }
 
         float dp(float value) { return value * density; }
@@ -310,7 +331,9 @@ public final class StatusBarLensMetrics {
      * Every mark the bar shows, in the order the places sit side by side. A place that has left —
      * dissolved past the end it was travelling towards — is simply absent, and nothing on it can be
      * drawn or tapped. A wall of one place — terminal mode — shows no marks at all: there is
-     * nowhere to go, so a mark would be a pager for nothing.
+     * nowhere to go, so a mark would be a pager for nothing. The expanded HyprYou bar likewise
+     * shows none: the scale in {@link StatusBarLensPolicy#expandedMarkScale} takes every alpha
+     * to nothing there, so no mark reaches the list and no target survives behind the content.
      */
     @NonNull
     public static List<Mark> marks(@NonNull Bar bar, @NonNull List<PaneWallPage> pages,
@@ -358,8 +381,11 @@ public final class StatusBarLensMetrics {
             float t = StatusBarLensPolicy.distance(pages, current, page, offsetPx, wallWidthPx);
             float presence = StatusBarLensPolicy.presence(t);
             // Whole at home only while the bar is expanded; in the compact row the mark at home is
-            // not there, so an arriving mark dissolves over its last stretch.
-            float alpha = StatusBarLensPolicy.alpha(t) * lerp(presence, 1f, bar.expansion);
+            // not there, so an arriving mark dissolves over its last stretch. In HyprYou the whole
+            // set dissolves with the expansion instead — gone expanded, where nothing of it may be
+            // drawn or tapped, and whole again compact, where the neighbours still peek.
+            float alpha = StatusBarLensPolicy.alpha(t) * lerp(presence, 1f, bar.expansion)
+                * StatusBarLensPolicy.expandedMarkScale(bar.hyprYou, bar.expansion);
             if (alpha <= VANISHED_ALPHA) continue;
             // A mark on its way between home and an end takes the size of the end it is nearer, so
             // the arriving one grows as it takes the home spot and the leaving one shrinks.

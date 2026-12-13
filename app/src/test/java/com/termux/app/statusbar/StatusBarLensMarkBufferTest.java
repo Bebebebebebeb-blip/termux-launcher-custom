@@ -67,6 +67,14 @@ public class StatusBarLensMarkBufferTest {
         assertFalse(bar.sameAs(BAR_W, 136, DENSITY, true, true, 1f, 0, 8, 50f, 60f, 12f));
         assertFalse(bar.sameAs(BAR_W, 136, DENSITY, false, true, 1f, 0, 8, 51f, 60f, 12f));
         assertFalse(bar.sameAs(BAR_W, 136, DENSITY, false, true, 1f, 0, 8, 50f, 60f, 13f));
+        // The HyprYou flag is part of the bar's identity too: a mode flip rebuilds it.
+        Bar hyprYou = new Bar(BAR_W, 136, DENSITY, false, true, 1f, 0, 8, 50f, 60f, 12f, true);
+        assertTrue(hyprYou.sameAs(BAR_W, 136, DENSITY, false, true, 1f, 0, 8, 50f, 60f, 12f,
+            true));
+        assertFalse(hyprYou.sameAs(BAR_W, 136, DENSITY, false, true, 1f, 0, 8, 50f, 60f, 12f,
+            false));
+        assertFalse(bar.sameAs(BAR_W, 136, DENSITY, false, true, 1f, 0, 8, 50f, 60f, 12f,
+            true));
     }
 
     private static void assertSameMark(Mark expected, Mark actual) {
