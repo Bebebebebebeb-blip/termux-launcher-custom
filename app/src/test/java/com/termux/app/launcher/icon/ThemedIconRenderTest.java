@@ -219,7 +219,8 @@ public class ThemedIconRenderTest {
         Drawable icon = new AdaptiveIconDrawable(new ColorDrawable(0xFF0000FF),
             new ColorDrawable(0xFFFF0000));
         LauncherAppEntry own = new LauncherAppEntry(
-            new AppRef(resources.getPackageName(), "Main"), "own", icon);
+            new AppRef(resources.getResourcePackageName(com.termux.R.color.termux_primary),
+                "Main"), "own", icon);
 
         Drawable rendered = cache.icon(own, SIZE_PX);
 

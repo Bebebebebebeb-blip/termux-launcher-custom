@@ -23,6 +23,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
+import com.termux.R;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
 /**
@@ -128,7 +129,13 @@ public final class DockIconCache {
                          @NonNull DefaultIconSource defaultIconSource,
                          @Nullable ArtworkSource artworkSource) {
         this.resources = resources;
-        String own = resources.getPackageName();
+        // The cache is handed only Resources, never a Context: the package name is read off
+        // our own resource table (the table's package is this app's, on every edition).
+        String own = "";
+        try {
+            own = resources.getResourcePackageName(R.color.termux_primary);
+        } catch (RuntimeException ignored) {
+        }
         this.ownPackageName = own != null ? own : "";
         this.defaultIconSource = defaultIconSource;
         this.artworkSource = artworkSource;
