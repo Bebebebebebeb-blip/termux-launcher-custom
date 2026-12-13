@@ -471,7 +471,8 @@ public final class TerminalCommandPalette {
             arguments,
             null,
             null,
-            stableId);
+            stableId,
+            Collections.<String>emptyList());
     }
 
     /**

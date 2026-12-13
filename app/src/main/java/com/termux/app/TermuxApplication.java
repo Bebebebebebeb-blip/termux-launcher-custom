@@ -78,8 +78,8 @@ public class TermuxApplication extends Application {
             return;
         }
         Context context = getApplicationContext();
-        // Let a language pinned in Settings survive this process (see AppLanguage).
-        com.termux.app.settings.AppLanguage.enableAutoStore();
+        // Hand a language pinned in Settings back to AppCompat before any activity (AppLanguage).
+        com.termux.app.settings.AppLanguage.restore(context);
         // Set crash handler for the app
         TermuxCrashUtils.setDefaultCrashHandler(this);
         // Set log config for the app

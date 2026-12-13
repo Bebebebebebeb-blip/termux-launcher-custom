@@ -791,7 +791,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             row.setOnPreferenceChangeListener((preference, newValue) -> {
                 // The value lands in the store first; AppCompat then applies the locale and
                 // recreates this activity under it, summary and all.
-                com.termux.app.settings.AppLanguage.applyChoice(
+                com.termux.app.settings.AppLanguage.applyChoice(context,
                     com.termux.app.settings.AppLanguage.normalizeChoice(String.valueOf(newValue)));
                 return true;
             });
