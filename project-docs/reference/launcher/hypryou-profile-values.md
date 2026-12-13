@@ -36,6 +36,24 @@ recipe below once; afterwards the sliders stay live, as HyprYou's own settings d
 | curves md3_standard (0.2, 0, 0, 1), overshot, crazyshot, easeOutCirc/Expo defined but unused | `animation.lua:10-112` | `md3_standard` is the mode's reversible-travel curve (`travelInterpolator`); the rest are not referenced by any HyprYou animation, so they are not carried. |
 | colours `tonal_spot`, wallpaper-derived; icons Material Symbols Rounded | `generation.py`, `schemes.py:9-18`; `_misc.scss:47-49` | The system dynamic scheme is that derivation on Android: scheme ink untinted. App icons keep their artwork (Material You mode is the one that monochromises). |
 
+## The top bar (the dock at the top)
+
+HyprYou's signature surface is its top bar (`window.bar`, `_bar.scss`): a full-width window
+standing on `$background` (layer 1, border none, shadow none), carrying pill applets
+(`surfaceContainer`, radius 1.825rem, padding 0.125×0.625rem) in side modules, the
+workspaces pill (`surfaceContainer`, active button `secondaryContainer` under
+`onSecondaryContainer`, empty labels `onSurfaceVariant` at 60%), and a 1rem/500 clock.
+Floating, the bar takes the 16px rounding.
+
+The launcher's approximate copy, in this mode only: the status strip (STATUS element, TOP
+by default) takes the bar window's flat `colorBackground` fill with its glass shape and no
+rim (`HyprYouSurface.bar` via `GlassSurfaceFactory`); the sessions chip takes the applet
+pill (`surfaceContainer` / `onSurface`, borderless); the window chips take the workspaces
+dress (fully round, `secondaryContainer` active, idle labels `onSurfaceVariant` at 60%,
+a mark-coloured rim only while a window works or asks). The dock of applications stays at
+the bottom — HyprYou has no app dock in its bar either. Clock face, stats cluster and media
+slots keep their own dress; only the bar's ground and its two pill rows are restated.
+
 ## What deliberately does not transfer
 
 - **Refraction/specular/dispersion**: HyprYou has none. The pinned recipe sets the whole

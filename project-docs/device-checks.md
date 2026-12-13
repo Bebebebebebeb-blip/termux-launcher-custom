@@ -919,3 +919,9 @@ under twenty items; past that, the oldest are re-judged first.
   panes stand on a deeper, quarter-black shadow; Undo brings the old mode and numbers
   back, and switching to Liquid Glass or Material You afterwards keeps their own dress ·
   tablet/pong, by hand (warn before any screenshot).
+- 2026-12-13 · branch feat/build-next · In HyprYou mode the top strip is HyprYou's bar:
+  one flat MD3 ground (`colorBackground`, no rim, no frost) with the sessions chip as a
+  flat `surfaceContainer` pill and the window pills round — the active window filled
+  `secondaryContainer`, idle numbers dimmed `onSurfaceVariant`, a coloured rim only while
+  a window works or asks; the app dock stays at the bottom · tablet/pong, by hand
+  (warn before any screenshot).
