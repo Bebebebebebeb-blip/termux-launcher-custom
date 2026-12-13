@@ -896,3 +896,19 @@ under twenty items; past that, the oldest are re-judged first.
   the reader (shrink the result list, drop a call chip, shrink the keycap strip) — no crash,
   nothing extra spoken, and the live rows, chips and keycaps still activate exactly as a tap
   would · pong, by hand.
+
+### Russian language and the Liquid preset (12-13)
+
+- 2026-12-13 · branch feat/build-next · Settings root shows a **Language** row (Русский /
+  English by their own names) above App behavior: until a choice is pinned it names the
+  device locale the interface is drawn in; picking Русский redraws the whole interface in
+  Russian — every Settings page included — and English brings it back, the pin surviving a
+  restart of the launcher; in the command palette `paste`, `вставить` and `зфыеу` (the same
+  word typed on the wrong layout) all find Paste in either interface language, keyboard up
+  and down · tablet/pong, by hand (warn before any screenshot).
+- 2026-12-13 · branch feat/build-next · Appearance › Look gains **Liquid** between Solid and
+  Custom: over a still photo and a live video the glass reads wet — a resting glint on the
+  outline, the edge's gathered light a touch stronger, colour boosted with shadows held
+  back — and bending further when a pane moves; back on Clear, Mist or Tint the resting
+  look is exactly as before, Docked and Floating, keyboard up and down · tablet/pong, by
+  hand (warn before any screenshot).
