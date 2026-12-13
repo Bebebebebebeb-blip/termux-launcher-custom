@@ -21,6 +21,7 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
+import com.termux.app.GlassRimRenderer;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -51,10 +52,14 @@ public class PaneRimBorderTest {
     }
 
     private static Bitmap draw(FrameLayout frame) {
+        return draw(frame, SIZE, SIZE);
+    }
+
+    private static Bitmap draw(FrameLayout frame, int width, int height) {
         Drawable border = frame.getForeground();
         assertNotNull(border);
-        border.setBounds(0, 0, SIZE, SIZE);
-        Bitmap bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
+        border.setBounds(0, 0, width, height);
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         border.draw(new Canvas(bitmap));
         return bitmap;
     }
@@ -327,6 +332,127 @@ public class PaneRimBorderTest {
         @Override public int paneGlassGrainStrength() { return 0; }
         @Override public float paneGlassCornerRadiusPx() { return RADIUS; }
         @Override public int paneGapDp() { return 4; }
+    }
+
+    // --- the stroke is concentric with the fill's clip arc ---------------------------------
+    //
+    // The fill behind a pane is clipped at the rim's inner edge (PaneContentFrame, through
+    // PaneShape.rimInnerRadiusPx). For the stroke to meet that fill everywhere, its inner arc
+    // must turn about the outline's own centre: one stroke-width in from the outline on a
+    // straight edge, and one stroke-width in along the corner's diagonal too. These tests draw
+    // each border kind at a density that makes the stroke wide enough to measure, and read the
+    // edges back off the pixels — sub-pixel, from the anti-aliased alphas — at the top straight
+    // and on the 45° diagonal. A stroke whose radius was copied unadjusted onto its inset rect
+    // (the old GradientDrawable line) turns about a centre half a stroke-width further into the
+    // corner, which puts both diagonal crossings measurably past where the outline puts them.
+
+    /** How far, in px, a measured edge may sit from the geometry it claims. */
+    private static final float EDGE_TOLERANCE = 0.6f;
+
+    /** An activity whose 1dp is {@code density} px, so a border stroke is wide enough to scan. */
+    private static Activity denseActivity(float density) {
+        Activity activity = activity();
+        activity.getResources().getDisplayMetrics().density = density;
+        return activity;
+    }
+
+    /** The sub-pixel position where an alpha profile crosses half its plateau, or NaN if never. */
+    private static float halfCrossing(int[] profile, boolean rising, String where) {
+        int plateau = 0;
+        for (int alpha : profile) plateau = Math.max(plateau, alpha);
+        assertTrue(where + ": something was drawn", plateau > 0);
+        float half = plateau / 2f;
+        for (int i = 1; i < profile.length; i++) {
+            boolean before = rising ? profile[i - 1] < half : profile[i - 1] >= half;
+            boolean after = rising ? profile[i] >= half : profile[i] < half;
+            if (before && after) {
+                float at = (i - 1) + (half - profile[i - 1]) / (float) (profile[i] - profile[i - 1]);
+                return at + 0.5f; // sample i is the pixel whose centre sits at i + 0.5
+            }
+        }
+        return Float.NaN;
+    }
+
+    /**
+     * Asserts a drawn stroke of width {@code stroke} around a {@code radius} corner is
+     * concentric with the outline: inner edge one stroke in on the straight, and both diagonal
+     * crossings exactly where arcs about the corner's own centre (radius in from both edges)
+     * put them.
+     */
+    private static void assertStrokeIsConcentric(Bitmap bitmap, float radius, float stroke,
+                                                 String where) {
+        int width = bitmap.getWidth();
+        int height = bitmap.getHeight();
+        int[] straight = new int[height];
+        for (int y = 0; y < height; y++)
+            straight[y] = Color.alpha(bitmap.getPixel(width / 2, y));
+        int[] diagonal = new int[Math.min(width, height)];
+        for (int i = 0; i < diagonal.length; i++)
+            diagonal[i] = Color.alpha(bitmap.getPixel(i, i));
+
+        float straightInner = halfCrossing(straight, false, where + " straight");
+        assertEquals(where + ": the inner edge stands one stroke in on a straight edge",
+            stroke, straightInner, EDGE_TOLERANCE);
+
+        float outerAxis = halfCrossing(diagonal, true, where + " diagonal outer");
+        float innerAxis = halfCrossing(diagonal, false, where + " diagonal inner");
+        double expectOuter = radius * (1d - 1d / Math.sqrt(2d));
+        double expectInner = radius - (radius - stroke) / Math.sqrt(2d);
+        assertEquals(where + ": the outer arc turns about the outline's centre",
+            expectOuter, outerAxis, EDGE_TOLERANCE);
+        assertEquals(where + ": the inner arc turns about the outline's centre",
+            expectInner, innerAxis, EDGE_TOLERANCE);
+        assertEquals(where + ": the gap on the diagonal is the gap on the straight",
+            stroke, (innerAxis - outerAxis) * Math.sqrt(2d), EDGE_TOLERANCE * 1.5f);
+    }
+
+    @Test
+    public void thePlainFocusStrokeIsConcentricWithTheOutline() {
+        Activity activity = denseActivity(8f);
+        PaneBorderStyle.Palette palette = new PaneBorderStyle.Palette(0xFF00FF00, 0xFFFF0000);
+        FrameLayout frame = new FrameLayout(activity);
+        new PaneRim().apply(frame, false, 64f,
+            PaneBorderStyle.decide(2, true, false, palette), null);
+        assertStrokeIsConcentric(draw(frame, 240, 240), 64f, PaneRim.stockStrokePx(8f),
+            "plain focus");
+    }
+
+    @Test
+    public void theGlassFocusStrokeIsConcentricWithTheOutline() {
+        Activity activity = denseActivity(8f);
+        PaneBorderStyle.Palette palette = new PaneBorderStyle.Palette(0xFF00FF00, 0xFFFF0000);
+        FrameLayout frame = new FrameLayout(activity);
+        new PaneRim().apply(frame, true, 64f,
+            PaneBorderStyle.decide(2, true, false, palette), null);
+        assertStrokeIsConcentric(draw(frame, 240, 240), 64f, GlassRimRenderer.strokePx(8f),
+            "glass focus");
+    }
+
+    @Test
+    public void theUnfocusedFallbackStrokeIsConcentricWithTheOutline() {
+        // A lone pane with no style to build its rim from wears the plain line as the shared
+        // rim's fallback; that line must meet the fill's clip the same way the focus stroke does.
+        Activity activity = denseActivity(8f);
+        PaneBorderStyle.Palette palette = new PaneBorderStyle.Palette(0xFF00FF00, 0xFFFF0000);
+        FrameLayout frame = new FrameLayout(activity);
+        new PaneRim().apply(frame, false, 64f,
+            PaneBorderStyle.decide(1, true, false, palette), null);
+        assertStrokeIsConcentric(draw(frame, 240, 240), 64f, PaneRim.stockStrokePx(8f),
+            "unfocused fallback");
+    }
+
+    @Test
+    public void thePlainStrokeCapsWithTheOutlineOnASmallPane() {
+        // A pane a few rows tall wears a third of its height as radius, not the window's: the
+        // stroke must turn on that capped arc, or its corners leave the outline's behind.
+        Activity activity = denseActivity(8f);
+        PaneBorderStyle.Palette palette = new PaneBorderStyle.Palette(0xFF00FF00, 0xFFFF0000);
+        FrameLayout frame = new FrameLayout(activity);
+        new PaneRim().apply(frame, false, 64f,
+            PaneBorderStyle.decide(2, true, false, palette), null);
+        float capped = PaneShape.radiusForBounds(64f, 160, 48);
+        assertStrokeIsConcentric(draw(frame, 160, 48), capped, PaneRim.stockStrokePx(8f),
+            "small pane");
     }
 
     @Test

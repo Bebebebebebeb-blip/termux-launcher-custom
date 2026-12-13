@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.chrome.ChromeInk;
 import com.termux.app.chrome.ChromeShade;
+import com.termux.app.terminal.PaneShape;
 
 /**
  * Shared glass-rim border for elevated surfaces: a hairline base stroke, a top-edge light that
@@ -172,9 +173,12 @@ public final class GlassRimRenderer {
             shimmerShaderBuilt = false;
             shimmerPaint.setShader(null);
         }
-        float inset = strokePx / 2f;
+        // The centreline inset and radius come from PaneShape, the same arithmetic the pane
+        // frame clips its fill at: the stroke's inner edge is the full stroke in at the radius
+        // less the full stroke, concentric with the outline, so the fill meets the rim along it.
+        float inset = PaneShape.rimCentreInsetPx(strokePx);
         rect.set(left + inset, top + inset, right - inset, bottom - inset);
-        float radius = Math.max(0f, radiusPx - inset);
+        float radius = PaneShape.rimCentreRadiusPx(radiusPx, strokePx);
 
         // Paint.setAlpha replaces the colour's own alpha channel, so the tinted strengths have to
         // be re-stated here — setColor(tinted(...)) alone was silently flattened back to the plain

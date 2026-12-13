@@ -62,6 +62,46 @@ public final class PaneShape {
         return contentInsetPx(radiusForBounds(requestedRadiusPx, widthPx, heightPx));
     }
 
+    // --- rim stroke geometry -------------------------------------------------------------
+
+    /**
+     * How far in from the pane's edge a rim stroke's centreline sits: half its width, so the
+     * stroke painted on that centreline just reaches the edge it belongs to and no further.
+     *
+     * <p>Both of a rim's edges are then concentric with the pane's own corner: the centreline
+     * rectangle is inset {@link #rimCentreInsetPx} at radius {@link #rimCentreRadiusPx}, and its
+     * inner edge — the one everything behind the rim is clipped at — is the full stroke in at
+     * {@link #rimInnerRadiusPx}. Centre inset plus centre radius, inner inset plus inner radius,
+     * each make the pane's radius: the arc centres coincide, and the inner arc runs parallel to
+     * the outer one at exactly one stroke-width's distance, along the straight edges and around
+     * the corner alike. A stroke drawn any other way — its corner radius copied unadjusted onto
+     * the inset rect, or the window's radius worn uncapped on a small pane — puts the inner arc's
+     * centre elsewhere and the gap beside the fill wanders, widest on the corner's diagonal,
+     * which is the one place the eye checks a border against its fill.
+     */
+    public static float rimCentreInsetPx(float strokePx) {
+        return Math.max(0f, strokePx) / 2f;
+    }
+
+    /** The radius the rim stroke's centreline turns at, for a pane wearing {@code radiusPx}. */
+    public static float rimCentreRadiusPx(float radiusPx, float strokePx) {
+        return Math.max(0f, radiusPx - rimCentreInsetPx(strokePx));
+    }
+
+    /** How far in from the pane's edge the rim stroke's inner edge sits: the full stroke. */
+    public static float rimInnerInsetPx(float strokePx) {
+        return Math.max(0f, strokePx);
+    }
+
+    /**
+     * The radius the rim stroke's inner edge turns at. This is the arc everything behind the rim
+     * — the padding-fill band and the grid it clips — must stop at, so fill and stroke meet along
+     * one edge instead of the fill showing past the stroke or falling short of it.
+     */
+    public static float rimInnerRadiusPx(float radiusPx, float strokePx) {
+        return Math.max(0f, radiusPx - rimInnerInsetPx(strokePx));
+    }
+
     /**
      * The margin one edge takes when the content along it already starts {@code headroomPx} in
      * from the content box's own edge, so that the content sits the same {@code sideInsetPx} off

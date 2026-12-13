@@ -5,10 +5,12 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
+import android.graphics.Outline;
+import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.widget.FrameLayout;
 
@@ -259,11 +261,93 @@ public final class PaneRim {
     }
 
     private static Drawable stroke(float radius, int colour, float density) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(Color.TRANSPARENT);
-        d.setCornerRadius(radius);
-        d.setStroke(Math.max(1, Math.round(stockStrokePx(density))), colour);
-        return d;
+        return new PlainStroke(radius, colour, stockStrokePx(density));
+    }
+
+    /**
+     * The plain line: one stroke centred half its width inside the bounds, at the radius
+     * {@link PaneShape#rimCentreRadiusPx} gives that centreline. Its inner edge is therefore the
+     * full stroke in at {@link PaneShape#rimInnerRadiusPx} — concentric with the pane's own
+     * corner, exactly where {@code PaneContentFrame} clips the fill behind the terminal, at the
+     * same float width the frame was told ({@link #stockStrokePx}), never a rounded one. The
+     * radius is re-capped against the live bounds on every draw, so a small pane wears the arc
+     * its outline wears rather than the window's.
+     *
+     * <p>This replaces a {@code GradientDrawable} stroke, which copied the corner radius onto
+     * the rect it insets by half the stroke width without reducing it — the inner arc's centre
+     * sat half a stroke-width further into the corner than the outline's, so the band between
+     * stroke and fill was widest on the corner's diagonal — and which took only a whole-pixel
+     * width, so at any density but 1 the line drawn was not the width the frame clipped at.
+     */
+    private static final class PlainStroke extends Drawable {
+        private final float mRequestedRadiusPx;
+        private final float mStrokePx;
+        private final int mColour;
+        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF mRect = new RectF();
+        /** The alpha {@link #setAlpha} last asked for; the colour's own alpha is kept inside it. */
+        private int mAlpha = 255;
+
+        PlainStroke(float radiusPx, int colour, float strokePx) {
+            mRequestedRadiusPx = Math.max(0f, radiusPx);
+            mColour = colour;
+            mStrokePx = Math.max(0f, strokePx);
+            mPaint.setStyle(Paint.Style.STROKE);
+            mPaint.setStrokeWidth(mStrokePx);
+            applyColour();
+        }
+
+        /** The colour at the alpha asked for: a fade dims the line without flattening its own alpha. */
+        private void applyColour() {
+            int alpha = Math.round(Color.alpha(mColour) * (mAlpha / 255f));
+            mPaint.setColor((alpha << 24) | (mColour & 0x00FFFFFF));
+        }
+
+        private float radiusFor(@NonNull Rect bounds) {
+            return PaneShape.radiusForBounds(mRequestedRadiusPx, bounds.width(), bounds.height());
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            Rect bounds = getBounds();
+            if (bounds.isEmpty() || mStrokePx <= 0f) return;
+            float inset = PaneShape.rimCentreInsetPx(mStrokePx);
+            mRect.set(bounds.left + inset, bounds.top + inset,
+                bounds.right - inset, bounds.bottom - inset);
+            float radius = PaneShape.rimCentreRadiusPx(radiusFor(bounds), mStrokePx);
+            canvas.drawRoundRect(mRect, radius, radius, mPaint);
+        }
+
+        @Override
+        public void getOutline(@NonNull Outline outline) {
+            Rect bounds = getBounds();
+            outline.setRoundRect(bounds, radiusFor(bounds));
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            int clamped = Math.max(0, Math.min(255, alpha));
+            if (mAlpha == clamped) return;
+            mAlpha = clamped;
+            applyColour();
+            invalidateSelf();
+        }
+
+        @Override
+        public int getAlpha() {
+            return mAlpha;
+        }
+
+        @Override
+        public void setColorFilter(@Nullable ColorFilter colorFilter) {
+            mPaint.setColorFilter(colorFilter);
+            invalidateSelf();
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
     }
 
     /**

@@ -267,18 +267,19 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
 
     /**
      * The rim's inner edge, in this frame's own bounds: the pane's rounded outline inset by the
-     * stroke, at the radius the stroke's inner side turns ({@code GlassRimRenderer} strokes the
-     * outline's radius less half its width, centred half its width in, so its inner edge is the
-     * full stroke in at the radius less the full stroke). With no rim it is the outline itself —
-     * the same shape the glass clips to, whether or not this frame is clipping. Nothing painted
-     * behind the terminal may poke past it.
+     * stroke, at the radius the stroke's inner side turns ({@link PaneShape#rimInnerRadiusPx} —
+     * every rim strokes its outline's radius less half its width, centred half its width in, so
+     * its inner edge is the full stroke in at the radius less the full stroke, concentric with
+     * the outline it belongs to). With no rim it is the outline itself — the same shape the glass
+     * clips to, whether or not this frame is clipping. Nothing painted behind the terminal may
+     * poke past it.
      */
     private Path getBandClipPath() {
         if (mBandClipPathDirty) {
             mBandClipPath.reset();
             float radius = PaneShape.radiusForBounds(mRequestedRadiusPx, getWidth(), getHeight());
             float inset = mRimStrokePx;
-            float innerRadius = Math.max(0f, radius - inset);
+            float innerRadius = PaneShape.rimInnerRadiusPx(radius, inset);
             mBandClipPath.addRoundRect(inset, inset, getWidth() - inset, getHeight() - inset,
                 innerRadius, innerRadius, Path.Direction.CW);
             mBandClipPathDirty = false;

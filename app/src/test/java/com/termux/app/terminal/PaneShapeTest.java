@@ -129,6 +129,44 @@ public class PaneShapeTest {
     }
 
     @Test
+    public void rimStrokeEdgesAreConcentricWithTheOutline() {
+        // The stroke's centreline is half its width in, at the radius less half its width; its
+        // inner edge — where the fill behind it is clipped — is the full width in, at the radius
+        // less the full width. Each inset plus its radius makes the pane's radius, so the inner
+        // arc turns about the outline's own centre and runs parallel to it one stroke-width
+        // away, on the corner's diagonal exactly as on a straight edge.
+        for (float radius = 8f; radius <= 200f; radius += 7.5f) {
+            for (float stroke = 0.5f; stroke <= 6f; stroke += 0.5f) {
+                assertEquals(radius,
+                    PaneShape.rimCentreInsetPx(stroke) + PaneShape.rimCentreRadiusPx(radius, stroke),
+                    EPS);
+                assertEquals(radius,
+                    PaneShape.rimInnerInsetPx(stroke) + PaneShape.rimInnerRadiusPx(radius, stroke),
+                    EPS);
+                // The radius difference equals the inset difference equals the stroke width:
+                // that equality is what "parallel" means for two arcs sharing a centre.
+                assertEquals(stroke,
+                    PaneShape.rimInnerInsetPx(stroke) - PaneShape.rimCentreInsetPx(stroke), EPS);
+                assertEquals(stroke,
+                    PaneShape.rimCentreRadiusPx(radius, stroke)
+                        - PaneShape.rimInnerRadiusPx(radius, stroke), EPS);
+                assertEquals(radius - stroke, PaneShape.rimInnerRadiusPx(radius, stroke), EPS);
+            }
+        }
+    }
+
+    @Test
+    public void rimStrokeGeometryClampsDegenerateCorners() {
+        // A stroke wider than the radius it turns leaves both arcs square rather than negative,
+        // and a negative stroke is no stroke at all.
+        assertEquals(0f, PaneShape.rimCentreInsetPx(-4f), EPS);
+        assertEquals(0f, PaneShape.rimCentreRadiusPx(1f, 4f), EPS);
+        assertEquals(0f, PaneShape.rimInnerRadiusPx(1f, 4f), EPS);
+        assertEquals(10f, PaneShape.rimInnerRadiusPx(10f, -2f), EPS);
+        assertEquals(0f, PaneShape.rimInnerInsetPx(-2f), EPS);
+    }
+
+    @Test
     public void wavyWavelengthFitsWholeWavesToThePerimeter() {
         // 1000px at a 28px request: 36 whole waves, so the border closes on its own phase.
         assertEquals(1000f / 36f, PaneShape.wavyWavelengthPx(1000f, 28f), EPS);
