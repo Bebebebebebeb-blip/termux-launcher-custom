@@ -8,8 +8,11 @@ import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.preference.Preference;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.UpdateChecker;
 import com.termux.app.models.UserAction;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.android.AndroidUtils;
@@ -26,16 +29,28 @@ import java.nio.charset.StandardCharsets;
 
 @Keep
 public final class AboutSupportPreferencesFragment extends MaterialPreferenceFragment {
+    private volatile boolean mCheckingForUpdates;
+    private String mVersionName = "";
+    private int mVersionCode;
+
     @Override public void onCreatePreferences(Bundle state, String rootKey) {
         Context context = getContext();
         if (context == null) return;
+        String versionName = PackageUtils.getVersionNameForPackage(context);
+        mVersionName = versionName == null ? "" : versionName;
+        Integer versionCode = PackageUtils.getVersionCodeForPackage(context);
+        mVersionCode = versionCode == null ? 0 : versionCode;
         setPreferencesFromResource(R.xml.about_support_preferences, rootKey);
         SettingsLayoutUtils.applyScreenLayout(this);
         url("documentation", TermuxConstants.TERMUX_LAUNCHER_DOCS_URL);
         url("discord", TermuxConstants.TERMUX_LAUNCHER_DISCORD_URL);
         url("report_issue", "https://github.com/PickleHik3/termux-launcher/issues");
-        url("source_code", "https://github.com/PickleHik3/termux-launcher");
+        url("source_code", "https://github.com/Bebebebebebeb-blip/termux-launcher-custom");
+        url("upstream_launcher", "https://github.com/PickleHik3/termux-launcher");
+        url("upstream_termux", "https://github.com/termux/termux-app");
+        configureAboutProgram(context);
         configureAbout(context);
+        configureCheckUpdates(context);
         configureTourReplay(context);
         configureLicenses(context);
         configureDonate(context);
@@ -63,7 +78,23 @@ public final class AboutSupportPreferencesFragment extends MaterialPreferenceFra
         });
     }
 
+    /** "About Termux Launcher": what this is, what it is based on, its license and version. */
+    private void configureAboutProgram(@NonNull Context context) {
+        click("about_program", preference -> {
+            new MaterialAlertDialogBuilder(preference.getContext())
+                .setTitle(R.string.about_program_title)
+                .setMessage(getString(R.string.about_program_details, mVersionName, mVersionCode))
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+            return true;
+        });
+    }
+
     private void configureAbout(@NonNull Context context) {
+        Preference row = findPreference("about");
+        if (row != null && !mVersionName.isEmpty()) {
+            row.setSummary(getString(R.string.about_version_summary_format, mVersionName, mVersionCode));
+        }
         click("about", preference -> {
             new Thread(() -> {
                 String title = getString(R.string.settings_version_build_title);
@@ -76,6 +107,76 @@ public final class AboutSupportPreferencesFragment extends MaterialPreferenceFra
             }).start();
             return true;
         });
+    }
+
+    /**
+     * Manual update check only: one request on a background thread when tapped,
+     * never on a timer, and a newer release opens in the browser — nothing downloads
+     * into the app. The row is disabled while the check runs so it cannot stack up.
+     */
+    private void configureCheckUpdates(@NonNull Context context) {
+        Preference row = findPreference("check_updates");
+        if (row == null) return;
+        row.setOnPreferenceClickListener(preference -> {
+            if (mCheckingForUpdates) return true;
+            mCheckingForUpdates = true;
+            preference.setEnabled(false);
+            preference.setSummary(R.string.settings_checking_updates_summary);
+            String currentVersion = mVersionName;
+            new Thread(() -> {
+                UpdateChecker.Result result = UpdateChecker.check(currentVersion);
+                if (getActivity() == null) {
+                    mCheckingForUpdates = false;
+                    return;
+                }
+                getActivity().runOnUiThread(() -> showUpdateResult(result, currentVersion));
+            }).start();
+            return true;
+        });
+    }
+
+    private void showUpdateResult(@NonNull UpdateChecker.Result result, @NonNull String currentVersion) {
+        mCheckingForUpdates = false;
+        Preference row = findPreference("check_updates");
+        if (row != null) {
+            row.setEnabled(true);
+            row.setSummary(R.string.settings_check_updates_summary);
+        }
+        if (!isAdded() || getActivity() == null || getActivity().isFinishing()) return;
+        Context context = getContext();
+        if (context == null) return;
+        switch (result.status) {
+            case UP_TO_DATE:
+                new MaterialAlertDialogBuilder(context)
+                    .setTitle(R.string.update_check_up_to_date_title)
+                    .setMessage(getString(R.string.update_check_up_to_date_message, currentVersion))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+                break;
+            case UPDATE_AVAILABLE: {
+                String releaseName = result.releaseName != null ? result.releaseName
+                    : result.latestTag != null ? result.latestTag : "";
+                String releaseUrl = result.releaseUrl;
+                MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context)
+                    .setTitle(R.string.update_check_new_version_title)
+                    .setMessage(getString(R.string.update_check_new_version_message, releaseName, currentVersion));
+                if (releaseUrl != null && !releaseUrl.isEmpty()) {
+                    builder.setPositiveButton(R.string.update_check_open_release,
+                        (dialog, which) -> ShareUtils.openUrl(context, releaseUrl));
+                } else {
+                    builder.setPositiveButton(android.R.string.ok, null);
+                }
+                builder.setNegativeButton(android.R.string.cancel, null).show();
+                break;
+            }
+            default:
+                new MaterialAlertDialogBuilder(context)
+                    .setTitle(R.string.update_check_failed_title)
+                    .setMessage(R.string.update_check_failed_message)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+                break;
+        }
     }
 
     private void configureLicenses(@NonNull Context context) {

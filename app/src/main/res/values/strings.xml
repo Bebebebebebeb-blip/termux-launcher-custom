@@ -2061,8 +2061,26 @@
 
     <!-- About Preference -->
     <string name="about_preference_summary">Version, build, project source</string>
+    <string name="about_program_title">About Termux Launcher</string>
+    <string name="about_program_summary">A terminal home screen for Android — apps, widgets and themes around a live shell.</string>
+    <string name="about_program_details">Termux Launcher is a terminal home screen for Android, with your apps, widgets and themes around a live shell.\n\nBased on Termux (termux/termux-app) and the Termux Launcher project (PickleHik3/termux-launcher).\nLicensed under the GNU General Public License v3.\nFork by Bebebebebebeb-blip.\nVersion %1$s (build %2$d)</string>
+    <string name="about_version_summary_format">Version %1$s · build %2$d</string>
     <string name="open_source_licenses_preference_title">Open-source licenses</string>
-    <string name="open_source_licenses_preference_summary">Libraries, upstream projects, and license texts</string>
+    <string name="open_source_licenses_preference_summary">GNU GPLv3 and other open-source licenses</string>
+    <string name="settings_check_updates_title">Check for updates</string>
+    <string name="settings_check_updates_summary">See if a newer version is available.</string>
+    <string name="settings_checking_updates_summary">Checking for updates…</string>
+    <string name="update_check_up_to_date_title">Up to date</string>
+    <string name="update_check_up_to_date_message">Version %1$s is the latest available.</string>
+    <string name="update_check_new_version_title">New version available</string>
+    <string name="update_check_new_version_message">%1$s is available. You have %2$s.</string>
+    <string name="update_check_failed_title">Could not check for updates</string>
+    <string name="update_check_failed_message">Check your connection and try again.</string>
+    <string name="update_check_open_release">Open release page</string>
+    <string name="settings_upstream_launcher_title">Based on Termux Launcher</string>
+    <string name="settings_upstream_launcher_summary">PickleHik3/termux-launcher on GitHub</string>
+    <string name="settings_upstream_termux_title">Based on Termux</string>
+    <string name="settings_upstream_termux_summary">termux/termux-app on GitHub</string>
 
     <!-- Donate Preference -->
     <string name="donate_preference_title">Donate</string>

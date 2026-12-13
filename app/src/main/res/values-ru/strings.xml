@@ -147,6 +147,24 @@
         <item>en</item>
     </string-array>
     <string name="about_preference_summary">Версия, сборка, исходный проект</string>
+    <string name="about_program_title">О Termux Launcher</string>
+    <string name="about_program_summary">Главный экран Android на основе терминала — приложения, виджеты и темы вокруг живой оболочки.</string>
+    <string name="about_program_details">Termux Launcher — главный экран Android на основе терминала: приложения, виджеты и темы вокруг живой оболочки.\n\nСоздан на основе Termux (termux/termux-app) и проекта Termux Launcher (PickleHik3/termux-launcher).\nЛицензия: GNU General Public License v3.\nФорк Bebebebebebeb-blip.\nВерсия %1$s (сборка %2$d)</string>
+    <string name="about_version_summary_format">Версия %1$s · сборка %2$d</string>
+    <string name="settings_check_updates_title">Проверить обновления</string>
+    <string name="settings_check_updates_summary">Узнать, доступна ли новая версия.</string>
+    <string name="settings_checking_updates_summary">Проверка обновлений…</string>
+    <string name="update_check_up_to_date_title">У вас последняя версия</string>
+    <string name="update_check_up_to_date_message">Версия %1$s — последняя доступная.</string>
+    <string name="update_check_new_version_title">Доступна новая версия</string>
+    <string name="update_check_new_version_message">Доступен релиз %1$s. У вас установлена версия %2$s.</string>
+    <string name="update_check_failed_title">Не удалось проверить обновления</string>
+    <string name="update_check_failed_message">Проверьте соединение и попробуйте ещё раз.</string>
+    <string name="update_check_open_release">Открыть страницу релиза</string>
+    <string name="settings_upstream_launcher_title">На основе Termux Launcher</string>
+    <string name="settings_upstream_launcher_summary">PickleHik3/termux-launcher на GitHub</string>
+    <string name="settings_upstream_termux_title">На основе Termux</string>
+    <string name="settings_upstream_termux_summary">termux/termux-app на GitHub</string>
     <string name="app_drawer_category_empty_body">Устанавливаемые вами приложения автоматически попадают сюда.</string>
     <string name="app_drawer_category_games">Игры</string>
     <string name="app_drawer_category_menu_entry">Категория</string>
@@ -887,7 +905,7 @@
     <string name="notif_history_keep_7">7 дней</string>
     <string name="notif_history_loading">Загрузка приложений…</string>
     <string name="notif_history_row_off_desc">%1$s, не записывается</string>
-    <string name="open_source_licenses_preference_summary">Библиотеки, исходные проекты и тексты лицензий</string>
+    <string name="open_source_licenses_preference_summary">GNU GPLv3 и другие лицензии открытого кода</string>
     <string name="palette_argument_notice">ВВЕДИТЕ ЗНАЧЕНИЕ ДЛЯ %1$s, ⏎ ДЛЯ ПРИМЕНЕНИЯ</string>
     <string name="palette_capture_needs_modifier">Добавьте Ctrl, Alt или Shift — голая клавиша будет перехватывать ввод</string>
     <string name="palette_category_app">Приложение</string>
