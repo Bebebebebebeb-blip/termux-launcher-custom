@@ -5,8 +5,13 @@ import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 
+import com.google.android.material.color.MaterialColors;
+import com.termux.R;
+import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.icon.AsyncIconBinder;
 import com.termux.app.launcher.icon.DockIconCache;
@@ -15,6 +20,7 @@ import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetHost;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetStyle;
 import com.termux.app.material.M3;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -90,6 +96,7 @@ public final class AppTileHost implements WidgetGridView.TileFactory {
             AsyncIconBinder.sharedWorker(),
             AsyncIconBinder.mainThreadExecutor(),
             () -> ColorUtils.setAlphaComponent(M3.onSurface(context), 0x1F));
+        refreshThemedIconTint();
     }
 
     /** The current style, resolved once and kept until {@link #onStyleChanged()}. */
@@ -101,12 +108,63 @@ public final class AppTileHost implements WidgetGridView.TileFactory {
         return style;
     }
 
-    /** The theme, the Look or the direction setting changed: every live tile is restyled. */
+    /**
+     * The theme, the Look or the direction setting changed: every live tile is restyled, and
+     * the icon tint re-resolves with them — the preferences reload that carries a Material You
+     * flip or a themed-icons toggle is this same door.
+     */
     public void onStyleChanged() {
         style = null;
         BuiltinWidgetStyle next = style();
         for (AppTileView view : views.values()) view.applyStyle(next);
+        refreshThemedIconTint();
     }
+
+    /**
+     * Re-resolves the rendered-icon tint for this host's own cache and hands it over. The
+     * tiles bind through a cache of their own (see the class doc), so the dock's tint refresh
+     * never reached them: on pong every Home tile kept its original artwork in Material You
+     * while the dock monochromised. The resolution is the dock's own, taken again at this seam
+     * rather than shared — keep the two in step: in Material You the mode forces the treatment
+     * on and only a shipped monochrome layer is recoloured, in the system palette's accent
+     * where one resolves and in the scheme tint otherwise; in glass the themed-icons
+     * preference decides, as shipped.
+     *
+     * <p>When the token moves the cache drops its warm renders (the raw artwork in the store
+     * did not change) and every live tile rebinds through the new treatment; tiles off screen
+     * render on their next bind as before. Called at construction — so the first bind already
+     * wears the treatment — and from {@link #onStyleChanged()}.</p>
+     */
+    public void refreshThemedIconTint() {
+        TermuxAppSharedPreferences preferences =
+            TermuxAppSharedPreferences.build(context, false);
+        boolean materialYou = MaterialYouSurface.isMaterialYou(preferences);
+        boolean tintApplies = MaterialYouSurface.iconTintApplies(
+            preferences.isAppLauncherThemedIconsEnabled(), materialYou);
+        int tint = 0;
+        boolean systemTint = false;
+        if (tintApplies) {
+            if (materialYou) {
+                tint = MaterialYouSurface.systemIconTintColor(context);
+                systemTint = tint != 0;
+            }
+            if (!systemTint) {
+                tint = MaterialColors.getColor(context,
+                    MaterialYouSurface.iconTintAttr(materialYou),
+                    ContextCompat.getColor(context, materialYou
+                        ? R.color.termux_on_surface_variant : R.color.termux_primary));
+            }
+        }
+        if (!iconCache.setThemedTint(tintApplies, tint, materialYou, systemTint)) return;
+        for (Map.Entry<Integer, LauncherWidgetRecord> live
+                : new HashMap<>(records).entrySet()) {
+            AppTileView view = views.get(live.getKey());
+            if (view != null) bind(view, live.getValue());
+        }
+    }
+
+    /** The tint token the tile cache currently renders under, for tests. */
+    @VisibleForTesting String themedTintToken() { return iconCache.themedToken(); }
 
     /** The pane is back in front: icons parked while it was away may land again. */
     public void onStart() { iconBinder.resumeAll(); }
