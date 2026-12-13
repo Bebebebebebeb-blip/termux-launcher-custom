@@ -912,3 +912,10 @@ under twenty items; past that, the oldest are re-judged first.
   back — and bending further when a pane moves; back on Clear, Mist or Tint the resting
   look is exactly as before, Docked and Floating, keyboard up and down · tablet/pong, by
   hand (warn before any screenshot).
+- 2026-12-13 · branch feat/build-next · Appearance's rendering toggle gains **HyprYou**
+  beside Liquid Glass and Material You: picking it pins the desktop recipe (flat frost at
+  85% face, grain 5, vibrancy 130, no wet edge; Corners 16, Margin 12), cards pop in from
+  60% on md3 curves, the editor sheet and overlays layer-slide at 333 ms, and floating
+  panes stand on a deeper, quarter-black shadow; Undo brings the old mode and numbers
+  back, and switching to Liquid Glass or Material You afterwards keeps their own dress ·
+  tablet/pong, by hand (warn before any screenshot).
