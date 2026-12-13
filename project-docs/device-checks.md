@@ -890,6 +890,14 @@ under twenty items; past that, the oldest are re-judged first.
   theme across drawer, dock, Widgets grid and suggestions, in both global looks.
 
 ### Morning-after Home fixes (12-13)
+- 2026-12-13 · commits "fix(wall): keep widget cards opaque in Material You", "fix(terminal):
+  one frame on a Material You float, not two" and "fix(icons): monochrome launcher icon in
+  Material You" · On the tablet in Material You over the live video: the widget cards and app
+  tiles are opaque tonal again (video only behind them, never through them); a floating pane
+  wears the wavy stroke alone (no straight rim inside it, attention glow still shows); the
+  launcher's own entry in the drawer and dock draws its glyph solid in the palette accent.
+  All three reverse cleanly in Liquid Glass · the tablet, by hand.
+
 - 2026-12-13 · commit "fix(terminal): answer TalkBack's stale palette ids with dead nodes" ·
   On pong with TalkBack on: open the command palette and type until the rows rebuild under
   the reader (shrink the result list, drop a call chip, shrink the keycap strip) — no crash,
