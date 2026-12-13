@@ -15431,7 +15431,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // re-styles in place; a recreate there closed an open Look editor and dropped a running
         // X11 display pane.
         boolean modeSwitched = ChromePolicy.applyWallpaperModePreferences(preferences, enabled);
-        requestTermuxActivityStylingOnNextResume(context, modeSwitched);
+        // Not switched, nothing may be reloaded: the lag path is enabling while the mode is
+        // already on (every wallpaper apply), where applyWallpaperModePreferences returns
+        // before touching a preference — yet this still broadcast a full styling reload on the
+        // main thread, and could leave an owed recreate for the next resume to inherit. The
+        // apply's own in-place path (refreshWallpaperPicture, the backdrop sync) already
+        // carries the new picture, and an off-screen apply is re-read on arrival the same way.
+        // A real toggle still reloads (and recreates) exactly as before; every caller that
+        // disables the mode is such a toggle, so it still switches here.
+        if (modeSwitched) requestTermuxActivityStylingOnNextResume(context, true);
     }
 
 
