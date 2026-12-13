@@ -888,3 +888,27 @@ under twenty items; past that, the oldest are re-judged first.
   theme's pack kind into the icon mode decision (system → monochrome layer, glass → tinted,
   original → off, none → today's behaviour); check on pong that each theme's icons follow the
   theme across drawer, dock, Widgets grid and suggestions, in both global looks.
+
+### Morning-after Home fixes (12-13)
+- 2026-12-13 · commit "fix(wall): let the live video show through a Material You Home page" ·
+  On pong in Material You with the live video wallpaper on Home: the playing video shows
+  through the whole Home page behind the widgets (no opaque black sheet, no frost over it),
+  the page still dresses from the flat canvas with a still wallpaper, and switching the
+  wallpaper between video and still, Material You and Liquid Glass, lands back on the right
+  dress each time · pong, by hand.
+- 2026-12-13 · commit "fix(launcher): theme the Home app tiles in Material You" · On pong in
+  Material You: the app-icon tiles on Home follow the dock's treatment — apps shipping a
+  monochrome layer draw that glyph solid in the palette accent and every other tile keeps its
+  original artwork; flipping to Liquid Glass with Themed icons off returns every tile to its
+  original artwork at once, and on returns the tinted treatment · pong, by hand.
+- 2026-12-13 · commit "feat(terminal): wavy expressive border around floating panes" · On pong
+  in Material You with free windows: a floating pane wears a round wavy stroke around its box
+  (inside the handle row, the pill and resize chevrons still on top), the pane's own clip,
+  layout and touches unchanged; resizing and moving the float keep the wave seamless at its
+  corners, a tiny float wears the plain rounded line, and Liquid Glass shows the shipped rim
+  with no wave · pong, by hand.
+- 2026-12-13 · commit "fix(terminal): answer TalkBack's stale palette ids with dead nodes" ·
+  On pong with TalkBack on: open the command palette and type until the rows rebuild under
+  the reader (shrink the result list, drop a call chip, shrink the keycap strip) — no crash,
+  nothing extra spoken, and the live rows, chips and keycaps still activate exactly as a tap
+  would · pong, by hand.
