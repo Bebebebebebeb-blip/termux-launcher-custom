@@ -213,6 +213,59 @@ public class WidgetPaneFrameBorderTest {
         }
     }
 
+    /**
+     * HyprYou carries Material You's live-video stand-down: the page keeps its glass slab
+     * while a still stands (no flat canvas, ever), and while the video plays the slab
+     * shows it through, exactly as in Material You live. Native graphics: pixels are drawn.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void hyprYouLetsTheLiveVideoShowThroughTheHomePage() {
+        Activity activity = activity();
+        TermuxAppSharedPreferences preferences =
+            TermuxAppSharedPreferences.build(activity, false);
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
+        try {
+            WidgetPaneFrame page = page(activity);
+            Bitmap poster = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
+            poster.eraseColor(0xFFFF0000);
+            page.applyStyle(new PosterStyle(poster));
+            page.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+            page.layout(0, 0, WIDTH, HEIGHT);
+            PaneGlassBackdropView glass = page.findViewById(R.id.widget_pane_glass);
+            assertEquals("still in HyprYou: the glass slab, not a canvas",
+                View.VISIBLE, glass.getVisibility());
+            assertNull("still: no opaque fill stands", page.getBackground());
+            assertEquals("still: the frosted poster stands", 0xFFFF0000, drawOver(glass));
+
+            page.setVideoPassthrough(true);
+            page.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+            page.layout(0, 0, WIDTH, HEIGHT);
+            assertEquals("live in HyprYou: the slab shows", View.VISIBLE,
+                glass.getVisibility());
+            assertNull("live: no opaque canvas over the video", page.getBackground());
+            int veiled = drawOver(glass);
+            int[] video = {42, 30, 50};
+            int[] channels = {android.graphics.Color.red(veiled),
+                android.graphics.Color.green(veiled), android.graphics.Color.blue(veiled)};
+            for (int i = 0; i < 3; i++) {
+                int expected = Math.round(video[i]
+                    * (255 - PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA) / 255f);
+                assertTrue("the video survives at the wall page's dim (channel " + i
+                    + ", expected ~" + expected + ")",
+                    Math.abs(channels[i] - expected) <= 2);
+            }
+
+            page.setVideoPassthrough(false);
+            assertEquals("the video gone, the frosted poster stands again",
+                0xFFFF0000, drawOver(glass));
+        } finally {
+            preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_GLASS);
+        }
+    }
+
     /** Draws the slab over a stand-in video frame and reads its centre pixel back. */
     private static int drawOver(PaneGlassBackdropView glass) {
         Bitmap video = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);

@@ -548,19 +548,18 @@ public abstract class AppearanceEditorPanelFitBase {
         assertEquals("to the content's end", root.getWidth() - root.getPaddingRight(),
             toggle.getRight(), 1);
         MaterialButton glass = root.findViewById(R.id.appearance_editor_rendering_glass);
-        MaterialButton materialYou =
-            root.findViewById(R.id.appearance_editor_rendering_material_you);
         MaterialButton hyprYou =
             root.findViewById(R.id.appearance_editor_rendering_hypr_you);
+        assertEquals("exactly two rendering segments",
+            2, ((ViewGroup) toggle).getChildCount());
         assertEquals(View.VISIBLE, glass.getVisibility());
-        assertEquals(View.VISIBLE, materialYou.getVisibility());
         assertEquals(View.VISIBLE, hyprYou.getVisibility());
-        assertEquals("equal segments", glass.getWidth(), materialYou.getWidth(), 1);
+        assertTrue("Liquid Glass first, HyprYou second",
+            glass.getRight() <= hyprYou.getLeft() + 1);
         assertEquals("equal segments", glass.getWidth(), hyprYou.getWidth(), 1);
         assertTrue("48dp targets", glass.getHeight() >= Math.round(48 * density));
-        assertTrue("48dp targets", materialYou.getHeight() >= Math.round(48 * density));
         assertTrue("48dp targets", hyprYou.getHeight() >= Math.round(48 * density));
-        for (MaterialButton segment : new MaterialButton[] {glass, materialYou, hyprYou}) {
+        for (MaterialButton segment : new MaterialButton[] {glass, hyprYou}) {
             assertEquals(segment.getText() + " is one line", 1, segment.getMaxLines());
             Layout layout = segment.getLayout();
             assertNotNull(segment.getText() + " has a layout", layout);
@@ -617,8 +616,10 @@ public abstract class AppearanceEditorPanelFitBase {
             @Override public void onRetroEffect(String id) {
             }
         });
-        mPanel.setRenderingMode(AppearanceEditorPanel.RENDERING_MATERIAL_YOU);
-        assertTrue("the toggle shows Material You", mPanel.isRenderingMaterialYou());
+        assertEquals("0 selects Liquid Glass", 0, AppearanceEditorPanel.RENDERING_GLASS);
+        assertEquals("1 selects HyprYou", 1, AppearanceEditorPanel.RENDERING_HYPR_YOU);
+        mPanel.setRenderingMode(AppearanceEditorPanel.RENDERING_HYPR_YOU);
+        assertTrue("the toggle shows HyprYou", mPanel.isRenderingHyprYou());
         assertEquals("a restatement is not the user's tap", 0, reported.size());
 
         View root = mPanel.view();
@@ -627,8 +628,8 @@ public abstract class AppearanceEditorPanelFitBase {
             .check(R.id.appearance_editor_rendering_glass);
         assertEquals(java.util.Collections.singletonList(
             AppearanceEditorPanel.RENDERING_GLASS), reported);
-        assertFalse("the toggle shows Liquid glass", mPanel.isRenderingMaterialYou());
-        assertFalse("and not HyprYou either", mPanel.isRenderingHyprYou());
+        assertFalse("the toggle shows Liquid glass, not HyprYou",
+            mPanel.isRenderingHyprYou());
 
         mPanel.setRenderingMode(AppearanceEditorPanel.RENDERING_HYPR_YOU);
         assertTrue("the toggle shows HyprYou", mPanel.isRenderingHyprYou());

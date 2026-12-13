@@ -25,7 +25,8 @@ import org.robolectric.annotation.Config;
  * The Home tiles bind through a cache of their own, apart from the dock's — so the dock's
  * themed-tint refresh never reached them, and on pong the tiles kept their original artwork
  * in Material You while the dock monochromised. The host re-resolves the same treatment at
- * its own seam: the mode forces it on in Material You, the preference decides in glass, and
+ * its own seam: the mode forces it on in Material You and HyprYou, the preference decides in
+ * glass, and
  * the cache token names the treatment so a flip drops the warm renders.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -68,6 +69,22 @@ public class AppTileHostThemedTintTest {
         preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
         host.onStyleChanged();
         assertTrue("Material You tokens the tiles like the dock's: " + host.themedTintToken(),
+            host.themedTintToken().startsWith("themed-my"));
+
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_GLASS);
+        host.onStyleChanged();
+        assertEquals("back in glass with the preference off, no treatment", "",
+            host.themedTintToken());
+    }
+
+    @Test
+    public void hyprYouForcesTheTintOnTheTilesCache() {
+        AppTileHost host = host();
+        assertEquals("glass with the preference off: no treatment", "", host.themedTintToken());
+
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
+        host.onStyleChanged();
+        assertTrue("HyprYou tokens the tiles like the dock's: " + host.themedTintToken(),
             host.themedTintToken().startsWith("themed-my"));
 
         preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_GLASS);
