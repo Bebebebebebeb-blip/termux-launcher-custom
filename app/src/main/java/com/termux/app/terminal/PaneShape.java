@@ -79,4 +79,31 @@ public final class PaneShape {
     public static int topInsetPx(int sideInsetPx, int headroomPx) {
         return Math.max(0, sideInsetPx - Math.max(0, headroomPx));
     }
+
+    // --- expressive wavy border (Material You floating panes) ---------------------------
+
+    /**
+     * The wavelength to actually draw a wavy border with: the perimeter divided into a whole
+     * number of waves nearest the requested wavelength, so the wave closes seamlessly where
+     * it started instead of meeting itself at a different phase.
+     *
+     * @return the fitted wavelength, or 0 for a perimeter or request that cannot wave.
+     */
+    public static float wavyWavelengthPx(float perimeterPx, float requestedPx) {
+        if (perimeterPx <= 0f || requestedPx <= 0f)
+            return 0f;
+        int waves = Math.max(1, Math.round(perimeterPx / requestedPx));
+        return perimeterPx / waves;
+    }
+
+    /**
+     * How far a wavy border stands off its straight edge at {@code arcLengthPx} along the
+     * perimeter: a sine swing reaching the amplitude a quarter-wave along, crossing zero at
+     * the seam and every half-wave. Pure, so the swing can be asserted without a canvas.
+     */
+    public static float wavyOffsetPx(float arcLengthPx, float wavelengthPx, float amplitudePx) {
+        if (wavelengthPx <= 0f || amplitudePx == 0f)
+            return 0f;
+        return amplitudePx * (float) Math.sin(2d * Math.PI * arcLengthPx / wavelengthPx);
+    }
 }

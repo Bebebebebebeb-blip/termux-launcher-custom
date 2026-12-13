@@ -10,6 +10,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Bundle;
@@ -45,8 +46,10 @@ import com.termux.app.chrome.CornerTabGeometry;
 import com.termux.app.chrome.CornerTabGlyphs;
 import com.termux.app.chrome.CornerZones;
 import com.termux.app.chrome.GlassAnchor;
+import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.wall.PaneControlsView;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TextStyle;
@@ -4091,6 +4094,12 @@ public class TerminalPaneController {
             mSurfaceStyle.paneGlassCornerRadiusPx(), density);
     }
 
+    /** Material You is a rendering mode, not a surface style: read it where the chrome asks. */
+    private boolean materialYouMode() {
+        return MaterialYouSurface.isMaterialYou(
+            TermuxAppSharedPreferences.build(mHostView.getContext(), false));
+    }
+
     private boolean paneGlassActive() {
         return PaneGlass.isActive(mSurfaceStyle);
     }
@@ -4240,6 +4249,11 @@ public class TerminalPaneController {
             backdrop.setDesktopBehindPassthrough(mDesktopBehindPassthrough);
             backdrop.setPaneDimAlpha(mPaneDimAlpha);
         }
+        // The floating panes wear their expressive wavy border only in Material You; the
+        // dress is where the mode is re-read, so a look flip reaches the floats here.
+        boolean expressiveBorder = materialYouMode();
+        for (FloatingPaneContainer container : mFloatContainers.values())
+            container.refreshWavyBorder(expressiveBorder, radiusPx);
         // A dress can show or hide a slab without laying it out, which moves a hole as surely
         // as a resize does; the host re-dresses the backdrop's dim-only layer to match.
         if (mLiveVideoPassthrough) mHost.onLiveVideoPaneLayoutChanged();
@@ -6015,6 +6029,13 @@ public class TerminalPaneController {
         private final Paint mChromePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         /** Scratch for the pill grip and its glyphs, redrawn on every frame a float is on screen. */
         private final RectF mChromeScratch = new RectF();
+        /** Cached wavy border path for the current box; rebuilt only when the box moves. */
+        private final Path mWavyBorderPath = new Path();
+        private boolean mWavyBorder;
+        private float mWavyBorderRadiusPx;
+        private int mWavyBorderWidth = -1;
+        private int mWavyBorderHeight = -1;
+        private float mWavyBorderRadiusKey = Float.NaN;
         private final Runnable mCollapsePill = this::collapsePill;
         private final CornerBracket mBracket = new CornerBracket();
         private int mDragMode = DRAG_NONE;
@@ -6029,6 +6050,8 @@ public class TerminalPaneController {
         FloatingPaneContainer(@NonNull Leaf leaf) {
             super(mHostView.getContext());
             mLeaf = leaf;
+            mWavyBorder = materialYouMode();
+            mWavyBorderRadiusPx = paneRadiusPx();
             setElevation(dp(FLOAT_ELEVATION_DP));
             // The container itself stays transparent so the handle row shows only the pill;
             // the surface color lives on a wrapper rather than the shared pane frame, which
@@ -6247,6 +6270,152 @@ public class TerminalPaneController {
             invalidate();
         }
 
+        /** Material You flipped (or the pane radius moved): the border follows on next draw. */
+        void refreshWavyBorder(boolean enabled, float radiusPx) {
+            if (enabled == mWavyBorder && radiusPx == mWavyBorderRadiusPx) return;
+            mWavyBorder = enabled;
+            mWavyBorderRadiusPx = radiusPx;
+            mWavyBorderWidth = -1;
+            invalidate();
+        }
+
+        /**
+         * The expressive border of Material You: a wavy stroke drawn around the pane's own
+         * box, inside the handle row at the top. It is only a stroke — the pane keeps its
+         * rectangular clip and layout untouched, so no cell or touch is ever cut by the wave.
+         * The path is rebuilt only when the box or the radius moves; a float at rest draws
+         * the cached path alone.
+         */
+        private void drawWavyBorder(Canvas canvas, int color, int alpha) {
+            final float top = dp(FLOAT_HANDLE_DP);
+            final float width = getWidth();
+            final float height = getHeight();
+            mChromePaint.setStyle(Paint.Style.STROKE);
+            mChromePaint.setStrokeWidth(dp(1.5f));
+            mChromePaint.setStrokeCap(Paint.Cap.ROUND);
+            mChromePaint.setStrokeJoin(Paint.Join.ROUND);
+            mChromePaint.setColor(ColorUtils.setAlphaComponent(color, alpha));
+            if (width < dp(48f) || height - top < dp(48f)) {
+                // Too small to wave: the plain rounded line, always a border.
+                float inset = dp(1f);
+                mChromeScratch.set(inset, top + inset, width - inset, height - inset);
+                float r = Math.min(mWavyBorderRadiusPx, Math.min(width, height - top) / 2f);
+                canvas.drawRoundRect(mChromeScratch, r, r, mChromePaint);
+                mChromePaint.setStrokeJoin(Paint.Join.MITER);
+                return;
+            }
+            if (mWavyBorderWidth != (int) width || mWavyBorderHeight != (int) height
+                    || mWavyBorderRadiusKey != mWavyBorderRadiusPx) {
+                rebuildWavyBorderPath(width, height, top);
+                mWavyBorderWidth = (int) width;
+                mWavyBorderHeight = (int) height;
+                mWavyBorderRadiusKey = mWavyBorderRadiusPx;
+            }
+            canvas.drawPath(mWavyBorderPath, mChromePaint);
+            mChromePaint.setStrokeJoin(Paint.Join.MITER);
+        }
+
+        /**
+         * Walks the rounded box once, swinging each point off its edge by the sine of its
+         * arc length — the pure swing in {@link PaneShape}, the walk here where the view is.
+         * Straight edges and corner arcs share one arc-length clock, so the wave runs
+         * unbroken around the corners and closes on its starting phase.
+         */
+        private void rebuildWavyBorderPath(float width, float height, float top) {
+            final float amplitude = dp(2.5f);
+            final float inset = amplitude + dp(1.5f) + 1f;
+            final float l = inset;
+            final float t = top + inset;
+            final float r = width - inset;
+            final float b = height - inset;
+            final float rad = Math.max(0f, Math.min(mWavyBorderRadiusPx,
+                Math.min(r - l, b - t) / 2f));
+            final float straightW = Math.max(0f, (r - l) - 2f * rad);
+            final float straightH = Math.max(0f, (b - t) - 2f * rad);
+            final float arc = (float) (Math.PI / 2d) * rad;
+            final float perimeter = 2f * (straightW + straightH) + 4f * arc;
+            final float wavelength = PaneShape.wavyWavelengthPx(perimeter, dp(28f));
+            final float step = wavelength > 0f ? wavelength / 6f : dp(4f);
+            final float quarter = (float) (Math.PI / 2d);
+            mWavyBorderPath.reset();
+            float s = 0f;
+            boolean first = true;
+            for (int seg = 0; seg < 8; seg++) {
+                final float len;
+                switch (seg) {
+                    case 0:
+                    case 4:
+                        len = straightW;
+                        break;
+                    case 2:
+                    case 6:
+                        len = straightH;
+                        break;
+                    default:
+                        len = arc;
+                        break;
+                }
+                int steps = Math.max(1, (int) Math.ceil(len / step));
+                for (int i = 0; i < steps; i++) {
+                    float tt = i / (float) steps;
+                    float offset = PaneShape.wavyOffsetPx(s + len * tt, wavelength, amplitude);
+                    float bx = 0f, by = 0f, nx = 0f, ny = 0f;
+                    switch (seg) {
+                        case 0:
+                            bx = l + rad + tt * straightW; by = t; nx = 0f; ny = -1f;
+                            break;
+                        case 1: {
+                            float a = -quarter + tt * quarter;
+                            float ca = (float) Math.cos(a);
+                            float sa = (float) Math.sin(a);
+                            bx = r - rad + rad * ca; by = t + rad + rad * sa; nx = ca; ny = sa;
+                            break;
+                        }
+                        case 2:
+                            bx = r; by = t + rad + tt * straightH; nx = 1f; ny = 0f;
+                            break;
+                        case 3: {
+                            float a = tt * quarter;
+                            float ca = (float) Math.cos(a);
+                            float sa = (float) Math.sin(a);
+                            bx = r - rad + rad * ca; by = b - rad + rad * sa; nx = ca; ny = sa;
+                            break;
+                        }
+                        case 4:
+                            bx = r - rad - tt * straightW; by = b; nx = 0f; ny = 1f;
+                            break;
+                        case 5: {
+                            float a = quarter + tt * quarter;
+                            float ca = (float) Math.cos(a);
+                            float sa = (float) Math.sin(a);
+                            bx = l + rad + rad * ca; by = b - rad + rad * sa; nx = ca; ny = sa;
+                            break;
+                        }
+                        case 6:
+                            bx = l; by = b - rad - tt * straightH; nx = -1f; ny = 0f;
+                            break;
+                        default: {
+                            float a = (float) Math.PI + tt * quarter;
+                            float ca = (float) Math.cos(a);
+                            float sa = (float) Math.sin(a);
+                            bx = l + rad + rad * ca; by = t + rad + rad * sa; nx = ca; ny = sa;
+                            break;
+                        }
+                    }
+                    float x = bx + nx * offset;
+                    float y = by + ny * offset;
+                    if (first) {
+                        mWavyBorderPath.moveTo(x, y);
+                        first = false;
+                    } else {
+                        mWavyBorderPath.lineTo(x, y);
+                    }
+                }
+                s += len;
+            }
+            mWavyBorderPath.close();
+        }
+
         /** The grid's pause for the resize drag under way: resized at each pause and the lift. */
         private final PausedDragHold mResizeDrag = new PausedDragHold();
 
@@ -6347,6 +6516,9 @@ public class TerminalPaneController {
             mChromePaint.setStrokeWidth(dp(1.5f));
             mChromePaint.setStrokeCap(Paint.Cap.ROUND);
             mChromePaint.setColor(ColorUtils.setAlphaComponent(primary, chromeAlpha));
+            // The expressive wavy border sits inside the resize chevrons, so the grip a
+            // resize drag starts from stays the topmost mark at the corner.
+            if (mWavyBorder) drawWavyBorder(canvas, primary, chromeAlpha);
             float right = getWidth() - dp(4);
             float bottom = getHeight() - dp(4);
             canvas.drawLine(right - dp(10), bottom, right, bottom - dp(10), mChromePaint);

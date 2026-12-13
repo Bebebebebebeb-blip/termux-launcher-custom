@@ -127,4 +127,29 @@ public class PaneShapeTest {
             previous = radius;
         }
     }
+
+    @Test
+    public void wavyWavelengthFitsWholeWavesToThePerimeter() {
+        // 1000px at a 28px request: 36 whole waves, so the border closes on its own phase.
+        assertEquals(1000f / 36f, PaneShape.wavyWavelengthPx(1000f, 28f), EPS);
+        // A request wider than the perimeter still waves once, never zero times.
+        assertEquals(100f, PaneShape.wavyWavelengthPx(100f, 280f), EPS);
+        assertEquals(0f, PaneShape.wavyWavelengthPx(0f, 28f), EPS);
+        assertEquals(0f, PaneShape.wavyWavelengthPx(100f, 0f), EPS);
+        assertEquals(0f, PaneShape.wavyWavelengthPx(-100f, 28f), EPS);
+    }
+
+    @Test
+    public void wavyOffsetSwingsFromZeroToTheAmplitudeAndBack() {
+        float wavelength = 100f;
+        float amplitude = 5f;
+        assertEquals(0f, PaneShape.wavyOffsetPx(0f, wavelength, amplitude), EPS);
+        assertEquals(amplitude, PaneShape.wavyOffsetPx(25f, wavelength, amplitude), EPS);
+        assertEquals(0f, PaneShape.wavyOffsetPx(50f, wavelength, amplitude), EPS);
+        assertEquals(-amplitude, PaneShape.wavyOffsetPx(75f, wavelength, amplitude), EPS);
+        assertEquals(0f, PaneShape.wavyOffsetPx(100f, wavelength, amplitude), EPS);
+        // No wavelength or no amplitude, no wave: the straight edge stands.
+        assertEquals(0f, PaneShape.wavyOffsetPx(25f, 0f, amplitude), EPS);
+        assertEquals(0f, PaneShape.wavyOffsetPx(25f, wavelength, 0f), EPS);
+    }
 }
