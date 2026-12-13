@@ -21,6 +21,8 @@ import androidx.core.graphics.ColorUtils;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
+import com.termux.app.chrome.HyprYouSurface;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.HashSet;
 import java.util.Iterator;
@@ -216,6 +218,13 @@ public final class BackgroundProcessStackView extends LinearLayout {
 
     private GradientDrawable chipBackground() {
         GradientDrawable chip = new GradientDrawable();
+        if (HyprYouSurface.isHyprYou(
+            TermuxAppSharedPreferences.build(getContext(), false))) {
+            // A bar applet row: flat opaque surfaceContainer, borderless, fully round.
+            chip.setColor(mSurface);
+            chip.setCornerRadius(dp(15));
+            return chip;
+        }
         chip.setColor(ColorUtils.setAlphaComponent(mSurface, SURFACE_ALPHA));
         chip.setStroke(Math.max(1, dp(1)), ColorUtils.setAlphaComponent(mOutline, OUTLINE_ALPHA));
         chip.setCornerRadius(dp(15));

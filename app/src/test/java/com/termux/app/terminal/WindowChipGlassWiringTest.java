@@ -27,8 +27,10 @@ import com.termux.app.chrome.ChromeSpec;
 import com.termux.app.chrome.GlassBackdropCache;
 import com.termux.app.chrome.OnGlass;
 import com.termux.app.chrome.WallpaperBlurCache;
+import com.termux.app.material.M3;
 import com.termux.app.statusbar.StatusBarWindowColumn;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -67,6 +69,41 @@ public class WindowChipGlassWiringTest {
     }
 
     // ------------------------------------------------------------------ the row
+
+    /**
+     * HyprYou dresses the row as its workspaces: one surfaceContainer pill container, the
+     * selected pill secondaryContainer under its on-colour, the rest onSurface over the
+     * container, every pill fully round and every label semibold — no watermark behind either.
+     */
+    @Test
+    public void inHyprYouTheRowPillsAreTheWorkspaces() {
+        TermuxAppSharedPreferences preferences =
+            TermuxAppSharedPreferences.build(context, false);
+        assertNotNull(preferences);
+        preferences.setSurfaceRenderingMode(
+            TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
+        try {
+            TerminalWindowBar bar = new TerminalWindowBar(context, null);
+            bar.setWindows(Arrays.asList(new WindowItemFixture().item("herdr"),
+                new WindowItemFixture().item("zbook")), 1);
+            LinearLayout tabs = (LinearLayout) bar.getChildAt(0);
+            GradientDrawable container = (GradientDrawable) tabs.getBackground();
+            assertNotNull("the workspaces container dresses the strip", container);
+            assertEquals(M3.surfaceContainer(context), container.getColor().getDefaultColor());
+            assertEquals(M3.onSurface(context),
+                ((TextView) tabs.getChildAt(0)).getCurrentTextColor());
+            assertEquals(M3.onSecondaryContainer(context),
+                ((TextView) tabs.getChildAt(1)).getCurrentTextColor());
+            float density = context.getResources().getDisplayMetrics().density;
+            assertEquals(24f * density, bar.chipWatermarkAt(0).cornerRadiusPx(), 0.01f);
+            assertEquals("workspace labels are semibold in every state",
+                android.graphics.Typeface.BOLD,
+                ((TextView) tabs.getChildAt(0)).getTypeface().getStyle());
+        } finally {
+            preferences.setSurfaceRenderingMode(
+                TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_GLASS);
+        }
+    }
 
     @Test
     public void withNoChromeTheBarKeepsTheAuthoredPalette() {

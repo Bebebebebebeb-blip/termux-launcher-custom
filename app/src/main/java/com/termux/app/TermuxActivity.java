@@ -95,6 +95,7 @@ import com.termux.app.chrome.GlassInk;
 import com.termux.app.chrome.KeyboardMaterialPolicy;
 import com.termux.app.chrome.LiveWallpaperFiles;
 import com.termux.app.chrome.LiveWallpaperView;
+import com.termux.app.chrome.HyprYouSurface;
 import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.chrome.OnGlass;
 import com.termux.app.chrome.SurfaceDirtyLedger;
@@ -23219,8 +23220,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 == com.termux.app.chrome.ChromeEdgeRule.TopLead.WINDOW_BAR;
             int barStroke = capsuleStatusBar ? com.termux.app.chrome.ChromeEdgeRule.ALL
                 : chromeRimEdges(com.termux.app.place.ChromeShape.PieceId.STATUS);
-            background.setBackground(onPlank ? null
-                : joinsDock
+            // HyprYou's bar is one flat MD3 fill on every path: joining the dock or standing
+            // on its plank must not hand the strip back to the dock's frosted glass, so in
+            // this mode the bar surface wins over both detours.
+            boolean hyprYouBar = HyprYouSurface.isHyprYou(mPreferences);
+            background.setBackground(onPlank && !hyprYouBar ? null
+                : joinsDock && !hyprYouBar
                     ? mChrome.glass().dockSurface(opacity, 0f, 1f, false,
                         mChrome.glass().statusTintStrength())
                     : mChrome.glass().statusBarSurface(opacity,

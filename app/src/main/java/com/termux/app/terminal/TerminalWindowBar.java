@@ -9,6 +9,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.drawable.GradientDrawable;
 import android.os.SystemClock;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -36,8 +37,11 @@ import androidx.core.widget.ImageViewCompat;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
+import com.termux.app.chrome.HyprYouSurface;
+import com.termux.app.material.M3;
 import com.termux.app.statusbar.WindowActivityRing;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalRenderer;
 
@@ -980,15 +984,44 @@ public final class TerminalWindowBar extends HorizontalScrollView {
      * are reused across a refresh, and a new background on every state change would cost a layout
      * pass each time.
      */
+    /** HyprYou is a rendering mode, not a surface style: read it where the pills are dressed. */
+    private boolean hyprYouMode() {
+        return HyprYouSurface.isHyprYou(
+            TermuxAppSharedPreferences.build(getContext(), false));
+    }
+
+    /**
+     * The pills' corner in this mode: fully round. The bar's own radius knob still dresses the
+     * other modes; HyprYou's workspace buttons are circles (1rem radius on a ≥1.625rem button) and
+     * its container is a pill, so the chip radius is clamped to half the chip either way.
+     */
+    private float chipRadiusPx() {
+        return hyprYouMode() ? dpF(24f) : mStatusBarRadiusPx;
+    }
+
+    /** Workspace labels are semibold in every state (600); other modes keep selected-bold. */
+    private Typeface tabTypeface(boolean selected) {
+        return Typeface.create(mTerminalTypeface,
+            hyprYouMode() || selected ? Typeface.BOLD : Typeface.NORMAL);
+    }
+
     private void applyChipWatermark(@NonNull TextView tab, @NonNull WindowItem item,
                                     float selection) {
         ChipWatermarkDrawable chip = watermarkOf(tab);
-        chip.setSurface(mStatusBarRadiusPx, dp(ChipWatermarkGeometry.OUTLINE_WIDTH_DP),
+        chip.setSurface(chipRadiusPx(), dp(ChipWatermarkGeometry.OUTLINE_WIDTH_DP),
             mUnselectedFillColor, mUnselectedStrokeColor);
         chip.setRtl(getLayoutDirection() == LAYOUT_DIRECTION_RTL);
-        String glyph = glyphOf(item.label);
-        chip.setGlyph(glyph, glyph == null ? null : watermarkFace(glyph));
-        chip.setIcon(item.icon);
+        if (hyprYouMode()) {
+            // HyprYou's workspace buttons carry their number and nothing behind it: no process
+            // watermark glyph and no app-icon silhouette in this mode. The mark and the working
+            // ring still draw — they are news about the window, not decoration.
+            chip.setGlyph(null, null);
+            chip.setIcon(null);
+        } else {
+            String glyph = glyphOf(item.label);
+            chip.setGlyph(glyph, glyph == null ? null : watermarkFace(glyph));
+            chip.setIcon(item.icon);
+        }
         chip.setGlyphColor(mGlyphColor);
         chip.setSelection(selection);
         applyTitleHalo(tab, selection);
@@ -1252,7 +1285,7 @@ public final class TerminalWindowBar extends HorizontalScrollView {
         tab.setTag(R.id.terminal_window_tab_state, item);
         tab.setTextColor(selected ? mSelectedTextColor : mUnselectedTextColor);
         tab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-        tab.setTypeface(mTerminalTypeface, selected ? Typeface.BOLD : Typeface.NORMAL);
+        tab.setTypeface(tabTypeface(selected));
         // Never narrower than the watermark behind it: a window whose whole label is its process
         // icon has no title left to size the chip, and a sliver of a glyph reads as damage.
         tab.setMinWidth(dp(ChipWatermarkGeometry.GLYPH_SIZE_DP)
@@ -1430,7 +1463,7 @@ public final class TerminalWindowBar extends HorizontalScrollView {
             boolean selected = i == mSelectedIndex;
             tab.setSelected(selected);
             tab.setTextColor(selected ? mSelectedTextColor : mUnselectedTextColor);
-            tab.setTypeface(mTerminalTypeface, selected ? Typeface.BOLD : Typeface.NORMAL);
+            tab.setTypeface(tabTypeface(selected));
             applyTitleHalo(tab, selected ? 1f : 0f);
             ChipWatermarkDrawable chip = chipWatermarkAt(i);
             if (chip != null) chip.setSelection(selected ? 1f : 0f);
@@ -1458,7 +1491,7 @@ public final class TerminalWindowBar extends HorizontalScrollView {
                 if (chip != null) chip.setSelection(progress);
             } else {
                 tab.setTextColor(mUnselectedTextColor);
-                tab.setTypeface(mTerminalTypeface, Typeface.NORMAL);
+                tab.setTypeface(tabTypeface(false));
                 applyTitleHalo(tab, 0f);
                 if (chip != null) chip.setSelection(0f);
             }
@@ -1709,8 +1742,31 @@ public final class TerminalWindowBar extends HorizontalScrollView {
             mDoneColor = WindowChipInk.towardPolarity(glass.band, mDoneColor, pale,
                 com.termux.app.chrome.OnGlass.TARGET_LARGE_TEXT);
         }
+        if (hyprYouMode()) {
+            // HyprYou's workspaces, as one container: a surfaceContainer pill holds round
+            // buttons — the active one filled secondaryContainer under its on-colour, the
+            // rest transparent under onSurface, no strokes anywhere (busy/asking windows
+            // still edge themselves through the chip's mark, as on the column). The marks
+            // above keep their measured toning against the flat bar.
+            int container = M3.surfaceContainer(context);
+            mSelectedTextColor = M3.onSecondaryContainer(context);
+            mUnselectedTextColor = M3.onSurface(context);
+            mUnselectedFillColor = Color.TRANSPARENT;
+            mUnselectedStrokeColor = Color.TRANSPARENT;
+            mSelectedFillColor = M3.secondaryContainer(context);
+            mSelectedStrokeColor = Color.TRANSPARENT;
+            mGlyphColor = M3.onSurfaceVariant(context);
+            mUnselectedHaloColor = container;
+            mSelectedHaloColor = mSelectedFillColor;
+            GradientDrawable workspaces = new GradientDrawable();
+            workspaces.setColor(container);
+            workspaces.setCornerRadius(chipRadiusPx());
+            mTabs.setBackground(workspaces);
+        } else if (mTabs.getBackground() != null) {
+            mTabs.setBackground(null);
+        }
         mTabs.setHighlightStyle(mSelectedFillColor, mSelectedStrokeColor,
-            mStatusBarRadiusPx, dp(1));
+            chipRadiusPx(), dp(1));
         applyChipWatermarks();
     }
 

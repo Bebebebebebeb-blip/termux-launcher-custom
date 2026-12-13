@@ -204,12 +204,20 @@ public final class SessionsIndicatorView extends LinearLayout {
         // HyprYou bar: the applet pill is flat MD3 — surfaceContainer under an onSurface
         // label, no rim — the fill the desktop's modules-left applets wear on the bar.
         if (hyprYouMode()) {
+            // A bar applet, whole: pill radius (1.825rem on the desktop, clamped to the chip's
+            // half-height here) and its 0.625rem horizontal padding, flat surfaceContainer.
             GradientDrawable chip = new GradientDrawable();
-            chip.setCornerRadius(mStatusBarRadiusPx);
+            chip.setCornerRadius(dp(24));
             chip.setColor(M3.surfaceContainer(getContext()));
             setBackground(chip);
+            if (getPaddingStart() != dp(10) || getPaddingEnd() != dp(10)) {
+                setPaddingRelative(dp(10), getPaddingTop(), dp(10), getPaddingBottom());
+            }
             mLabel.setTextColor(M3.onSurface(getContext()));
             return;
+        }
+        if (getPaddingStart() == dp(10) && getPaddingEnd() == dp(10)) {
+            setPaddingRelative(dp(3), getPaddingTop(), dp(3), getPaddingBottom());
         }
         Context context = getContext();
         int primary = MaterialColors.getColor(context, com.termux.shared.R.attr.termuxColorPrimary,

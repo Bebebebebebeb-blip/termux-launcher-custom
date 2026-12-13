@@ -106,6 +106,29 @@ public final class HyprYouSurface {
     /** layers at speed 2, the slowest HyprYou animation; recorded for the mapping. */
     public static final long LAYERS_MS = 500L;
 
+    // The top bar's own geometry (hypryou-assets/scss/_bar.scss, rem at a 16px root), recorded
+    // so the slots that dress themselves in this mode read one set of numbers: the bar is 46dp
+    // tall (6dp module padding over 34dp pills), its modules stand 12dp from the screen edges
+    // and ~5dp apart, applet pills are 29dp-radius with 10dp of side padding, and a workspace
+    // button is a 26dp circle inside a 4dp-padded container (radius 2rem). The clock is 16sp at
+    // weight 500; workspace numerals 16sp at 600.
+    /** {@code window.bar} total height: 0.375rem module padding over the 1.825rem pills + gaps. */
+    public static final int BAR_HEIGHT_DP = 46;
+    /** {@code .bar-applet} border-radius and min-height, 1.825rem. */
+    public static final int APPLET_RADIUS_DP = 29;
+    /** {@code .bar-applet} horizontal padding, 0.625rem. */
+    public static final int APPLET_PADDING_X_DP = 10;
+    /** {@code .modules-*} side margin, 0.75rem. */
+    public static final int MODULE_MARGIN_DP = 12;
+    /** {@code .modules-* > *} side margin, 0.313rem. */
+    public static final int MODULE_GAP_DP = 5;
+    /** {@code .workspaces} padding, 0.25rem. */
+    public static final int WORKSPACE_CONTAINER_PADDING_DP = 4;
+    /** {@code .workspace} min size, 1.625rem. */
+    public static final int WORKSPACE_BUTTON_DP = 26;
+    /** {@code .workspace} side margin (except last), 0.188rem. */
+    public static final int WORKSPACE_GAP_DP = 3;
+
     /** {@code md3_standard} (0.2, 0, 0, 1): reversible travel, as on the desktop's curve list. */
     public static final float[] MD3_STANDARD = {0.2f, 0f, 0f, 1f};
 

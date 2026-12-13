@@ -27,7 +27,9 @@ import androidx.core.graphics.ColorUtils;
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.chrome.GlassTokens;
+import com.termux.app.chrome.HyprYouSurface;
 import com.termux.app.statusbar.TopPaneClockForm;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 import java.util.Calendar;
@@ -203,6 +205,8 @@ public final class TerminalClockWidget extends View {
     private int mFlipClipShadow;
     private boolean mDarkFlipStock;
     private boolean mColorsResolved;
+    /** HyprYou mode as last resolved; {@link #clockFace()} reads it on the measure/draw path. */
+    private boolean mHyprYouMode;
     private int mColorSignature;
 
     /** Largest scale the fit mode grows the FULL face to. */
@@ -351,8 +355,25 @@ public final class TerminalClockWidget extends View {
         invalidate();
     }
 
+    /**
+     * The face the mono/grid faces draw with: the platform monospace normally, and in HyprYou
+     * mode the medium sans — HyprYou's clock is 1rem/500 sans, and a monospace read is the one
+     * thing about this widget that cannot be mistaken for it. Measure and draw ask for the same
+     * face through here, so the widths always agree with the ink.
+     */
+    @NonNull
+    private Typeface clockFace() {
+        return mHyprYouMode ? mediumTypeface() : Typeface.MONOSPACE;
+    }
+
     /** Every face paints out of these roles, so a wallpaper or scheme change re-tints the whole grid. */
     void refreshColors(@NonNull Context context) {
+        boolean hyprYou = HyprYouSurface.isHyprYou(
+            TermuxAppSharedPreferences.build(context, false));
+        if (hyprYou != mHyprYouMode) {
+            mHyprYouMode = hyprYou;
+            requestLayout();
+        }
         mOnSurface = MaterialColors.getColor(context,
             com.termux.shared.R.attr.termuxColorOnSurface,
             ContextCompat.getColor(context, R.color.termux_on_surface));
@@ -494,12 +515,12 @@ public final class TerminalClockWidget extends View {
         float timeRow = fullTimeRowWidth();
         if (TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_TAPE.equals(mStyle)) {
             // The tape folds its date onto the time row instead of using the date row below.
-            timeRow += dp(10f) + spacedTextWidth(mSnapshot.date, Typeface.MONOSPACE, 9f, .2f);
+            timeRow += dp(10f) + spacedTextWidth(mSnapshot.date, clockFace(), 9f, .2f);
         }
         float dateRow;
         switch (mStyle) {
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LCD:
-                dateRow = spacedTextWidth(mSnapshot.date, Typeface.MONOSPACE, 9.5f, .2f);
+                dateRow = spacedTextWidth(mSnapshot.date, clockFace(), 9.5f, .2f);
                 break;
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_MINIMAL:
                 dateRow = spacedTextWidth(mSnapshot.date, Typeface.DEFAULT, 9.5f, .22f);
@@ -508,7 +529,7 @@ public final class TerminalClockWidget extends View {
                 dateRow = dotTextWidth(mSnapshot.date, dp(1.3f));
                 break;
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_TAPE:
-                dateRow = spacedTextWidth(trackLabelText(), Typeface.MONOSPACE, 6f, .2f);
+                dateRow = spacedTextWidth(trackLabelText(), clockFace(), 6f, .2f);
                 break;
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_SLAB:
                 dateRow = spacedTextWidth(mSnapshot.date, Typeface.DEFAULT_BOLD, 8.5f, .26f);
@@ -527,15 +548,15 @@ public final class TerminalClockWidget extends View {
         switch (mStyle) {
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LCD:
                 return dp(94f) + dp(6f)
-                    + stackedMetaWidth(12f, Typeface.MONOSPACE);
+                    + stackedMetaWidth(12f, clockFace());
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_MINIMAL:
                 return fadingTimeWidth(thinTypeface(), 38f, -.02f) + dp(6f)
                     + stackedMetaWidth(15f, lightTypeface());
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LED:
                 return dotTextWidth(timeText(), dp(3.4f)) + dp(7f) + ledMetaWidth(26f, 1.6f);
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_TAPE:
-                return fadingTimeWidth(Typeface.MONOSPACE, 28f, -.02f) + dp(5f)
-                    + stackedMetaWidth(11f, Typeface.MONOSPACE);
+                return fadingTimeWidth(clockFace(), 28f, -.02f) + dp(5f)
+                    + stackedMetaWidth(11f, clockFace());
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_SLAB:
                 return fadingTimeWidth(Typeface.DEFAULT_BOLD, 39f, -.045f) + dp(6f)
                     + stackedMetaWidth(11f, mediumTypeface());
@@ -549,7 +570,7 @@ public final class TerminalClockWidget extends View {
         switch (mStyle) {
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LCD:
                 return dp(61f) + dp(5f)
-                    + stackedMetaWidth(9f, Typeface.MONOSPACE);
+                    + stackedMetaWidth(9f, clockFace());
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_MINIMAL:
                 return fadingTimeWidth(thinTypeface(), 26f, -.02f) + dp(5f)
                     + stackedMetaWidth(10.5f, lightTypeface());
@@ -557,8 +578,8 @@ public final class TerminalClockWidget extends View {
                 return dotTextWidth(timeText(), dp(2.2f)) + dp(5f) + ledMetaWidth(16f, 1.2f);
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_TAPE:
                 return Math.max(dp(100f),
-                    fadingTimeWidth(Typeface.MONOSPACE, 18f, -.02f) + dp(4f)
-                        + stackedMetaWidth(8f, Typeface.MONOSPACE));
+                    fadingTimeWidth(clockFace(), 18f, -.02f) + dp(4f)
+                        + stackedMetaWidth(8f, clockFace()));
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_SLAB:
                 return fadingTimeWidth(Typeface.DEFAULT_BOLD, 27f, -.045f) + dp(5f)
                     + stackedMetaWidth(9f, mediumTypeface());
@@ -571,13 +592,13 @@ public final class TerminalClockWidget extends View {
     }
 
     private float monoContentWidth() {
-        float width = spacedTextWidth(timeText(), Typeface.MONOSPACE, 14f, .02f) + dp(5f)
-            + spacedTextWidth(mSnapshot.ss, Typeface.MONOSPACE, 9f, 0f) + dp(5f);
+        float width = spacedTextWidth(timeText(), clockFace(), 14f, .02f) + dp(5f)
+            + spacedTextWidth(mSnapshot.ss, clockFace(), 9f, 0f) + dp(5f);
         if (!mSnapshot.period.isEmpty()) {
-            width += spacedTextWidth(mSnapshot.period, Typeface.MONOSPACE, 6.5f, .16f) + dp(5f);
+            width += spacedTextWidth(mSnapshot.period, clockFace(), 6.5f, .16f) + dp(5f);
         }
         return width + dp(2f) + dp(5f)
-            + spacedTextWidth(mSnapshot.date, Typeface.MONOSPACE, 9f, .16f);
+            + spacedTextWidth(mSnapshot.date, clockFace(), 9f, .16f);
     }
 
 
@@ -894,7 +915,7 @@ public final class TerminalClockWidget extends View {
         float band = fullTimeRowWidth();
         float dx = alignmentDx(right, band);
         if (TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_TAPE.equals(mStyle)) {
-            float limit = right - spacedTextWidth(mSnapshot.date, Typeface.MONOSPACE, 9f, .2f)
+            float limit = right - spacedTextWidth(mSnapshot.date, clockFace(), 9f, .2f)
                 - dp(10f) - band;
             dx = Math.min(dx, Math.max(0f, limit));
         }
@@ -1509,16 +1530,16 @@ public final class TerminalClockWidget extends View {
         canvas.save();
         canvas.translate(bandDx, 0f);
         float x = drawLcdDigits(canvas, now, 19f, 34f, 3f, 3f, 6f, 17f, 4f, 1.75f);
-        drawStackedMetaColumn(canvas, x + dp(6f), dp(30f), 12f, Typeface.MONOSPACE,
-            Typeface.MONOSPACE, true, now, LCD_DURATION_MS);
+        drawStackedMetaColumn(canvas, x + dp(6f), dp(30f), 12f, clockFace(),
+            clockFace(), true, now, LCD_DURATION_MS);
         canvas.restore();
-        drawDateRow(canvas, dateTop, right, mSnapshot.date, Typeface.MONOSPACE, 9.5f, .2f);
+        drawDateRow(canvas, dateTop, right, mSnapshot.date, clockFace(), 9.5f, .2f);
     }
 
     private void drawCompactLcd(Canvas canvas, long now) {
         float x = drawLcdDigits(canvas, now, 12f, 22f, 2f, 2f, 5f, 11f, 2.75f, 1.25f);
-        drawStackedMetaColumn(canvas, x + dp(5f), dp(20f), 9f, Typeface.MONOSPACE,
-            Typeface.MONOSPACE, false, now, LCD_DURATION_MS);
+        drawStackedMetaColumn(canvas, x + dp(5f), dp(20f), 9f, clockFace(),
+            clockFace(), false, now, LCD_DURATION_MS);
     }
 
     private float drawLcdDigits(Canvas canvas, long now, float widthDp, float heightDp,
@@ -1654,27 +1675,27 @@ public final class TerminalClockWidget extends View {
     // ---- Tape -------------------------------------------------------------
 
     private void drawFullTape(Canvas canvas, long now, float trackTop, float right, float bandDx) {
-        float baseline = baseline(0f, dp(22f), Typeface.MONOSPACE, 28f);
+        float baseline = baseline(0f, dp(22f), clockFace(), 28f);
         canvas.save();
         canvas.translate(bandDx, 0f);
-        float x = drawFadingTime(canvas, now, Typeface.MONOSPACE, 28f, -.02f, baseline);
-        drawStackedMetaColumn(canvas, x + dp(5f), baseline, 11f, Typeface.MONOSPACE,
-            Typeface.MONOSPACE, false, now, TEXT_DURATION_MS);
+        float x = drawFadingTime(canvas, now, clockFace(), 28f, -.02f, baseline);
+        drawStackedMetaColumn(canvas, x + dp(5f), baseline, 11f, clockFace(),
+            clockFace(), false, now, TEXT_DURATION_MS);
         canvas.restore();
-        float dateWidth = spacedTextWidth(mSnapshot.date, Typeface.MONOSPACE, 9f, .2f);
+        float dateWidth = spacedTextWidth(mSnapshot.date, clockFace(), 9f, .2f);
         drawLabel(canvas, mSnapshot.date, Math.max(x + bandDx, right - dateWidth), baseline, 9f,
-            Typeface.MONOSPACE, .2f, mDateInk);
+            clockFace(), .2f, mDateInk);
         drawMinuteTrack(canvas, trackTop, right, 1.5f);
         drawLabel(canvas, trackLabelText(), 0f,
-            baseline(trackTop + dp(5.5f), dp(7f), Typeface.MONOSPACE, 6f), 6f, Typeface.MONOSPACE,
+            baseline(trackTop + dp(5.5f), dp(7f), clockFace(), 6f), 6f, clockFace(),
             .2f, mTrackLabel);
     }
 
     private void drawCompactTape(Canvas canvas, long now) {
-        float baseline = baseline(0f, dp(15f), Typeface.MONOSPACE, 18f);
-        float x = drawFadingTime(canvas, now, Typeface.MONOSPACE, 18f, -.02f, baseline);
-        drawStackedMetaColumn(canvas, x + dp(4f), baseline, 8f, Typeface.MONOSPACE,
-            Typeface.MONOSPACE, false, now, TEXT_DURATION_MS);
+        float baseline = baseline(0f, dp(15f), clockFace(), 18f);
+        float x = drawFadingTime(canvas, now, clockFace(), 18f, -.02f, baseline);
+        drawStackedMetaColumn(canvas, x + dp(4f), baseline, 8f, clockFace(),
+            clockFace(), false, now, TEXT_DURATION_MS);
         drawMinuteTrack(canvas, dp(20f), dp(100f), 1f);
     }
 
@@ -1840,24 +1861,24 @@ public final class TerminalClockWidget extends View {
         float rowHeight = dp(17f);
         float top = Math.max(0f, (getHeight() - rowHeight) / 2f);
         float x = 0f;
-        drawLabel(canvas, timeText(), x, baseline(top, rowHeight, Typeface.MONOSPACE, 14f), 14f,
-            Typeface.MONOSPACE, .02f, mOnSurface);
-        x += spacedTextWidth(timeText(), Typeface.MONOSPACE, 14f, .02f) + dp(5f);
-        drawLabel(canvas, mSnapshot.ss, x, baseline(top, rowHeight, Typeface.MONOSPACE, 9f), 9f,
-            Typeface.MONOSPACE, 0f, mSecondaryQuiet);
-        x += spacedTextWidth(mSnapshot.ss, Typeface.MONOSPACE, 9f, 0f) + dp(5f);
+        drawLabel(canvas, timeText(), x, baseline(top, rowHeight, clockFace(), 14f), 14f,
+            clockFace(), .02f, mOnSurface);
+        x += spacedTextWidth(timeText(), clockFace(), 14f, .02f) + dp(5f);
+        drawLabel(canvas, mSnapshot.ss, x, baseline(top, rowHeight, clockFace(), 9f), 9f,
+            clockFace(), 0f, mSecondaryQuiet);
+        x += spacedTextWidth(mSnapshot.ss, clockFace(), 9f, 0f) + dp(5f);
         if (!mSnapshot.period.isEmpty()) {
             drawLabel(canvas, mSnapshot.period, x,
-                baseline(top, rowHeight, Typeface.MONOSPACE, 6.5f), 6.5f, Typeface.MONOSPACE, .16f,
+                baseline(top, rowHeight, clockFace(), 6.5f), 6.5f, clockFace(), .16f,
                 mPrimary);
-            x += spacedTextWidth(mSnapshot.period, Typeface.MONOSPACE, 6.5f, .16f) + dp(5f);
+            x += spacedTextWidth(mSnapshot.period, clockFace(), 6.5f, .16f) + dp(5f);
         }
         mFillPaint.setShader(null);
         mFillPaint.setColor(mRuleColor);
         canvas.drawCircle(x + dp(1f), top + rowHeight / 2f, dp(1f), mFillPaint);
         x += dp(2f) + dp(5f);
-        drawLabel(canvas, mSnapshot.date, x, baseline(top, rowHeight, Typeface.MONOSPACE, 9f), 9f,
-            Typeface.MONOSPACE, .16f, mDateInk);
+        drawLabel(canvas, mSnapshot.date, x, baseline(top, rowHeight, clockFace(), 9f), 9f,
+            clockFace(), .16f, mDateInk);
     }
 
     // ---- Shared refined grid ---------------------------------------------

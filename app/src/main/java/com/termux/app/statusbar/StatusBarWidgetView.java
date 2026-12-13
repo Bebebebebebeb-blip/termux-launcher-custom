@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -23,7 +24,10 @@ import com.airbnb.lottie.LottieAnimationView;
 import com.airbnb.lottie.LottieDrawable;
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
+import com.termux.app.chrome.HyprYouSurface;
+import com.termux.app.material.M3;
 import com.termux.shared.termux.font.NerdFontSpans;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
  * Compact trailing status-bar widget: a native vector icon plus a short value, e.g. a CPU/RAM
@@ -42,6 +46,8 @@ public final class StatusBarWidgetView extends LinearLayout {
     private final Runnable mSettleAnimation = this::settleAnimation;
     private boolean mAccent;
     private boolean mMuted;
+    /** HyprYou mode as last resolved in {@link #applyColors()}; {@link #applySizing()} reads it. */
+    private boolean mHyprYouMode;
     @NonNull private ColorRole mColorRole = ColorRole.PRIMARY;
     /**
      * What the chrome measured this widget's band and decided its label, its icon and its muted
@@ -324,9 +330,22 @@ public final class StatusBarWidgetView extends LinearLayout {
                 com.termux.shared.R.attr.termuxColorOnSurfaceVariant, roleColor);
         }
 
-        // The trailing stats read as one status cluster. Color and dot separators provide the
-        // grouping, so individual pill backgrounds only add visual noise.
-        setBackground(null);
+        mHyprYouMode = HyprYouSurface.isHyprYou(
+            TermuxAppSharedPreferences.build(context, false));
+        if (mHyprYouMode) {
+            // HyprYou's bar applets stand in surfaceContainer pills of their own (0.625rem
+            // side padding, fully round) — the trailing stats and marks stop being a bare
+            // cluster on the band and become modules of the bar, as on the desktop.
+            GradientDrawable pill = new GradientDrawable();
+            pill.setColor(M3.surfaceContainer(context));
+            pill.setCornerRadius(dp(24));
+            setBackground(pill);
+            applySizing();
+        } else {
+            // The trailing stats read as one status cluster. Color and dot separators provide the
+            // grouping, so individual pill backgrounds only add visual noise.
+            setBackground(null);
+        }
 
         // Measured ink wins outright. It was resolved on what this band is really drawn over and
         // it carries whatever alpha that leaves room for, so laying the tier's old alpha over it
@@ -410,7 +429,8 @@ public final class StatusBarWidgetView extends LinearLayout {
      */
     private void applySizing() {
         boolean stacked = getOrientation() == VERTICAL;
-        int side = dp(stacked ? 1 : mTight ? TIGHT_SIDE_PADDING_DP : SIDE_PADDING_DP);
+        int side = dp(stacked ? 1 : mTight ? TIGHT_SIDE_PADDING_DP
+            : mHyprYouMode ? 10 : SIDE_PADDING_DP);
         int across = dp(stacked ? 3 : 1);
         if (getPaddingLeft() != side || getPaddingRight() != side
             || getPaddingTop() != across || getPaddingBottom() != across) {

@@ -278,7 +278,7 @@ public final class StatusBarWindowColumn extends ScrollView {
             chip.setText(chipText(item, i));
             chip.setGravity(Gravity.CENTER);
             chip.setMaxLines(1);
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, hyprYouMode() ? 16f : 11f);
             chip.setTypeface(Typeface.DEFAULT_BOLD);
             String agentWord = com.termux.app.terminal.TerminalWindowBar.agentStateWord(
                 getContext(), item.agentState);
@@ -291,7 +291,7 @@ public final class StatusBarWindowColumn extends ScrollView {
             // A raised font scale is what clips fixed chrome; the chip's one glyph shrinks to fit
             // its box rather than spilling out of it.
             androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(chip,
-                8, 11, 1, TypedValue.COMPLEX_UNIT_SP);
+                8, hyprYouMode() ? 16 : 11, 1, TypedValue.COMPLEX_UNIT_SP);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
             params.topMargin = i == 0 ? 0 : gap;
             mStack.addView(chip, params);

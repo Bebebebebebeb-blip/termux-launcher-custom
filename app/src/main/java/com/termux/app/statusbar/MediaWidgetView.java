@@ -26,6 +26,9 @@ import androidx.core.graphics.ColorUtils;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
+import com.termux.app.chrome.HyprYouSurface;
+import com.termux.app.material.M3;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
  * Media widget for the reserved half of the widget slot. It renders the active {@code MediaSession} in
@@ -78,6 +81,9 @@ public final class MediaWidgetView extends View {
     private int mOutlineVariant;
     private int mPrimaryContainer;
     private int mOnPrimaryContainer;
+    private int mSurfaceContainerHigh;
+    /** HyprYou mode as last resolved; the draw paths read this, never the preferences. */
+    private boolean mHyprYouMode;
 
     public MediaWidgetView(Context context) {
         this(context, null);
@@ -111,6 +117,22 @@ public final class MediaWidgetView extends View {
         mOnPrimaryContainer = MaterialColors.getColor(context,
             com.termux.shared.R.attr.termuxColorOnPrimaryContainer,
             ContextCompat.getColor(context, R.color.termux_on_primary_container));
+        mSurfaceContainerHigh = M3.surfaceContainerHigh(context);
+        mHyprYouMode = hyprYouMode();
+        if (mHyprYouMode) {
+            // HyprYou's MPRIS player: the strip panel is the applet surfaceContainer, and
+            // the play-pause disc is secondaryContainer (its .buttons pill is
+            // surfaceContainerHigh, drawn per-button in drawTransport).
+            mPanelHigh = M3.surfaceContainer(context);
+            mPrimaryContainer = M3.secondaryContainer(context);
+            mOnPrimaryContainer = M3.onSecondaryContainer(context);
+        }
+    }
+
+    /** HyprYou is a rendering mode, not a surface style: read it where the player is dressed. */
+    private boolean hyprYouMode() {
+        return HyprYouSurface.isHyprYou(
+            TermuxAppSharedPreferences.build(getContext(), false));
     }
 
     /** The bar re-inked or the scheme changed: resolve the roles again. */
@@ -163,7 +185,9 @@ public final class MediaWidgetView extends View {
         float art = dp(MediaWidgetLayout.ART_DP);
         float top = (getHeight() - art) / 2f;
         if (layout.showsArt) {
-            drawArtwork(canvas, state, layout.artLeft, top, art, dp(4f), true);
+            // HyprYou's player image wears a 0.625rem radius; other modes keep the 4dp art corner.
+            drawArtwork(canvas, state, layout.artLeft, top, art,
+                mHyprYouMode ? dp(10f) : dp(4f), true);
             // The art opens the owner app, and so does the title beside it when it is shown.
             float ownerRight = layout.showsText ? layout.textRight : layout.artLeft + art;
             mOwnerRect.set(Math.round(layout.artLeft), Math.round(top), Math.round(ownerRight),
@@ -192,7 +216,8 @@ public final class MediaWidgetView extends View {
         mRect.set(0f, 0f, getWidth(), getHeight());
         mFillPaint.setShader(null);
         mFillPaint.setColor(mPanelHigh);
-        canvas.drawRoundRect(mRect, dp(8f), dp(8f), mFillPaint);
+        float stripRadius = mHyprYouMode ? getHeight() / 2f : dp(8f);
+        canvas.drawRoundRect(mRect, stripRadius, stripRadius, mFillPaint);
 
         float art = dp(12f);
         float top = (getHeight() - art) / 2f;
@@ -273,6 +298,14 @@ public final class MediaWidgetView extends View {
         float box = dp(boxDp), playBox = dp(playBoxDp), gap = dp(gapDp), glyph = dp(glyphDp);
         float x = left;
         setRect(mPreviousRect, x, centerY, box);
+        if (mHyprYouMode) {
+            // The .buttons pill is surfaceContainerHigh behind every transport button; the
+            // play-pause disc draws its own secondaryContainer over it below.
+            mFillPaint.setShader(null);
+            mFillPaint.setColor(mSurfaceContainerHigh);
+            canvas.drawCircle(mPreviousRect.centerX(), mPreviousRect.centerY(), box / 2f,
+                mFillPaint);
+        }
         drawGlyph(canvas, R.drawable.ic_media_skip_previous, mPreviousRect, glyph, alpha,
             mPressedTarget == TARGET_PREVIOUS);
         x += box + gap;
@@ -289,6 +322,11 @@ public final class MediaWidgetView extends View {
         x += playBox + gap;
 
         setRect(mNextRect, x, centerY, box);
+        if (mHyprYouMode) {
+            mFillPaint.setShader(null);
+            mFillPaint.setColor(mSurfaceContainerHigh);
+            canvas.drawCircle(mNextRect.centerX(), mNextRect.centerY(), box / 2f, mFillPaint);
+        }
         drawGlyph(canvas, R.drawable.ic_media_skip_next, mNextRect, glyph, alpha,
             mPressedTarget == TARGET_NEXT);
     }
