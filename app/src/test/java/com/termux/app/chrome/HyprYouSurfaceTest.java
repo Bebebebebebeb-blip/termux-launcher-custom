@@ -3,10 +3,12 @@ package com.termux.app.chrome;
 import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.view.animation.Interpolator;
 import android.view.animation.PathInterpolator;
 
+import com.termux.app.material.M3;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
@@ -31,15 +33,20 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class HyprYouSurfaceTest {
 
+    private Context context;
     private TermuxAppSharedPreferences preferences;
+    private GlassSurfaceFactory glass;
 
     @Before
     public void setUp() {
-        Context context = RuntimeEnvironment.getApplication().getApplicationContext();
+        context = RuntimeEnvironment.getApplication().getApplicationContext();
         SharedPreferences store = context.getSharedPreferences("hypryou-test",
             Context.MODE_PRIVATE);
         store.edit().clear().commit();
         preferences = new TermuxAppSharedPreferences(context, store, null);
+        FakeChromeSurfaces surfaces = new FakeChromeSurfaces(context);
+        surfaces.prefs = preferences;
+        glass = new GlassSurfaceFactory(surfaces);
     }
 
     @Test
@@ -107,6 +114,20 @@ public class HyprYouSurfaceTest {
         assertEquals(7, HyprYouSurface.SHADOW_ELEVATION_DP);
         // layers at speed 2 is the slowest HyprYou animation (1000/2 ms).
         assertEquals(500L, HyprYouSurface.LAYERS_MS);
+    }
+
+    /**
+     * The top strip is HyprYou's bar window: one flat MD3 {@code colorBackground} fill, no
+     * frost and no rim, on the strip and on the extension behind the system bar alike.
+     */
+    @Test
+    public void theStatusStripIsTheFlatMd3BarInHyprYou() {
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
+        GradientDrawable bar = (GradientDrawable) glass.statusBarSurface(1f, 0f, 1f);
+        assertEquals(M3.background(context), bar.getColor().getDefaultColor());
+        GradientDrawable extension =
+            (GradientDrawable) glass.statusBarExtensionSurface(1f, 0f, 1f, null);
+        assertEquals(M3.background(context), extension.getColor().getDefaultColor());
     }
 
     private static void assertSamples(Interpolator expected, Interpolator actual) {

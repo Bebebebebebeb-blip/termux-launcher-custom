@@ -1,11 +1,15 @@
 package com.termux.app.chrome;
 
+import android.content.Context;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.view.animation.Interpolator;
 import android.view.animation.PathInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.material.M3;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
@@ -109,6 +113,24 @@ public final class HyprYouSurface {
     public static boolean isHyprYou(@Nullable TermuxAppSharedPreferences preferences) {
         return preferences != null
             && TERMUX_APP.SURFACE_RENDERING_HYPR_YOU.equals(preferences.getSurfaceRenderingMode());
+    }
+
+    /**
+     * The status strip as HyprYou's bar window ({@code window.bar}): one flat {@code
+     * colorBackground} fill (layer 1, border none, shadow none) — the MD3 bar the desktop
+     * shell stands on, where the strip's other modes frost or take a tonal container. Square
+     * where the strip is flush, rounded only where {@code strokeEdges} say the surface
+     * actually leaves the edge, exactly as the Material You status fill reads its shape; the
+     * applet pills inside it ({@code surfaceContainer}, the active one {@code
+     * secondaryContainer}) are dressed by the slots themselves in this mode.
+     */
+    @NonNull
+    public static Drawable bar(@NonNull Context context, float cornerRadiusPx, int strokeEdges) {
+        GradientDrawable fill = new GradientDrawable();
+        fill.setColor(M3.background(context));
+        fill.setDither(true);
+        fill.setCornerRadii(MaterialYouSurface.cornerRadii(cornerRadiusPx, strokeEdges));
+        return fill;
     }
 
     /**

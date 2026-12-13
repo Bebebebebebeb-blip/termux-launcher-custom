@@ -256,6 +256,12 @@ public final class GlassSurfaceFactory {
         // glass ones, so a docked bar stays flush and square where it always did. Glass mode
         // falls through to exactly the stack it always built.
         TermuxAppSharedPreferences prefs = mSurfaces.preferences();
+        // HyprYou mode: the strip is the desktop bar window — one flat colorBackground fill,
+        // no rim, no frost — with the glass shape it always wore (see HyprYouSurface.bar).
+        if (HyprYouSurface.isHyprYou(prefs)) {
+            return HyprYouSurface.bar(mSurfaces.context(), cornerRadiusPx,
+                glassDrawsEdge ? ChromeEdgeRule.NONE : strokeEdges);
+        }
         if (MaterialYouSurface.isMaterialYou(prefs)) {
             return MaterialYouSurface.status(mSurfaces.context(),
                 Math.max(1, Math.round(mSurfaces.dpToPx(1))), mSurfaces.outlineColor(),
@@ -333,6 +339,11 @@ public final class GlassSurfaceFactory {
     public Drawable statusBarExtensionSurface(float barAlpha, float sliceStart, float sliceEnd,
                                               @Nullable GlassBackdropCache.Band veilOf) {
         TermuxAppSharedPreferences preferences = mSurfaces.preferences();
+        // HyprYou mode: the extension continues the bar's one flat MD3 fill, square and
+        // borderless, exactly as the glass extension continued the strip.
+        if (HyprYouSurface.isHyprYou(preferences)) {
+            return HyprYouSurface.bar(mSurfaces.context(), 0f, ChromeEdgeRule.NONE);
+        }
         // Material You mode: the extension continues the status strip's one opaque fill, so
         // the seam behind the system bar stays invisible there too — square and hairline-free,
         // exactly as the glass extension was.

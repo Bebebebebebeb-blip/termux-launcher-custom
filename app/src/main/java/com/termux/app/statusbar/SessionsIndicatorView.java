@@ -23,8 +23,11 @@ import androidx.core.content.ContextCompat;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
+import com.termux.app.chrome.HyprYouSurface;
+import com.termux.app.material.M3;
 import com.termux.app.terminal.TerminalNamePolicy;
 import com.termux.shared.termux.font.NerdFontSpans;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
  * Session label sitting to the left of the window pills. Named sessions show their name; unnamed
@@ -191,7 +194,23 @@ public final class SessionsIndicatorView extends LinearLayout {
      * that fill really leaves; and the accent moves to the 1&nbsp;dp rim, where it still says which
      * place this chip is without being the surface the label has to survive.</p>
      */
+    /** HyprYou is a rendering mode, not a surface style: read it where the chip is dressed. */
+    private boolean hyprYouMode() {
+        return HyprYouSurface.isHyprYou(
+            TermuxAppSharedPreferences.build(getContext(), false));
+    }
+
     private void applyColors() {
+        // HyprYou bar: the applet pill is flat MD3 — surfaceContainer under an onSurface
+        // label, no rim — the fill the desktop's modules-left applets wear on the bar.
+        if (hyprYouMode()) {
+            GradientDrawable chip = new GradientDrawable();
+            chip.setCornerRadius(mStatusBarRadiusPx);
+            chip.setColor(M3.surfaceContainer(getContext()));
+            setBackground(chip);
+            mLabel.setTextColor(M3.onSurface(getContext()));
+            return;
+        }
         Context context = getContext();
         int primary = MaterialColors.getColor(context, com.termux.shared.R.attr.termuxColorPrimary,
             ContextCompat.getColor(context, R.color.termux_primary));

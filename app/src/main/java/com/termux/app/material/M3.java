@@ -103,6 +103,23 @@ public final class M3 {
             com.google.android.material.R.color.m3_sys_color_dark_surface_container_lowest);
     }
 
+    /** {@code colorBackground}: what a HyprYou bar paints its window (layer 1). */
+    @ColorInt public static int background(@NonNull Context c) {
+        return color(c, com.google.android.material.R.attr.colorBackground,
+            com.google.android.material.R.color.m3_sys_color_dark_surface);
+    }
+
+    /** {@code colorSecondaryContainer}: HyprYou's active workspace under its own label. */
+    @ColorInt public static int secondaryContainer(@NonNull Context c) {
+        return color(c, com.google.android.material.R.attr.colorSecondaryContainer,
+            com.google.android.material.R.color.m3_sys_color_dark_secondary_container);
+    }
+
+    @ColorInt public static int onSecondaryContainer(@NonNull Context c) {
+        return color(c, com.google.android.material.R.attr.colorOnSecondaryContainer,
+            com.google.android.material.R.color.m3_sys_color_dark_on_secondary_container);
+    }
+
     /** {@code base} at an M3 state-layer opacity (see {@link #STATE_PRESSED} and friends). */
     @ColorInt
     public static int stateLayer(@ColorInt int base, float opacity) {

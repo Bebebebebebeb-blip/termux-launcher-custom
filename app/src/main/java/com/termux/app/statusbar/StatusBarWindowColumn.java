@@ -21,9 +21,12 @@ import androidx.core.graphics.ColorUtils;
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.chrome.GlassBackdropCache;
+import com.termux.app.chrome.HyprYouSurface;
 import com.termux.app.chrome.OnGlass;
+import com.termux.app.material.M3;
 import com.termux.app.terminal.TerminalWindowBar.WindowItem;
 import com.termux.app.terminal.WindowChipInk;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -201,9 +204,26 @@ public final class StatusBarWindowColumn extends ScrollView {
     }
 
     /** One chip's mark and rim: the two things that carry what the window is doing. */
+    /** HyprYou is a rendering mode, not a surface style: read it where the chips are dressed. */
+    private boolean hyprYouMode() {
+        return HyprYouSurface.isHyprYou(
+            TermuxAppSharedPreferences.build(getContext(), false));
+    }
+
     private void dress(@NonNull TextView chip, @NonNull WindowItem item, boolean selected) {
         WindowChipInk.Palette glass = mGlassPalette;
-        if (glass == null) {
+        if (hyprYouMode()) {
+            // HyprYou's workspaces: the active button is secondaryContainer under its own
+            // on-colour, an idle one onSurfaceVariant at 60% (its .empty label), and a busy
+            // or asking window keeps its mark colour — the one fact the desktop has no word for.
+            chip.setTextColor(selected
+                ? M3.onSecondaryContainer(getContext())
+                : item.busy || item.attention || item.done
+                    || item.agentState == com.termux.app.terminal.AgentStatus.State.BLOCKED
+                    || item.agentState == com.termux.app.terminal.AgentStatus.State.WORKING
+                ? ColorUtils.setAlphaComponent(markColor(item), 210)
+                : ColorUtils.setAlphaComponent(M3.onSurfaceVariant(getContext()), 153));
+        } else if (glass == null) {
             chip.setTextColor(selected
                 ? MaterialColors.getColor(this, com.termux.shared.R.attr.termuxColorOnAccentContainer,
                     ContextCompat.getColor(getContext(), R.color.termux_on_surface))
@@ -318,6 +338,22 @@ public final class StatusBarWindowColumn extends ScrollView {
         float radius = mChipRadiusPx >= 0f ? mChipRadiusPx : 8f * density();
         shape.setCornerRadius(Math.min(radius, CHIP_SIZE_DP * density() / 2f));
         int mark = markColor(item);
+        if (hyprYouMode()) {
+            // The workspaces pill, per window: fully round, flat MD3 — secondaryContainer
+            // for the active window, surfaceContainer at rest — with a mark-coloured rim
+            // only while the window works or asks, where flat colour alone would lose it.
+            shape.setCornerRadius(CHIP_SIZE_DP * density() / 2f);
+            shape.setColor(ColorStateList.valueOf(selected
+                ? M3.secondaryContainer(getContext())
+                : M3.surfaceContainer(getContext())));
+            if (item.busy || item.attention
+                || item.agentState == com.termux.app.terminal.AgentStatus.State.BLOCKED
+                || item.agentState == com.termux.app.terminal.AgentStatus.State.WORKING) {
+                shape.setStroke(Math.round(density()),
+                    ColorUtils.setAlphaComponent(mark, 170));
+            }
+            return shape;
+        }
         WindowChipInk.Palette glass = mGlassPalette;
         if (glass == null) {
             if (selected) {
