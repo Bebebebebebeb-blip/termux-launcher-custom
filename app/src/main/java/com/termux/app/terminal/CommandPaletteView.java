@@ -1752,6 +1752,13 @@ public final class CommandPaletteView extends View {
                 node.setFocusable(true);
             } else if (id >= A11Y_CHIP_BASE) {
                 int row = id - A11Y_CHIP_BASE;
+                if (row >= mRows.size()) {
+                    // TalkBack reads ids through the helper's cached tree; the rows behind them
+                    // may have rebuilt — emptied — since. A populate for a dead id draws nothing
+                    // rather than dying in the user's face.
+                    node.setBoundsInParent(bounds);
+                    return;
+                }
                 RectF chip = chipRect(rowTop(row), mFrame.right - dp(ROW_PAD_RIGHT));
                 roundOut(chip, bounds);
                 node.setClassName("android.widget.Button");
@@ -1762,6 +1769,11 @@ public final class CommandPaletteView extends View {
                 node.setClickable(true);
             } else if (id >= A11Y_ROW_BASE) {
                 int index = id - A11Y_ROW_BASE;
+                if (index >= mRows.size()) {
+                    // Same guard as above: a stale id against a list that no longer has that row.
+                    node.setBoundsInParent(bounds);
+                    return;
+                }
                 Row row = mRows.get(index);
                 float top = rowTop(index);
                 mTemp.set(mFrame.left, top, mFrame.right, top + rowHeight(index));
@@ -1791,6 +1803,12 @@ public final class CommandPaletteView extends View {
             } else {
                 int index = id - A11Y_CAP_BASE;
                 layoutKeycaps();
+                if (index < 0 || index >= mCapRects.size() || index >= mKeycaps.size()) {
+                    // Same stale-id guard as the rows above, for a keycap strip that rebuilt
+                    // smaller since TalkBack cached its ids.
+                    node.setBoundsInParent(bounds);
+                    return;
+                }
                 RectF cap = mCapRects.get(index);
                 mTemp.set(cap.left, cap.top + mStripOffset, cap.right, cap.bottom + mStripOffset);
                 roundOut(mTemp, bounds);
