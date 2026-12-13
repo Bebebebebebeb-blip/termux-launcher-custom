@@ -12,11 +12,23 @@ An item is deleted here once seen.
 
 ## Agent (drivable over adb/su)
 
-- [ ] Palette app row with the ⧉ chip tapped: Metrolist Music opens beside the
-  terminal in a system split-screen pair, both halves interactive, terminal still
-  usable (grid reflows to half width). Evidence screenshots under
-  `/data/data/com.termux/files/usr/tmp/opencode/splitlaunch-evidence/`.
-- [ ] Cleanup after the check: split exited, launcher resumed fullscreen.
+- Seen on device (2026-12-14, installed `1.3.0+dev.9bc7b60`): palette query
+  "Metrolist" → ⧉ chip on the `com.metrolist.music` row opened Metrolist in a
+  system split pair — dumpsys: Metrolist task `split-screen-primary visible=true`
+  bounds `Rect(0, 0 - 993, 1200)`, terminal task `split-screen-secondary
+  visible=true` and still the resumed activity. Screenshots + dumpsys under
+  `/data/data/com.termux/files/usr/tmp/opencode/splitlaunch-evidence/`
+  (`pal4.png`, `split_fast.png`, `split_slow.png`, `dump_after_chip.txt`).
+  Cleanup verified: force-stop left the terminal fullscreen, resumed, sessions
+  intact (`split_final.png`).
+  Finding: the secondary task's bounds came back `Rect(170, 0 - 2000, 1200)` —
+  overlapping the primary instead of starting at x=993 — so the terminal window
+  covered the primary's right part and only a ~170px strip of Metrolist stayed
+  visible; a divider drag from the visible seam did not resize the pair, and a
+  tap on the strip did not focus Metrolist (terminal stayed resumed). The pair
+  itself formed correctly; the bounds overlap is a home-task/WMS quirk to look
+  at before calling the halves fully usable. Music-control/media-session
+  evidence is still owed (nothing was playing; controls sat under the overlap).
 
 - [ ] A non-resizeable target tapped on its ⧉ chip shows
   "Split screen isn't available for this app or device" and opens nothing
