@@ -13,6 +13,12 @@ over; an item two releases old is re-judged and dropped if nothing rides on it. 
 under twenty items; past that, the oldest are re-judged first.
 
 ## Agent
+- 2026-12-13 · branch feat/build-next · On the tablet: the Appearance panel's rendering
+  toggle shows exactly two segments, **Liquid Glass | HyprYou**; a device whose stored
+  rendering mode was Material You lands in HyprYou on its own after the update (no tap
+  needed); in HyprYou with the live video wallpaper active, Home stands transparent
+  over the moving video; Home tiles and dock icons render monochrome in the palette
+  accent in HyprYou · tablet over su `pm install -r`, screenshots.
 - 2026-12-13 · branch feat/build-next · On the tablet in HyprYou: execute a bound chord
   (e.g. open a new pane) and open the `?` table under the prefix · passes when the keybind
   hint panel still shows on every executed bind with no edge of its background showing at its

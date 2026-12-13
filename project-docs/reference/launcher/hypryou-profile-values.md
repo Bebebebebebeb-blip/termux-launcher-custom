@@ -7,9 +7,14 @@ Animations live only in `hypryou-assets/hyprland/animation.lua` (curves + speeds
 colours are derived at runtime from the wallpaper by the `materialyoucolor` library
 (`tonal_spot` scheme, 2021 spec, contrast 0) — there is no fixed palette to copy.
 
-HyprYou ships in the launcher as a third **rendering mode** beside Liquid Glass and
-Material You (`HyprYouSurface`), not as a Look stop. Entering the mode applies the pinned
+HyprYou ships in the launcher as a **rendering mode** beside Liquid Glass
+(`HyprYouSurface`), not as a Look stop. Entering the mode applies the pinned
 recipe below once; afterwards the sliders stay live, as HyprYou's own settings do.
+It took Material You's place in the Appearance toggle — Liquid Glass | HyprYou, two
+segments. The Material You code stays, unreachable from the UI, and a store still on
+`material_you` is rewritten to `hypr_you` once at startup
+(`RenderingModeMigration`, called from `TermuxApplication`), so such an install lands
+on HyprYou with nothing to do.
 
 ## Source values and their Android mapping
 
@@ -34,7 +39,24 @@ recipe below once; afterwards the sliders stay live, as HyprYou's own settings d
 | layers speed 2 `slide`, layersIn/Out speed 3 `slide` | `animation.lua:146-168` | Layer reveals (editor sheet, overlays) take **md3_decel/md3_accel at 333 ms** (`HyprYouSurface.REVEAL_MS` via `MaterialYouSurface.motion*`). The slide itself has no launcher analogue — panels pop/fade in place. |
 | workspaces speed 4 `slidefade 35%` `softAcDecel` (0.26, 0.26, 0.15, 1) | `animation.lua:184-190` | Not repeated: no workspaces on Android. |
 | curves md3_standard (0.2, 0, 0, 1), overshot, crazyshot, easeOutCirc/Expo defined but unused | `animation.lua:10-112` | `md3_standard` is the mode's reversible-travel curve (`travelInterpolator`); the rest are not referenced by any HyprYou animation, so they are not carried. |
-| colours `tonal_spot`, wallpaper-derived; icons Material Symbols Rounded | `generation.py`, `schemes.py:9-18`; `_misc.scss:47-49` | The system dynamic scheme is that derivation on Android: scheme ink untinted. App icons keep their artwork (Material You mode is the one that monochromises). |
+| colours `tonal_spot`, wallpaper-derived; icons Material Symbols Rounded | `generation.py`, `schemes.py:9-18`; `_misc.scss:47-49` | The system dynamic scheme is that derivation on Android: scheme ink untinted. Icons depart from the desktop: HyprYou carries Material You's monochrome treatment (below). |
+
+## Carried over from Material You
+
+Two Material You features moved to HyprYou with the toggle change; every other
+Material You gate still answers glass here (glass builders, frosted cards, glass
+canvas, no wavy border, rim kept):
+
+- **Transparent Home over live video.** With a live video wallpaper, `WidgetPaneFrame`
+  stands down from any opaque dress and lets the video show through the glass slab
+  (the slab's own veil over it), as Material You did live. While a still stands,
+  HyprYou keeps the glass slab exactly as before.
+- **Monochrome system icons.** Home tiles, the dock, the drawer and the launcher's
+  own entry recolour a shipped monochrome layer solid in the palette accent (the
+  scheme tint where no system palette resolves); an icon without a layer keeps its
+  original artwork. The decision is the same one Material You made, at the same
+  seams (`SuggestionBarView`, `AppTileHost`, through `MaterialYouSurface`'s tint
+  helpers and the dock icon cache's monochrome token).
 
 ## The top bar (the dock at the top)
 
@@ -90,3 +112,6 @@ editor's numbers, as the mode's sliders stay live after entry everywhere else.
 - `SurfaceEditorController.onRenderingMode`: entering applies recipe + Corners 16 +
   Margin 12; Undo/Discard restore through the entry snapshot as for the other modes.
 - `TerminalPaneController`: float elevation + outline shadow colours in this mode.
+- `RenderingModeMigration`: the start-up rewrite of a stored `material_you` mode to
+  `hypr_you` (the toggle's old second segment is HyprYou now; segment ints are
+  0 = Liquid Glass, 1 = HyprYou).
