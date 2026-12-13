@@ -185,6 +185,19 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- SPIKE ONLY (experiment/activityview-embed): ActivityView embedding probe.
+             Exported so `am start` via su can launch it. NOT home, NOT launcher. -->
+        <activity
+            android:name=".app.spike.ActivityViewSpikeActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="ActivityView Spike"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
+            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar"
+            tools:targetApi="o" />
+
         <!-- The help centre: the whole guide, read on a screen of its own. -->
         <activity
             android:name=".app.help.HelpActivity"
