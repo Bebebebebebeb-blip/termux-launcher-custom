@@ -536,7 +536,7 @@ public class GlassRefractionTest {
             "return kAmbient + (1.0 - kAmbient) * kKeyPeak * (liveKeyLobe(c) + kCounter * liveKeyLobe(-c));"));
         assertTrue(GlassRefraction.AGSL.contains("return 1.0 - liveKeyLobe(dot(n, uKeyLight));"));
         assertTrue(GlassRefraction.AGSL.contains(
-            "float k = glow * (gatherShare(n) + 1.5 * touchG) * (1.0 - kPaleCut * pale) * uEdgeGain;"));
+            "float k = glow * (gatherShare(n) + 1.5 * touchG) * (1.0 - kPaleCut * pale) * uEdgeGain * uEdgeLightGain;"));
         assertTrue(GlassRefraction.AGSL.contains("float pale = dot(float3(col.rgb), kLumaW);"));
         String shadeLine = "col.rgb = col.rgb * half(1.0 - glow * kEdgeShade);";
         assertTrue(GlassRefraction.AGSL.contains(shadeLine));

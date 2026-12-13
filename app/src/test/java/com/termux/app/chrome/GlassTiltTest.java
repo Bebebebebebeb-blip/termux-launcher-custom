@@ -459,7 +459,7 @@ public class GlassTiltTest {
         assertTrue(agsl.contains("float pull = edgeProfile(t) * min(uStrength, min(b.x, b.y)) * edge;"));
         assertTrue(agsl.contains("float2 sampleCoord = fragCoord - n * pull;"));
         assertTrue(agsl.contains(
-            "float k = glow * (gatherShare(n) + 1.5 * touchG) * (1.0 - kPaleCut * pale) * uEdgeGain;"));
+            "float k = glow * (gatherShare(n) + 1.5 * touchG) * (1.0 - kPaleCut * pale) * uEdgeGain * uEdgeLightGain;"));
         // The face is moved before the finger's light, and takes one sample: no new eval.
         assertTrue(agsl.indexOf("tiltOffset(p, b, inside, rimW)") < agsl.indexOf("if (uTouchActive > 0.001) {"));
         // The mirror's arithmetic.

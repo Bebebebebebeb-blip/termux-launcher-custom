@@ -179,9 +179,10 @@ public class GlassRestLookTest {
     // ---------------------------------------------------------------------------- the program
 
     @Test
-    public void theProgramsRestPathIsTheOldProgramLineForLine() {
+    public void theRestPathIsTheOldProgramAtTheShippedUniforms() {
         String agsl = GlassRefraction.AGSL;
-        // These lines, each exactly as 673ff85d4's program had it.
+        // These lines, each exactly as 673ff85d4's program had it — the gathered light's k
+        // gains the edge light's factor, which the shipped Looks pin at 1.0.
         String[] old = {
             "const float2 kKeyLight = float2(-0.552, -0.834);\n",
             "const float kAmbient = 0.25;\n",
@@ -191,7 +192,7 @@ public class GlassRestLookTest {
                 + "    float c = max(dot(n, kKeyLight), 0.0);\n"
                 + "    return kAmbient + (1.0 - kAmbient) * (c > 0.0 ? pow(c, kKeyExp) : 0.0);\n"
                 + "}\n",
-            "        float k = glow * (gatherShare(n) + 1.5 * touchG) * (1.0 - kPaleCut * pale) * uEdgeGain;\n",
+            "        float k = glow * (gatherShare(n) + 1.5 * touchG) * (1.0 - kPaleCut * pale) * uEdgeGain * uEdgeLightGain;\n",
             "            col.rgb = col.rgb * half(1.0 - glow * kEdgeShade);\n",
         };
         for (String line : old) assertTrue(line, agsl.contains(line));
@@ -205,13 +206,16 @@ public class GlassRestLookTest {
         assertEquals("declared at 0 and assigned nowhere else", 2,
             agsl.split("glintW = ", -1).length - 1);
         assertTrue(agsl.contains("    bool live = uLag.x != 0.0 || uLag.y != 0.0 || tilted;\n"));
-        // Every live light term is behind glintW > 0; the rest path's shade is its else.
-        String liveK = "        if (glintW > 0.0) {\n"
-            + "            k = glow * (mix(gatherShare(n), liveGatherShare(n), glintW) + 1.5 * touchG)\n"
-            + "                * (1.0 - kPaleCut * pale) * uEdgeGain;\n"
+        // The weight the gathered light takes: motion's, or the specular's at rest, whichever
+        // is whole-er — at the shipped uRestGlint 0 that is glintW exactly, as before.
+        assertTrue(agsl.contains("    float gw = max(glintW, uRestGlint);\n"));
+        // Every live light term is behind gw > 0; the rest path's shade is its else.
+        String liveK = "        if (gw > 0.0) {\n"
+            + "            k = glow * (mix(gatherShare(n), liveGatherShare(n), gw) + 1.5 * touchG)\n"
+            + "                * (1.0 - kPaleCut * pale) * uEdgeGain * uEdgeLightGain;\n"
             + "        }\n";
-        String liveShade = "        if (glintW > 0.0) {\n"
-            + "            col.rgb = col.rgb * half(1.0 - glow * mix(kEdgeShade, kLiveEdgeShade * liveShadeShare(n), glintW));\n"
+        String liveShade = "        if (gw > 0.0) {\n"
+            + "            col.rgb = col.rgb * half(1.0 - glow * mix(kEdgeShade, kLiveEdgeShade * liveShadeShare(n), gw));\n"
             + "        } else {\n"
             + "            col.rgb = col.rgb * half(1.0 - glow * kEdgeShade);\n"
             + "        }\n";
