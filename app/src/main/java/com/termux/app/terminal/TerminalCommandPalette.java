@@ -1,6 +1,7 @@
 package com.termux.app.terminal;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
@@ -23,6 +24,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -126,10 +128,52 @@ public final class TerminalCommandPalette {
                     tool.risk,
                     null,
                     argumentName,
-                    argumentChoices(tool, argumentName)));
+                    argumentChoices(tool, argumentName),
+                    null,
+                    bilingualTitleAliases(activity, tool.titleRes)));
             }
         }
         return entries;
+    }
+
+    /**
+     * The row title in the supported languages the interface is not drawn in, for bilingual
+     * search: the palette answers to "paste" and to "вставить" whichever language it wears.
+     * Resolved through a configuration-overridden context, so it tracks the shipped translations
+     * with no hand-kept alias table; a title that reads the same everywhere aliases to nothing.
+     * A third system language gets both Russian and English, since neither is its own.
+     */
+    @NonNull
+    static List<String> bilingualTitleAliases(@NonNull Context context, @StringRes int titleRes) {
+        return bilingualTitleAliases(context, titleRes, new Object[0]);
+    }
+
+    /**
+     * {@link #bilingualTitleAliases(Context, int)} for a formatted title: the format is resolved
+     * in each other language with the same arguments the row was built from. An argument that is
+     * itself a localized label stays in the display language inside the alias, which is enough
+     * for the word the user types — the action word is what changes language.
+     */
+    @NonNull
+    static List<String> bilingualTitleAliases(@NonNull Context context, @StringRes int titleRes,
+                                              @NonNull Object... formatArgs) {
+        try {
+            String primaryLanguage = context.getResources().getConfiguration()
+                .getLocales().get(0).getLanguage();
+            String current = context.getString(titleRes, formatArgs);
+            List<String> aliases = new ArrayList<>(1);
+            for (Locale supported : new Locale[] {new Locale("ru"), Locale.ENGLISH}) {
+                if (supported.getLanguage().equals(primaryLanguage)) continue;
+                Configuration config = new Configuration(context.getResources().getConfiguration());
+                config.setLocale(supported);
+                String alias = context.createConfigurationContext(config)
+                    .getString(titleRes, formatArgs);
+                if (!alias.equals(current) && !aliases.contains(alias)) aliases.add(alias);
+            }
+            return aliases;
+        } catch (RuntimeException ignored) {
+            return Collections.emptyList();
+        }
     }
 
     /**
@@ -177,6 +221,11 @@ public final class TerminalCommandPalette {
                 ? activity.getString(R.string.session_browser_unnamed, session.index + 1)
                 : activity.getString(R.string.session_browser_named, session.index + 1,
                     session.name);
+            int baseRes = session.name == null ? R.string.session_browser_unnamed
+                : R.string.session_browser_named;
+            Object[] baseArgs = session.name == null
+                ? new Object[] {session.index + 1}
+                : new Object[] {session.index + 1, session.name};
             entries.add(new CommandPaletteFilter.Entry(
                 LauncherToolRegistry.TOOL_SESSION_ACTIVATE_BY_INDEX,
                 session.current ? title + " · "
@@ -189,10 +238,12 @@ public final class TerminalCommandPalette {
                 null,
                 false,
                 LauncherToolRegistry.ToolRisk.LOW,
-                arguments));
+                arguments).withAliases(bilingualTitleAliases(activity, baseRes, baseArgs)));
             entries.add(renameSessionEntry(session.index,
                 activity.getString(R.string.palette_session_rename, title),
-                activity.getString(R.string.palette_session_rename_hint)));
+                activity.getString(R.string.palette_session_rename_hint))
+                .withAliases(bilingualTitleAliases(activity,
+                    R.string.palette_session_rename, title)));
         }
         return entries;
     }
@@ -265,7 +316,8 @@ public final class TerminalCommandPalette {
                 null,
                 false,
                 LauncherToolRegistry.ToolRisk.LOW,
-                arguments));
+                arguments).withAliases(bilingualTitleAliases(activity,
+                    R.string.palette_keyboard_layout_row, label)));
         }
         return entries;
     }
@@ -287,12 +339,14 @@ public final class TerminalCommandPalette {
         List<CommandPaletteFilter.Entry> entries =
             new ArrayList<>(KeyboardForm.values().length);
         for (KeyboardForm form : KeyboardForm.values()) {
+            String formLabel = activity.getString(formLabel(form));
             entries.add(keyboardFormEntry(form,
-                activity.getString(R.string.palette_keyboard_form_row,
-                    activity.getString(formLabel(form))),
+                activity.getString(R.string.palette_keyboard_form_row, formLabel),
                 activity.getString(form == current
                     ? R.string.palette_keyboard_form_active
-                    : R.string.tool_desc_keyboard_set_form)));
+                    : R.string.tool_desc_keyboard_set_form))
+                .withAliases(bilingualTitleAliases(activity,
+                    R.string.palette_keyboard_form_row, formLabel)));
         }
         return entries;
     }
@@ -513,7 +567,7 @@ public final class TerminalCommandPalette {
             null,
             false,
             LauncherToolRegistry.ToolRisk.LOW,
-            null);
+            null).withAliases(bilingualTitleAliases(context, R.string.palette_contacts_allow));
     }
 
     /**

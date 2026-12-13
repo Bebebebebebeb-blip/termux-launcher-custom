@@ -8,6 +8,9 @@
     <string name="settings_root_app_header">App</string>
     <string name="settings_destination_app_behavior">App behavior</string>
     <string name="settings_destination_app_behavior_summary">Battery use and vibration</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_summary_ru">Русский</string>
+    <string name="settings_language_summary_en">English</string>
 
     <!-- App behavior -->
     <string name="settings_behavior_battery_header">Battery and motion</string>

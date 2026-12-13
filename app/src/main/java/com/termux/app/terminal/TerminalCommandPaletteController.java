@@ -1722,7 +1722,8 @@ public final class TerminalCommandPaletteController
         }
         return new CommandPaletteFilter.Entry(entry.toolName, entry.title, entry.subtitle,
             entry.category, entry.bindings, entry.enabled, entry.disabledReason,
-            entry.requiresConfirmation, entry.risk, arguments, null, null, entry.iconKey);
+            entry.requiresConfirmation, entry.risk, arguments, null, null, entry.iconKey,
+            entry.aliases);
     }
 
     // ------------------------------------------------------------------ taps

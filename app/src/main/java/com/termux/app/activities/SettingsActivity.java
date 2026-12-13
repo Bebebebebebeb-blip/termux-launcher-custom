@@ -692,6 +692,8 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
 
         /** The usage mode row, which is the one root row that writes a preference. */
         private static final String KEY_USE_AS = "app_launcher_use_case_mode";
+        /** The language row: the other root row that writes a preference. */
+        private static final String KEY_LANGUAGE = "app_language";
 
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -709,6 +711,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             if (display != null && !com.termux.app.x11.X11ServerSupport.isAvailable(context)) display.setVisible(false);
             SettingsLayoutUtils.applyRootLayout(this);
             configureUseAsRow(context);
+            configureLanguageRow(context);
             configureSearch();
         }
 
@@ -720,6 +723,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             }
             // A switch on a page below can have moved the surfaces off the preset.
             refreshUseAsSummary();
+            refreshLanguageSummary();
         }
 
         @Override
@@ -769,6 +773,42 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                 return true;
             });
             refreshUseAsSummary();
+        }
+
+        /**
+         * The language row: plain row with a chevron, offering Russian and English by their own
+         * names. Choosing one pins it through AppCompat, which recreates the activities in the
+         * new locale; until then the row shows the locale in force, so a device already in
+         * Russian opens on Russian.
+         */
+        private void configureLanguageRow(@NonNull Context context) {
+            ListPreference row = findPreference(KEY_LANGUAGE);
+            if (row == null) return;
+            row.setLayoutResource(R.layout.preference_settings_row);
+            row.setWidgetLayoutResource(R.layout.preference_widget_chevron);
+            String current = com.termux.app.settings.AppLanguage.currentChoice();
+            if (!current.equals(row.getValue())) row.setValue(current);
+            row.setOnPreferenceChangeListener((preference, newValue) -> {
+                // The value lands in the store first; AppCompat then applies the locale and
+                // recreates this activity under it, summary and all.
+                com.termux.app.settings.AppLanguage.applyChoice(
+                    com.termux.app.settings.AppLanguage.normalizeChoice(String.valueOf(newValue)));
+                return true;
+            });
+            refreshLanguageSummary();
+        }
+
+        private void refreshLanguageSummary() {
+            ListPreference row = findPreference(KEY_LANGUAGE);
+            Context context = getContext();
+            if (row == null || context == null) return;
+            String choice = com.termux.app.settings.AppLanguage.normalizeChoice(row.getValue());
+            CharSequence summary = context.getString(
+                com.termux.app.settings.AppLanguage.CHOICE_RUSSIAN.equals(choice)
+                    ? R.string.settings_language_summary_ru : R.string.settings_language_summary_en);
+            row.setSummary(summary);
+            // The search box restores this when a query is cleared, so it has to follow the choice.
+            mOriginalSummaries.put(KEY_LANGUAGE, summary);
         }
 
         private void refreshUseAsSummary() {

@@ -198,6 +198,42 @@ public class CommandPaletteFilterTest {
     }
 
     @Test
+    public void otherLanguageTitleAlias_findsTheRowInEitherLanguage() {
+        // The interface is in Russian; typing the English word still finds the row, and the
+        // Russian word finds its English-titled twin.
+        CommandPaletteFilter.Entry paste = new CommandPaletteFilter.Entry(
+            "clipboard.paste", "Вставить", "", "clipboard",
+            Collections.<String>emptyList(), true, null, false,
+            LauncherToolRegistry.ToolRisk.LOW, null, null, null, null,
+            Collections.singletonList("Paste"));
+        CommandPaletteFilter.Entry copy = new CommandPaletteFilter.Entry(
+            "clipboard.copy", "Copy", "", "clipboard",
+            Collections.<String>emptyList(), true, null, false,
+            LauncherToolRegistry.ToolRisk.LOW, null, null, null, null,
+            Collections.singletonList("Копировать"));
+
+        List<CommandPaletteFilter.Entry> entries = Arrays.asList(copy, paste);
+        assertEquals("Вставить", CommandPaletteFilter.filterAndRank(entries, "paste").get(0).title);
+        assertEquals("Вставить", CommandPaletteFilter.filterAndRank(entries, "вставить").get(0).title);
+        assertEquals("Copy", CommandPaletteFilter.filterAndRank(entries, "копировать").get(0).title);
+        assertEquals("Copy", CommandPaletteFilter.filterAndRank(entries, "copy").get(0).title);
+    }
+
+    @Test
+    public void wrongLayoutTypes_stillFindTheTitle() {
+        // "зфыеу" is "paste" typed on the Russian layout; it transposes back to the title.
+        CommandPaletteFilter.Entry paste = entry("clipboard.paste", "Paste", "clipboard",
+            Collections.<String>emptyList());
+
+        assertEquals(CommandPaletteFilter.SCORE_EXACT_TITLE - 1,
+            CommandPaletteFilter.score(paste, "зфыеу"));
+        assertEquals("paste", CommandPaletteFilter.transposeLayout("зфыеу"));
+        assertEquals("зфыеу", CommandPaletteFilter.transposeLayout("paste"));
+        // Digits and punctuation pass through untouched.
+        assertEquals("123+.", CommandPaletteFilter.transposeLayout("123+."));
+    }
+
+    @Test
     public void resultsAreImmutable() {
         List<CommandPaletteFilter.Entry> result = CommandPaletteFilter.filterAndRank(sample(), "close");
         try {
