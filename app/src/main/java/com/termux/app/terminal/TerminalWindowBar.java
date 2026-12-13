@@ -1000,10 +1000,14 @@ public final class TerminalWindowBar extends HorizontalScrollView {
         return hyprYouMode() ? dpF(24f) : mStatusBarRadiusPx;
     }
 
-    /** Workspace labels are semibold in every state (600); other modes keep selected-bold. */
+    /**
+     * Workspace labels are semibold in every state (600); other modes keep selected-bold and
+     * the resting face itself, instance and all — callers (and tests) compare the terminal face
+     * by identity, and {@code Typeface.create(face, NORMAL)} would mint a second object.
+     */
     private Typeface tabTypeface(boolean selected) {
-        return Typeface.create(mTerminalTypeface,
-            hyprYouMode() || selected ? Typeface.BOLD : Typeface.NORMAL);
+        if (hyprYouMode()) return Typeface.create(mTerminalTypeface, Typeface.BOLD);
+        return selected ? Typeface.create(mTerminalTypeface, Typeface.BOLD) : mTerminalTypeface;
     }
 
     private void applyChipWatermark(@NonNull TextView tab, @NonNull WindowItem item,
