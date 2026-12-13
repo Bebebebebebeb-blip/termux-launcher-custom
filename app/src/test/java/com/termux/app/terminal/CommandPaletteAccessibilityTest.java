@@ -149,6 +149,35 @@ public class CommandPaletteAccessibilityTest {
         assertEquals(Arrays.asList("cap 1"), calls);
     }
 
+    /**
+     * TalkBack reads through the helper's cached tree while the rows rebuild under it: a populate
+     * for an id that no longer exists must answer an invisible dead node, never throw the
+     * helper's "must add text or a content description" — and its click must reach nobody.
+     */
+    @Test
+    public void staleVirtualIds_populateAsInvisibleDeadNodesAndTapNobody() {
+        CommandPaletteView view = palette();
+        view.setRows(Arrays.asList(
+            CommandPaletteView.Row.entry("Camera", null, "", true)), 0);
+        view.setKeycaps(Arrays.asList(new CommandPaletteView.Keycap("⌨", "kbd")));
+
+        for (int id : new int[] {ROW_BASE + 1, CHIP_BASE + 2, CAP_BASE + 1}) {
+            AccessibilityNodeInfo dead = node(view, id);
+            assertNotNull("a stale id still answers", dead);
+            assertFalse("nothing stale is shown to the reader", dead.isVisibleToUser());
+            assertTrue("nothing stale has a place", dead.getBoundsInParent().isEmpty());
+            assertNotNull("the helper demands text or a description", dead.getContentDescription());
+            assertEquals("a space satisfies it without speaking",
+                1, dead.getContentDescription().length());
+        }
+
+        AccessibilityNodeProvider provider = view.getAccessibilityNodeProvider();
+        assertFalse(provider.performAction(ROW_BASE + 1, AccessibilityNodeInfo.ACTION_CLICK, null));
+        assertFalse(provider.performAction(CHIP_BASE + 2, AccessibilityNodeInfo.ACTION_CLICK, null));
+        assertFalse(provider.performAction(CAP_BASE + 1, AccessibilityNodeInfo.ACTION_CLICK, null));
+        assertTrue("no stale click reached a callback", calls.isEmpty());
+    }
+
     @Test
     public void changingTheRows_changesTheNodes() {
         CommandPaletteView view = palette();

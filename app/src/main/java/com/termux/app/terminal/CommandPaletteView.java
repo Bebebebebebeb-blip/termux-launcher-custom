@@ -1728,6 +1728,20 @@ public final class CommandPaletteView extends View {
             for (int i = 0; i < mCapCount; i++) ids.add(A11Y_CAP_BASE + i);
         }
 
+        /**
+         * A node for an id the rows or keycaps no longer hold. TalkBack reads ids through the
+         * helper's cached tree, and the list behind them may rebuild — shrink, lose its chips —
+         * between caching and reading. The dead id still has to answer: an empty, invisible node
+         * carrying a space, because the helper rejects a virtual node with neither text nor a
+         * content description, and an invisible space is never spoken. Nothing may crash here.
+         */
+        private void populateDeadNode(@NonNull AccessibilityNodeInfoCompat node) {
+            node.setClassName("android.view.View");
+            node.setBoundsInParent(new Rect());
+            node.setVisibleToUser(false);
+            node.setContentDescription(" ");
+        }
+
         @Override
         protected void onPopulateNodeForVirtualView(int id,
                                                     @NonNull AccessibilityNodeInfoCompat node) {
@@ -1752,11 +1766,9 @@ public final class CommandPaletteView extends View {
                 node.setFocusable(true);
             } else if (id >= A11Y_CHIP_BASE) {
                 int row = id - A11Y_CHIP_BASE;
-                if (row >= mRows.size()) {
-                    // TalkBack reads ids through the helper's cached tree; the rows behind them
-                    // may have rebuilt — emptied — since. A populate for a dead id draws nothing
-                    // rather than dying in the user's face.
-                    node.setBoundsInParent(bounds);
+                if (row >= mRows.size() || mRows.get(row).action == null) {
+                    // A dead row id, or a row rebuilt without its chip since the id was cached.
+                    populateDeadNode(node);
                     return;
                 }
                 RectF chip = chipRect(rowTop(row), mFrame.right - dp(ROW_PAD_RIGHT));
@@ -1770,8 +1782,7 @@ public final class CommandPaletteView extends View {
             } else if (id >= A11Y_ROW_BASE) {
                 int index = id - A11Y_ROW_BASE;
                 if (index >= mRows.size()) {
-                    // Same guard as above: a stale id against a list that no longer has that row.
-                    node.setBoundsInParent(bounds);
+                    populateDeadNode(node);
                     return;
                 }
                 Row row = mRows.get(index);
@@ -1804,9 +1815,7 @@ public final class CommandPaletteView extends View {
                 int index = id - A11Y_CAP_BASE;
                 layoutKeycaps();
                 if (index < 0 || index >= mCapRects.size() || index >= mKeycaps.size()) {
-                    // Same stale-id guard as the rows above, for a keycap strip that rebuilt
-                    // smaller since TalkBack cached its ids.
-                    node.setBoundsInParent(bounds);
+                    populateDeadNode(node);
                     return;
                 }
                 RectF cap = mCapRects.get(index);
@@ -1826,7 +1835,9 @@ public final class CommandPaletteView extends View {
             if (mCallbacks == null) return false;
             if (id >= A11Y_CHIP_BASE) {
                 if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false;
-                mCallbacks.onRowActionTapped(id - A11Y_CHIP_BASE);
+                int row = id - A11Y_CHIP_BASE;
+                if (row >= mRows.size() || mRows.get(row).action == null) return false;
+                mCallbacks.onRowActionTapped(row);
                 return true;
             }
             if (id >= A11Y_ROW_BASE) {
@@ -1844,7 +1855,10 @@ public final class CommandPaletteView extends View {
             }
             if (id >= A11Y_CAP_BASE) {
                 if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false;
-                mCallbacks.onKeycapTapped(id - A11Y_CAP_BASE);
+                int index = id - A11Y_CAP_BASE;
+                layoutKeycaps();
+                if (index < 0 || index >= mCapCount) return false;
+                mCallbacks.onKeycapTapped(index);
                 return true;
             }
             return false;
