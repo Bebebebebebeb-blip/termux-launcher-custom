@@ -92,6 +92,8 @@ public final class DockIconCache {
     }
 
     @NonNull private final Resources resources;
+    /** This package's own name, so the launcher's own icon can take the monochrome treatment. */
+    @NonNull private final String ownPackageName;
     @NonNull private final DefaultIconSource defaultIconSource;
     @Nullable private final ArtworkSource artworkSource;
     @NonNull private final LruCache<String, Drawable> cache;
@@ -126,6 +128,8 @@ public final class DockIconCache {
                          @NonNull DefaultIconSource defaultIconSource,
                          @Nullable ArtworkSource artworkSource) {
         this.resources = resources;
+        String own = resources.getPackageName();
+        this.ownPackageName = own != null ? own : "";
         this.defaultIconSource = defaultIconSource;
         this.artworkSource = artworkSource;
         this.cache = new LruCache<String, Drawable>(resolveBudgetBytes(memoryClassMb)) {
@@ -319,9 +323,11 @@ public final class DockIconCache {
         Drawable raw = artwork.drawable;
         // The mode is named beside the token it was snapshotted with: in Material You an icon
         // without a monochrome layer is OFF (its original artwork), where glass tints it.
+        Drawable monoLayer = monochromeLayerFor(entry, raw);
         ThemedIconPolicy.Mode themedMode = ThemedIconPolicy.modeFor(
-            !token.isEmpty(), materialYou, monochromeLayer(raw) != null);
-        Drawable built = normalize(raw, sizePx, !entry.iconPackArtwork, badge, themedMode, tint);
+            !token.isEmpty(), materialYou, monoLayer != null);
+        Drawable built = normalize(raw, sizePx, !entry.iconPackArtwork, badge, themedMode, tint,
+            monoLayer);
         // A stand-in is rendered for now and never kept: the pack it waits for redraws it.
         if (built != null && !artwork.provisional
             && startEpoch == epoch && identity.equals(iconPackIdentity)
@@ -415,6 +421,16 @@ public final class DockIconCache {
     public Drawable normalize(@Nullable Drawable src, int sizePx, boolean tuneSaturation,
                               @NonNull Badge badge, @NonNull ThemedIconPolicy.Mode themedMode,
                               int tintColor) {
+        return normalize(src, sizePx, tuneSaturation, badge, themedMode, tintColor,
+            monochromeLayer(src));
+    }
+
+    /** {@link #normalize(Drawable, int, boolean, Badge, ThemedIconPolicy.Mode, int)} over a
+     *  monochrome layer the caller resolved for this entry (the launcher's own icon, below
+     *  API 33, has none to read from the artwork — see {@link #monochromeLayerFor}). */
+    private Drawable normalize(@Nullable Drawable src, int sizePx, boolean tuneSaturation,
+                               @NonNull Badge badge, @NonNull ThemedIconPolicy.Mode themedMode,
+                               int tintColor, @Nullable Drawable monochrome) {
         if (src == null || sizePx <= 0) {
             return src;
         }
@@ -438,8 +454,7 @@ public final class DockIconCache {
         ThemedIconPolicy.Mode effectiveMode = themedMode;
         Drawable themedSource = src;
         if (effectiveMode == ThemedIconPolicy.Mode.MONOCHROME_LAYER) {
-            Drawable layer = monochromeLayer(src);
-            if (layer != null) themedSource = layer;
+            if (monochrome != null) themedSource = monochrome;
             else effectiveMode = ThemedIconPolicy.Mode.TINTED;
         }
 
@@ -497,6 +512,33 @@ public final class DockIconCache {
             return ((AdaptiveIconDrawable) source).getMonochrome();
         }
         return null;
+    }
+
+    /**
+     * The monochrome layer to render {@code entry} from: the layer its artwork ships where the
+     * platform exposes one, else — for this launcher's own icon only — its adaptive foreground.
+     * Our icon ships a monochrome layer too (the v33 adaptive icon), but below API 33 nothing
+     * reads it, and on the Android 12 tablet the launcher's own entry stayed full-colour in
+     * Material You while every shipped glyph recoloured. Its foreground is a vector glyph made
+     * to be tinted as one shape, so it stands in for the layer there; every other app keeps
+     * the shipped rule exactly.
+     */
+    @Nullable
+    private Drawable monochromeLayerFor(@NonNull LauncherAppEntry entry,
+                                        @Nullable Drawable source) {
+        Drawable shipped = monochromeLayer(source);
+        if (shipped != null) return shipped;
+        return ownGlyphLayer(entry.appRef.packageName, ownPackageName, source);
+    }
+
+    /** {@link #monochromeLayerFor}'s fallback, pure so the own-package rule tests on the JVM. */
+    @Nullable
+    @VisibleForTesting
+    static Drawable ownGlyphLayer(@NonNull String entryPackage, @NonNull String ownPackage,
+                                  @Nullable Drawable source) {
+        if (!ownPackage.equals(entryPackage) || !(source instanceof AdaptiveIconDrawable))
+            return null;
+        return ((AdaptiveIconDrawable) source).getForeground();
     }
 
     /**

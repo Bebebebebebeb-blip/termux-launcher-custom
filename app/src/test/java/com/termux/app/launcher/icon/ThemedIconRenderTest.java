@@ -193,4 +193,37 @@ public class ThemedIconRenderTest {
         };
         assertSame(monochrome, DockIconCache.monochromeLayer(adaptive));
     }
+
+    @Test
+    public void ownGlyphLayer_answersTheForegroundOnlyForOurOwnAdaptiveIcon() {
+        Drawable foreground = new ColorDrawable(0xFFFF0000);
+        Drawable adaptive = new AdaptiveIconDrawable(new ColorDrawable(0xFF0000FF), foreground);
+
+        assertSame(foreground,
+            DockIconCache.ownGlyphLayer("com.termux", "com.termux", adaptive));
+        assertNull("another app's foreground is not a monochrome layer",
+            DockIconCache.ownGlyphLayer("com.example.app", "com.termux", adaptive));
+        assertNull(DockIconCache.ownGlyphLayer("com.termux", "com.termux", foreground));
+        assertNull(DockIconCache.ownGlyphLayer("com.termux", "com.termux", null));
+    }
+
+    /**
+     * The launcher's own entry in Material You: where the platform exposes no monochrome layer
+     * (below API 33), its vector foreground glyph is drawn solid in the tint like a shipped
+     * layer, instead of staying full-colour while every other glyph recolours.
+     */
+    @Test
+    public void ownIcon_takesTheMonochromeTreatmentInMaterialYou() {
+        DockIconCache cache = cache();
+        cache.setThemedTint(true, TINT, true, false);
+        Drawable icon = new AdaptiveIconDrawable(new ColorDrawable(0xFF0000FF),
+            new ColorDrawable(0xFFFF0000));
+        LauncherAppEntry own = new LauncherAppEntry(
+            new AppRef(resources.getPackageName(), "Main"), "own", icon);
+
+        Drawable rendered = cache.icon(own, SIZE_PX);
+
+        assertEquals("the glyph is solid tint, not the red foreground",
+            TINT, centrePixel(rendered));
+    }
 }

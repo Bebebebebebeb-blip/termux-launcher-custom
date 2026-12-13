@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- The monochrome layer of the adaptive icon: the same mark as ic_foreground, one
+         solid colour, so themed-icon tinting recolours the glyph shape itself. Kept inside
+         the ~66dp safe zone like the foreground (see ic_foreground). -->
+    <group
+        android:name="mark"
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.56"
+        android:scaleY="0.56">
+
+        <!-- chevron -->
+        <path
+            android:pathData="M20.8,17.9 L40.7,42.2 L20.8,63.5"
+            android:strokeWidth="7.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+
+        <!-- descending arrow + baseline -->
+        <path
+            android:pathData="M53,31 L87.3,66.4 L87.3,88.2 L19.8,88.2"
+            android:strokeWidth="7.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+
+        <!-- foot -->
+        <path
+            android:pathData="M70.2,88.2 L70.2,75.9"
+            android:strokeWidth="7.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
