@@ -925,3 +925,12 @@ under twenty items; past that, the oldest are re-judged first.
   `secondaryContainer`, idle numbers dimmed `onSurfaceVariant`, a coloured rim only while
   a window works or asks; the app dock stays at the bottom · tablet/pong, by hand
   (warn before any screenshot).
+- 2026-12-13 · branch feat/build-next · The HyprYou bar, maximal: the row window pills now
+  sit as workspaces in ONE `surfaceContainer` container pill (active pill
+  `secondaryContainer`, labels semibold, no watermark glyph/icon behind them); the
+  sessions chip is a full pill with 10dp side padding; the stats/marks stand in their own
+  `surfaceContainer` applet pills; the media strip is a round `surfaceContainer` pill with
+  `surfaceContainerHigh` transport buttons and a `secondaryContainer` play disc; the clock's
+  mono faces draw sans-medium; background-process rows are flat opaque pills; the bar stays
+  flat where it joins the dock or stands on the plank · tablet/pong, by hand (warn before
+  any screenshot).

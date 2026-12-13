@@ -45,14 +45,25 @@ workspaces pill (`surfaceContainer`, active button `secondaryContainer` under
 `onSecondaryContainer`, empty labels `onSurfaceVariant` at 60%), and a 1rem/500 clock.
 Floating, the bar takes the 16px rounding.
 
-The launcher's approximate copy, in this mode only: the status strip (STATUS element, TOP
-by default) takes the bar window's flat `colorBackground` fill with its glass shape and no
-rim (`HyprYouSurface.bar` via `GlassSurfaceFactory`); the sessions chip takes the applet
-pill (`surfaceContainer` / `onSurface`, borderless); the window chips take the workspaces
-dress (fully round, `secondaryContainer` active, idle labels `onSurfaceVariant` at 60%,
-a mark-coloured rim only while a window works or asks). The dock of applications stays at
-the bottom — HyprYou has no app dock in its bar either. Clock face, stats cluster and media
-slots keep their own dress; only the bar's ground and its two pill rows are restated.
+The launcher's maximal copy, in this mode only: the status strip (STATUS element, TOP by
+default) takes the bar window's flat `colorBackground` fill with its glass shape and no rim
+(`HyprYouSurface.bar` via `GlassSurfaceFactory`) — on every path, including the dock-join
+and on-plank detours, which hand the strip to the bar surface instead of the dock's glass.
+The sessions chip takes the applet pill whole (fully round, 0.625rem side padding,
+`surfaceContainer` / `onSurface`, borderless). The row window pills take the workspaces
+container: one `surfaceContainer` pill holds round buttons (`secondaryContainer` active
+under `onSecondaryContainer`, the rest transparent under `onSurface`, labels semibold as
+the desktop's 600s, no process watermark or app-icon silhouette behind them, a
+mark-coloured rim only while a window works or asks); the column chips take the same dress
+at 16sp. The trailing stats and marks stand in `surfaceContainer` applet pills of their
+own; the media player takes the MPRIS dress (strip panel `surfaceContainer` fully round,
+transport buttons on `surfaceContainerHigh`, play-pause `secondaryContainer`, artwork at
+the 0.625rem radius); the background-process rows go flat opaque `surfaceContainer`; the
+clock's mono faces draw in the medium sans (the desktop clock's 1rem/500). The dock of
+applications stays at the bottom — HyprYou has no app dock in its bar either. The bar's
+own 46dp height and 12dp module margins are recorded as tokens (`HyprYouSurface`
+`BAR_HEIGHT_DP` et al.) but not imposed: the strip's thickness and insets stay the layout
+editor's numbers, as the mode's sliders stay live after entry everywhere else.
 
 ## What deliberately does not transfer
 
