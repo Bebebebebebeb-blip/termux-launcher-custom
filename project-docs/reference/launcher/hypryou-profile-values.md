@@ -50,7 +50,13 @@ default) takes the bar window's flat `colorBackground` fill with its glass shape
 (`HyprYouSurface.bar` via `GlassSurfaceFactory`) — on every path, including the dock-join
 and on-plank detours, which hand the strip to the bar surface instead of the dock's glass.
 The sessions chip takes the applet pill whole (fully round, 0.625rem side padding,
-`surfaceContainer` / `onSurface`, borderless). The row window pills take the workspaces
+`surfaceContainer` / `onSurface`, borderless) and stands at the centre of the status row: a
+weightless spacer in the place strip takes a matching weight beside the window bar's own, and
+the badge's edge inset goes while centred. The clock takes its pill likewise at the bar's
+start: in this mode the slot forces the clock left (cell and painting alike, whatever the
+stored clock alignment says), sizes it to its tight fit width even alone, and draws the flat
+fully-round `surfaceContainer` pill behind it (0.625rem padding, the applet radius) — the
+date hairline stops at the pill instead of running to the pane's edges. The row window pills take the workspaces
 container: one `surfaceContainer` pill holds round buttons (`secondaryContainer` active
 under `onSecondaryContainer`, the rest transparent under `onSurface`, labels semibold as
 the desktop's 600s, no process watermark or app-icon silhouette behind them, a

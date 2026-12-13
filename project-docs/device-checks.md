@@ -13,6 +13,16 @@ over; an item two releases old is re-judged and dropped if nothing rides on it. 
 under twenty items; past that, the oldest are re-judged first.
 
 ## Agent
+- 2026-12-13 · branch feat/build-next · On the tablet in HyprYou: execute a bound chord
+  (e.g. open a new pane) and open the `?` table under the prefix · passes when the keybind
+  hint panel still shows on every executed bind with no edge of its background showing at its
+  top corners — both arcs parallel the terminal's own corner at the panel's inset, no square
+  leading corner — in the strip and the wide table, HyprYou and Liquid glass, keyboard up
+  and down. With media playing and the bar expanded, the clock's pill and the media strip
+  keep their gap and the date hairline stops at the pill; with several windows open the
+  centred sessions badge leaves the window chips readable in their half of the row, stats
+  shown or hidden; a vertical (column) bar keeps the badge at its top with no spacer showing
+  · the tablet over su with the developer's go-ahead for screenshots, or pong.
 - 2026-12-12 · branch fix/widgets-live-video · On pong: **warn the developer before taking
   any screenshot** (he complained about unannounced screenshots). With the rain-loop video
   set on Home · passes when the moving rain shows on the Widgets screen behind the widgets
