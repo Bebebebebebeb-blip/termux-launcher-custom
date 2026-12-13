@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
@@ -161,11 +162,13 @@ public class CommandPaletteAccessibilityTest {
             CommandPaletteView.Row.entry("Camera", null, "", true)), 0);
         view.setKeycaps(Arrays.asList(new CommandPaletteView.Keycap("⌨", "kbd")));
 
+        Rect bounds = new Rect();
         for (int id : new int[] {ROW_BASE + 1, CHIP_BASE + 2, CAP_BASE + 1}) {
             AccessibilityNodeInfo dead = node(view, id);
             assertNotNull("a stale id still answers", dead);
             assertFalse("nothing stale is shown to the reader", dead.isVisibleToUser());
-            assertTrue("nothing stale has a place", dead.getBoundsInParent().isEmpty());
+            dead.getBoundsInParent(bounds);
+            assertTrue("nothing stale has a place", bounds.isEmpty());
             assertNotNull("the helper demands text or a description", dead.getContentDescription());
             assertEquals("a space satisfies it without speaking",
                 1, dead.getContentDescription().length());
