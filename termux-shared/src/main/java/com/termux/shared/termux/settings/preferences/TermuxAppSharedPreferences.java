@@ -3386,7 +3386,8 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     public String getSurfaceRenderingMode() {
         return knownOrDefault(TERMUX_APP.KEY_SURFACE_RENDERING_MODE,
             TERMUX_APP.DEFAULT_SURFACE_RENDERING_MODE,
-            TERMUX_APP.SURFACE_RENDERING_GLASS, TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
+            TERMUX_APP.SURFACE_RENDERING_GLASS, TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU,
+            TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
     }
 
     public void setSurfaceRenderingMode(@Nullable String mode) {
@@ -3425,7 +3426,8 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     public String getSurfaceGlassMotion() {
         return knownOrDefault(TERMUX_APP.KEY_SURFACE_GLASS_MOTION,
             TERMUX_APP.DEFAULT_SURFACE_GLASS_MOTION,
-            TERMUX_APP.GLASS_MOTION_CLASSIC, TERMUX_APP.GLASS_MOTION_MIST);
+            TERMUX_APP.GLASS_MOTION_CLASSIC, TERMUX_APP.GLASS_MOTION_MIST,
+            TERMUX_APP.GLASS_MOTION_HYPR_YOU);
     }
 
     public void setSurfaceGlassMotion(@Nullable String motion) {

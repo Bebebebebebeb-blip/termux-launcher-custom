@@ -389,11 +389,17 @@ public final class MaterialYouSurface {
      * Material You takes the emphasized travel curve; glass (and null preferences) takes the
      * shared {@link Motion#settle()} curve, so a site that swaps in this call keeps its glass
      * motion bit-for-bit. Below API 21 there is no {@code PathInterpolator} and both modes
-     * share {@code Motion}'s decelerate fallback, exactly as glass always has.
+     * share {@code Motion}'s decelerate fallback, exactly as glass always has. HyprYou takes
+     * its own travel curve ({@code md3_standard}) — the third mode branches here so every
+     * call site that already asks this helper moves on HyprYou's curves without editing.
      */
     @NonNull
     public static Interpolator motionInterpolator(@Nullable TermuxAppSharedPreferences preferences) {
-        if (!isMaterialYou(preferences) || Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP)
+            return Motion.settle();
+        if (HyprYouSurface.isHyprYou(preferences))
+            return HyprYouSurface.travelInterpolator();
+        if (!isMaterialYou(preferences))
             return Motion.settle();
         return new PathInterpolator(EMPHASIZED_X1, EMPHASIZED_Y1, EMPHASIZED_X2, EMPHASIZED_Y2);
     }
@@ -402,12 +408,18 @@ public final class MaterialYouSurface {
      * {@link #motionInterpolator(TermuxAppSharedPreferences)} for a one-way reveal: entering
      * takes the emphasized decelerate curve, leaving for good the emphasized accelerate one.
      * Reversible travel (a sheet growing and shrinking on one clock) uses the general
-     * emphasized curve above instead.
+     * emphasized curve above instead. HyprYou takes {@code md3_decel} in and {@code
+     * md3_accel} out — the same points as the emphasized pair, because HyprYou's table is
+     * MD3's own — but through its own seam, so the two modes' tokens stay named apart.
      */
     @NonNull
     public static Interpolator motionInterpolator(@Nullable TermuxAppSharedPreferences preferences,
                                                   boolean entering) {
-        if (!isMaterialYou(preferences) || Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP)
+            return Motion.settle();
+        if (HyprYouSurface.isHyprYou(preferences))
+            return HyprYouSurface.motionInterpolator(entering);
+        if (!isMaterialYou(preferences))
             return Motion.settle();
         return entering
             ? new PathInterpolator(EMPHASIZED_DECELERATE_X1, EMPHASIZED_DECELERATE_Y1,
@@ -421,10 +433,13 @@ public final class MaterialYouSurface {
      * own glass duration in glass mode, the caller's Material You role duration in Material
      * You mode. The caller names both, so each site keeps the exact times it always ran in
      * glass — including a glass-motion profile's arrival times — and this mode only ever
-     * swaps in its own.
+     * swaps in its own. HyprYou times its reveals at its layers speed (3 → {@link
+     * HyprYouSurface#REVEAL_MS}): every site asking here animates a layer, never a window,
+     * so the popin's own times stay in {@link GlassMotion#HYPRYOU} where they belong.
      */
     public static long motionDurationMs(@Nullable TermuxAppSharedPreferences preferences,
                                         long glassMs, long materialYouMs) {
+        if (HyprYouSurface.isHyprYou(preferences)) return HyprYouSurface.REVEAL_MS;
         return isMaterialYou(preferences) ? materialYouMs : glassMs;
     }
 }

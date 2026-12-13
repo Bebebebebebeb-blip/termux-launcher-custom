@@ -1584,16 +1584,21 @@ public final class TermuxPreferenceConstants {
 
         /**
          * Which rendering mode dresses the surfaces: {@link #SURFACE_RENDERING_GLASS} (the
-         * default, today's liquid glass) or {@link #SURFACE_RENDERING_MATERIAL_YOU}.
+         * default, today's liquid glass), {@link #SURFACE_RENDERING_MATERIAL_YOU} or
+         * {@link #SURFACE_RENDERING_HYPR_YOU}.
          *
          * <p>Orthogonal to the material family above, to a Look and to the dock Style: it is the
          * Material You mode beside Liquid Glass, not a Look. A Look never writes it, a stored
          * look that carries it is ignored on apply, and an unknown or absent value reads as
-         * glass, so a store written by a newer build degrades to the shipped behaviour.</p>
+         * glass, so a store written by a newer build degrades to the shipped behaviour. HyprYou
+         * is a mode too, not a Look stop: entering it pins its recipe (see HyprYouSurface),
+         * after which the sliders stay live as its settings are on the desktop.</p>
          */
         public static final String KEY_SURFACE_RENDERING_MODE = "surface_rendering_mode";
         public static final String SURFACE_RENDERING_GLASS = "glass";
         public static final String SURFACE_RENDERING_MATERIAL_YOU = "material_you";
+        /** HyprYou (hyprland-material-you) beside Liquid Glass and Material You, as a mode. */
+        public static final String SURFACE_RENDERING_HYPR_YOU = "hypr_you";
         public static final String DEFAULT_SURFACE_RENDERING_MODE = SURFACE_RENDERING_GLASS;
 
         /*
@@ -1657,6 +1662,8 @@ public final class TermuxPreferenceConstants {
         public static final String GLASS_MOTION_CLASSIC = "classic";
         /** Obsidian-Music's springs: scale and blur settle in, a slower fade, a deeper scrim. */
         public static final String GLASS_MOTION_MIST = "mist";
+        /** HyprYou's popin: windows scale from 60% on md3_decel in and md3_accel out, no scrim. */
+        public static final String GLASS_MOTION_HYPR_YOU = "hypr_you";
         public static final String DEFAULT_SURFACE_GLASS_MOTION = GLASS_MOTION_CLASSIC;
 
         /**

@@ -73,6 +73,11 @@ import java.util.Map;
  */
 final class AppearanceEditorPanel {
 
+    /** The rendering toggle's segments: Liquid Glass, Material You, HyprYou. */
+    static final int RENDERING_GLASS = 0;
+    static final int RENDERING_MATERIAL_YOU = 1;
+    static final int RENDERING_HYPR_YOU = 2;
+
     /** What the user did in the bottom area. */
     interface Listener {
         /**
@@ -81,8 +86,8 @@ final class AppearanceEditorPanel {
          * accessibility step reports the one stop with it clear.
          */
         void onLookStop(int stop, boolean dragging);
-        /** The rendering mode toggle above the Look slider: true is Material You, false Liquid glass. */
-        default void onRenderingMode(boolean materialYou) {}
+        /** The rendering mode toggle above the Look slider: one of the RENDERING_* segments. */
+        default void onRenderingMode(int mode) {}
         /** Layout mode's Style toggle. */
         void onStyle(boolean floating);
         /** Layout mode's Corners slider, in dp. */
@@ -723,7 +728,9 @@ final class AppearanceEditorPanel {
             if (mRestating || !isChecked || mListener == null)
                 return;
             mListener.onRenderingMode(
-                checkedId == R.id.appearance_editor_rendering_material_you);
+                checkedId == R.id.appearance_editor_rendering_hypr_you ? RENDERING_HYPR_YOU
+                : checkedId == R.id.appearance_editor_rendering_material_you
+                    ? RENDERING_MATERIAL_YOU : RENDERING_GLASS);
         });
         for (int i = 0; i < mSliders.length; i++) {
             final int column = i;
@@ -1108,8 +1115,9 @@ final class AppearanceEditorPanel {
      * and the mode Undo or Discard puts back, land here. The Looks below keep reading as glass
      * controls in either mode; switching modes changes no other control in the sheet.
      */
-    void setRenderingMode(boolean materialYou) {
-        int id = materialYou ? R.id.appearance_editor_rendering_material_you
+    void setRenderingMode(int mode) {
+        int id = mode == RENDERING_HYPR_YOU ? R.id.appearance_editor_rendering_hypr_you
+            : mode == RENDERING_MATERIAL_YOU ? R.id.appearance_editor_rendering_material_you
             : R.id.appearance_editor_rendering_glass;
         if (mRenderingMode.getCheckedButtonId() == id)
             return;
@@ -1122,6 +1130,12 @@ final class AppearanceEditorPanel {
     boolean isRenderingMaterialYou() {
         return mRenderingMode.getCheckedButtonId()
             == R.id.appearance_editor_rendering_material_you;
+    }
+
+    /** Whether the rendering mode toggle stands on HyprYou now. */
+    boolean isRenderingHyprYou() {
+        return mRenderingMode.getCheckedButtonId()
+            == R.id.appearance_editor_rendering_hypr_you;
     }
 
     /**

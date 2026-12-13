@@ -8,9 +8,11 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
 
 /**
  * How glass surfaces move, as values: a press, an arrival and a departure, and the scrim behind a
- * modal one. Two profiles exist. {@link #CLASSIC} is what the app has always done, so a phone on
+ * modal one. Three profiles exist. {@link #CLASSIC} is what the app has always done, so a phone on
  * the default look moves exactly as before; {@link #MIST} is Obsidian-Music's motion (Apache-2.0,
- * decompiled from 2.5.1; see project-docs/reference/launcher/mist-preset-obsidian-values.md).
+ * decompiled from 2.5.1; see project-docs/reference/launcher/mist-preset-obsidian-values.md);
+ * {@link #HYPRYOU} is hyprland-material-you's animation table (popin 60% on md3_decel in and
+ * md3_accel out, menu-decel/accel fades, no scrim — Hyprland layers have none).
  *
  * <p>Pure values and arithmetic, no {@code Context}. {@link GlassMotionPlayer} is the one place
  * that turns them into animators.</p>
@@ -88,12 +90,28 @@ public final class GlassMotion {
     public final float backdropDim;
     /** True for eased curves (fast-out-slow-in / fast-out-linear-in) rather than the classic ones. */
     public final boolean obsidianCurves;
+    /**
+     * Cubic-bezier control points (x1, y1, x2, y2) for the arrival, the departure and a plain
+     * fade in or out, or null where the profile keeps the player's classic curves. HyprYou
+     * names all four; the player turns pure points into interpolators, so this class stays
+     * free of Android.
+     */
+    @Nullable public final float[] enterCurvePoints;
+    @Nullable public final float[] exitCurvePoints;
+    @Nullable public final float[] fadeInCurvePoints;
+    @Nullable public final float[] fadeOutCurvePoints;
+    /** How long a plain fade in and out takes; 0 while the profile names no fade curves. */
+    public final long fadeInMs;
+    public final long fadeOutMs;
 
     private GlassMotion(float pressScale, @NonNull Spring pressSpring, @NonNull Spring releaseSpring,
                         float enterScaleFrom, @Nullable Spring enterScaleSpring,
                         float enterBlurFromDp, @Nullable Spring enterBlurSpring,
                         long enterAlphaMs, long exitAlphaMs, float exitScaleTo, float backdropDim,
-                        boolean obsidianCurves) {
+                        boolean obsidianCurves,
+                        @Nullable float[] enterCurvePoints, @Nullable float[] exitCurvePoints,
+                        @Nullable float[] fadeInCurvePoints, @Nullable float[] fadeOutCurvePoints,
+                        long fadeInMs, long fadeOutMs) {
         this.pressScale = pressScale;
         this.pressSpring = pressSpring;
         this.releaseSpring = releaseSpring;
@@ -106,6 +124,12 @@ public final class GlassMotion {
         this.exitScaleTo = exitScaleTo;
         this.backdropDim = backdropDim;
         this.obsidianCurves = obsidianCurves;
+        this.enterCurvePoints = enterCurvePoints == null ? null : enterCurvePoints.clone();
+        this.exitCurvePoints = exitCurvePoints == null ? null : exitCurvePoints.clone();
+        this.fadeInCurvePoints = fadeInCurvePoints == null ? null : fadeInCurvePoints.clone();
+        this.fadeOutCurvePoints = fadeOutCurvePoints == null ? null : fadeOutCurvePoints.clone();
+        this.fadeInMs = fadeInMs;
+        this.fadeOutMs = fadeOutMs;
     }
 
     /**
@@ -117,18 +141,40 @@ public final class GlassMotion {
     public static final GlassMotion CLASSIC = new GlassMotion(
         1f, new Spring(0.75f, 400f), new Spring(0.55f, 300f),
         0.94f, null, 0f, null,
-        170L, 110L, 0.94f, 71f / 255f, false);
+        170L, 110L, 0.94f, 71f / 255f, false,
+        null, null, null, null, 0L, 0L);
 
     /** Obsidian-Music: press 0.92, dialog enter scale 0.9 to 1 and blur 20 to 0, scrim 0.55. */
     public static final GlassMotion MIST = new GlassMotion(
         0.92f, new Spring(0.75f, 400f), new Spring(0.55f, 300f),
         0.9f, new Spring(0.8f, 400f), 20f, new Spring(0.82f, 400f),
-        280L, 200L, 1f, 0.55f, true);
+        280L, 200L, 1f, 0.55f, true,
+        null, null, null, null, 0L, 0L);
+
+    /**
+     * HyprYou's animation table ({@code animation.lua}): windowsIn speed 5 {@code popin 60%}
+     * on {@code md3_decel} (0.05, 0.7, 0.1, 1), windowsOut speed 4 popin on {@code md3_accel}
+     * (0.3, 0, 0.8, 0.15); fades at speed 3 on {@code menu_decel} (0.1, 1, 0, 1) in and {@code
+     * menu_accel} (0.38, 0.04, 1, 0.07) out. Speeds map as 1000/speed ms (see HyprYouSurface),
+     * so the popin runs 200 ms in and 250 ms out and a fade 333 ms. No press, no blur flight,
+     * no scrim: Hyprland layers dim nothing behind them.
+     */
+    public static final GlassMotion HYPRYOU = new GlassMotion(
+        1f, new Spring(0.75f, 400f), new Spring(0.55f, 300f),
+        0.6f, null, 0f, null,
+        HyprYouSurface.WINDOWS_IN_MS, HyprYouSurface.WINDOWS_OUT_MS, 0.6f, 0f, false,
+        new float[] {0.05f, 0.7f, 0.1f, 1f},
+        new float[] {0.3f, 0f, 0.8f, 0.15f},
+        new float[] {0.1f, 1f, 0f, 1f},
+        new float[] {0.38f, 0.04f, 1f, 0.07f},
+        HyprYouSurface.REVEAL_MS, HyprYouSurface.REVEAL_MS);
 
     /** The profile a preset names; an unknown id is classic, so a newer build's value degrades. */
     @NonNull
     public static GlassMotion forId(@Nullable String id) {
-        return TERMUX_APP.GLASS_MOTION_MIST.equals(id) ? MIST : CLASSIC;
+        if (TERMUX_APP.GLASS_MOTION_MIST.equals(id)) return MIST;
+        if (TERMUX_APP.GLASS_MOTION_HYPR_YOU.equals(id)) return HYPRYOU;
+        return CLASSIC;
     }
 
     /** The profile the preferences name; classic while there are none yet. */

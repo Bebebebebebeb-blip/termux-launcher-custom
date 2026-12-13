@@ -13,6 +13,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -46,6 +47,7 @@ import com.termux.app.chrome.CornerTabGeometry;
 import com.termux.app.chrome.CornerTabGlyphs;
 import com.termux.app.chrome.CornerZones;
 import com.termux.app.chrome.GlassAnchor;
+import com.termux.app.chrome.HyprYouSurface;
 import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.wall.PaneControlsView;
@@ -2794,7 +2796,7 @@ public class TerminalPaneController {
         if (!arePaneAnimationsEnabled()) return;
         FloatingPaneContainer container = mFloatContainers.get(leaf);
         if (container == null) return;
-        container.setTranslationZ(-dp(FLOAT_ELEVATION_DP));
+        container.setTranslationZ(-dp(floatElevationDp()));
         container.setScaleX(0.99f);
         container.setScaleY(0.99f);
         container.animate()
@@ -2810,7 +2812,7 @@ public class TerminalPaneController {
         if (!arePaneAnimationsEnabled()) return;
         FrameLayout frame = mPaneFrames.get(session);
         if (frame == null || frame.getParent() == null) return;
-        frame.setTranslationZ(dp(FLOAT_ELEVATION_DP));
+        frame.setTranslationZ(dp(floatElevationDp()));
         frame.animate()
             .translationZ(0f)
             .setDuration(Motion.FLOAT_DEPTH_MS)
@@ -4100,6 +4102,21 @@ public class TerminalPaneController {
             TermuxAppSharedPreferences.build(mHostView.getContext(), false));
     }
 
+    /** HyprYou is a rendering mode too: read it where the float shadow is dressed. */
+    private boolean hyprYouMode() {
+        return HyprYouSurface.isHyprYou(
+            TermuxAppSharedPreferences.build(mHostView.getContext(), false));
+    }
+
+    /**
+     * The lift a floating pane stands at: HyprYou's shadow range (10dp) written as the
+     * elevation whose outline spread reaches it, the shipped 4dp everywhere else. The depth
+     * ramps measure from this, so a mode switch mid-flight still lands on the new lift.
+     */
+    private int floatElevationDp() {
+        return hyprYouMode() ? HyprYouSurface.SHADOW_ELEVATION_DP : FLOAT_ELEVATION_DP;
+    }
+
     private boolean paneGlassActive() {
         return PaneGlass.isActive(mSurfaceStyle);
     }
@@ -4252,8 +4269,10 @@ public class TerminalPaneController {
         // The floating panes wear their expressive wavy border only in Material You; the
         // dress is where the mode is re-read, so a look flip reaches the floats here.
         boolean expressiveBorder = materialYouMode();
-        for (FloatingPaneContainer container : mFloatContainers.values())
+        for (FloatingPaneContainer container : mFloatContainers.values()) {
             container.refreshWavyBorder(expressiveBorder, radiusPx);
+            container.refreshHyprYouShadow();
+        }
         // A dress can show or hide a slab without laying it out, which moves a hole as surely
         // as a resize does; the host re-dresses the backdrop's dim-only layer to match.
         if (mLiveVideoPassthrough) mHost.onLiveVideoPaneLayoutChanged();
@@ -6064,7 +6083,7 @@ public class TerminalPaneController {
             mLeaf = leaf;
             mWavyBorder = materialYouMode();
             mWavyBorderRadiusPx = paneRadiusPx();
-            setElevation(dp(FLOAT_ELEVATION_DP));
+            refreshHyprYouShadow();
             // The container itself stays transparent so the handle row shows only the pill;
             // the surface color lives on a wrapper rather than the shared pane frame, which
             // must stay unstyled for tiled rendering.
@@ -6283,6 +6302,22 @@ public class TerminalPaneController {
         }
 
         /** Material You flipped (or the pane radius moved): the border follows on next draw. */
+        /**
+         * The float's shadow in the mode in force: HyprYou's 10dp range at black 63/255
+         * (its {@code shadow.color 0x3F000000}), written as elevation plus outline shadow
+         * colours — the only shadow seam Android gives a view. Every other mode keeps the
+         * shipped lift and the platform's own shadow colour. Re-dressed with the wavy
+         * border in {@code applyPaneGlass}, so a mode switch reaches floats already up.
+         */
+        void refreshHyprYouShadow() {
+            setElevation(dp(floatElevationDp()));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                int color = hyprYouMode() ? HyprYouSurface.SHADOW_COLOR : Color.BLACK;
+                setOutlineAmbientShadowColor(color);
+                setOutlineSpotShadowColor(color);
+            }
+        }
+
         void refreshWavyBorder(boolean enabled, float radiusPx) {
             if (enabled == mWavyBorder && radiusPx == mWavyBorderRadiusPx) return;
             mWavyBorder = enabled;

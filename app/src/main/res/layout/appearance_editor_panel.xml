@@ -111,10 +111,11 @@
 
     <!-- ============================================================ Appearance mode -->
 
-    <!-- The rendering mode: which paint dresses the surfaces, glass or Material You. It stands
-         above the Look slider because the Looks are looks within glass mode; the toggle takes
-         the full content width in two equal segments, each minWidth 0 with autosizing text and
-         one ellipsised line, so Large text shrinks the words rather than pushing the row out. -->
+    <!-- The rendering mode: which paint dresses the surfaces — Liquid glass, Material You or
+         HyprYou. It stands above the Look slider because the Looks are looks within glass mode;
+         the toggle takes the full content width in three equal segments, each minWidth 0 with
+         autosizing text and one ellipsised line, so Large text shrinks the words rather than
+         pushing the row out. -->
     <com.google.android.material.button.MaterialButtonToggleGroup
         android:id="@+id/appearance_editor_rendering_mode"
         android:layout_width="0dp"
@@ -151,6 +152,21 @@
             android:maxLines="1"
             android:minWidth="0dp"
             android:text="@string/appearance_editor_rendering_material_you"
+            app:autoSizeMaxTextSize="14sp"
+            app:autoSizeMinTextSize="10sp"
+            app:autoSizeStepGranularity="1sp"
+            app:autoSizeTextType="uniform" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/appearance_editor_rendering_hypr_you"
+            style="@style/Widget.Termux.Button.Segment"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:text="@string/appearance_editor_rendering_hypr_you"
             app:autoSizeMaxTextSize="14sp"
             app:autoSizeMinTextSize="10sp"
             app:autoSizeStepGranularity="1sp"

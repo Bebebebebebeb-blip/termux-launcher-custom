@@ -8,6 +8,7 @@ import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
+import com.termux.app.chrome.HyprYouSurface;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceProperty;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceSlot;
@@ -152,6 +153,25 @@ public final class SurfacePresets {
             32, GlassControls.grainForGlass(55), 0, 27, 18, 18, 35, 70, 90,
             look -> look.put(TERMUX_APP.KEY_SURFACE_GLASS_VIBRANCY, 130))
     ));
+
+    /**
+     * The HyprYou mode's pinned recipe (hyprland-material-you at {@code 651c69f}; see
+     * {@link HyprYouSurface} for the value-by-value mapping). Deliberately not in {@link
+     * #PRESETS}: HyprYou is a rendering mode beside Liquid Glass, not a Look stop, so the
+     * Look slider never names it and {@link #matches} never recognises it — entering the
+     * mode applies it whole (applyLook), and the sliders stay live from there as HyprYou's
+     * own settings do. Flat desktop frost: blur 7 (size 4 × 3 passes compounded), grain 5
+     * (noise 0.05), face at the 0.85 shell floor, vibrancy 130 (0.3), and no edge at all —
+     * bend 0 over a 1px band with every Fancier Glass light off, because the desktop has no
+     * refraction edge to repeat. Scheme ink untinted and the hairline rim, the defaults.
+     */
+    public static final Preset HYPR_YOU = preset("hypryou", R.string.termux_surface_preset_hypryou,
+        TERMUX_APP.SURFACE_MATERIAL_GLASS, 50, HyprYouSurface.BLUR_DP,
+        HyprYouSurface.OPACITY_PERCENT, HyprYouSurface.GRAIN_PERCENT, 0, 0, 1, 0, 0, 0, 0,
+        look -> {
+            look.put(TERMUX_APP.KEY_SURFACE_GLASS_MOTION, TERMUX_APP.GLASS_MOTION_HYPR_YOU);
+            look.put(TERMUX_APP.KEY_SURFACE_GLASS_VIBRANCY, HyprYouSurface.VIBRANCY_PERCENT);
+        });
 
     private interface Extras {
         void addTo(Map<String, Object> look);

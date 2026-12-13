@@ -135,6 +135,39 @@ public class SurfacePresetsGlassTest {
     }
 
     @Test
+    public void hyprYouIsTheDesktopRecipePinnedByTheModeNotALook() {
+        // hyprland-material-you defaults: blur 7 (size 4 x 3 passes), grain 5 (noise 0.05),
+        // face at the 0.85 shell floor, vibrancy 130 (0.3), no refraction edge at all.
+        SurfacePresets.Preset hyprYou = SurfacePresets.HYPR_YOU;
+        assertEquals(7, hyprYou.values.get(TERMUX_APP.KEY_SURFACE_BASE_BLUR));
+        assertEquals(85, hyprYou.values.get(TERMUX_APP.KEY_SURFACE_BASE_OPACITY));
+        assertEquals(5, hyprYou.values.get(TERMUX_APP.KEY_SURFACE_BASE_GRAIN));
+        assertEquals(0, hyprYou.values.get(TERMUX_APP.KEY_SURFACE_BASE_TINT));
+        assertEquals(0, hyprYou.values.get(TERMUX_APP.KEY_FANCIER_GLASS_BEND));
+        assertEquals(0, hyprYou.values.get(TERMUX_APP.KEY_FANCIER_GLASS_SPECULAR));
+        assertEquals(0, hyprYou.values.get(TERMUX_APP.KEY_FANCIER_GLASS_DISPERSION));
+        assertEquals(0, hyprYou.values.get(TERMUX_APP.KEY_FANCIER_GLASS_CLARITY));
+        assertEquals(TERMUX_APP.GLASS_TINT_SCHEME,
+            hyprYou.values.get(TERMUX_APP.KEY_SURFACE_GLASS_TINT));
+        assertEquals(TERMUX_APP.GLASS_RIM_HAIRLINE,
+            hyprYou.values.get(TERMUX_APP.KEY_SURFACE_GLASS_RIM));
+        assertEquals(TERMUX_APP.GLASS_MOTION_HYPR_YOU,
+            hyprYou.values.get(TERMUX_APP.KEY_SURFACE_GLASS_MOTION));
+        assertEquals(130, hyprYou.values.get(TERMUX_APP.KEY_SURFACE_GLASS_VIBRANCY));
+        // A mode, not a Look stop: the shipped Looks never name it, and applying it leaves
+        // the rendering mode it was entered under alone.
+        assertFalse(SurfacePresets.presets().contains(hyprYou));
+
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
+        SurfacePresets.applyLook(preferences, hyprYou);
+        assertEquals(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU, preferences.getSurfaceRenderingMode());
+        assertEquals(7, preferences.getSurfaceBaseValue(SurfaceProperty.BLUR));
+        assertEquals(85, preferences.getSurfaceBaseValue(SurfaceProperty.OPACITY));
+        assertEquals(5, preferences.getSurfaceBaseValue(SurfaceProperty.GRAIN));
+        assertEquals(TERMUX_APP.GLASS_MOTION_HYPR_YOU, preferences.getSurfaceGlassMotion());
+    }
+
+    @Test
     public void aLookStoredBeforeFormatFourReadsAsNoSpecularDispersionOrClarity() {
         assertEquals(6, SurfacePresets.FORMAT_VERSION);
         Map<String, Object> look = SurfacePresets.deserialize(

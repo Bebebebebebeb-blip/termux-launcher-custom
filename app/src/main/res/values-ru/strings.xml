@@ -851,6 +851,7 @@
     <string name="termux_status_widget_ai_unloads_within_a_minute">ИИ-модель выгрузится менее чем через минуту</string>
     <string name="termux_surface_preset_minimal">Чистый</string>
     <string name="termux_surface_preset_liquid">Жидкое стекло</string>
+    <string name="termux_surface_preset_hypryou">HyprYou</string>
     <string name="termux_surface_tuning_clock_position_description">Положение часов: %1$s</string>
     <string name="termux_surface_tuning_keyboard">Клавиатура</string>
     <string name="termux_surface_tuning_unsaved_keep_editing">Продолжить редактирование</string>
@@ -3232,6 +3233,7 @@
     <string name="appearance_editor_rendering_description">Поверхность</string>
     <string name="appearance_editor_rendering_glass">Жидкое стекло</string>
     <string name="appearance_editor_rendering_material_you">Material You</string>
+    <string name="appearance_editor_rendering_hypr_you">HyprYou</string>
     <string name="appearance_editor_style_description">Стиль</string>
     <string name="appearance_editor_style_docked">Закреплено</string>
     <string name="appearance_editor_style_floating">Плавающее</string>

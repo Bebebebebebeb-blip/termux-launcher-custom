@@ -46,7 +46,9 @@ public final class GlassMotionPlayer {
         if (!motion.springy()) {
             card.animate().alpha(1f).scaleX(1f).scaleY(1f)
                 .setDuration(motion.enterAlphaMs)
-                .setInterpolator(new PathInterpolator(0.2f, 0.8f, 0.2f, 1f))
+                .setInterpolator(motion.enterCurvePoints != null
+                    ? curveOf(motion.enterCurvePoints)
+                    : new PathInterpolator(0.2f, 0.8f, 0.2f, 1f))
                 .withEndAction(onEnd)
                 .start();
             return;
@@ -92,9 +94,17 @@ public final class GlassMotionPlayer {
         android.view.ViewPropertyAnimator animator = card.animate().alpha(0f)
             .scaleX(motion.exitScaleTo).scaleY(motion.exitScaleTo)
             .setDuration(motion.exitAlphaMs);
-        if (motion.obsidianCurves)
+        if (motion.exitCurvePoints != null)
+            animator.setInterpolator(curveOf(motion.exitCurvePoints));
+        else if (motion.obsidianCurves)
             animator.setInterpolator(new PathInterpolator(0.4f, 0f, 1f, 1f));   // fast-out-linear-in
         animator.withEndAction(onEnd).start();
+    }
+
+    /** A profile's cubic-bezier points as an interpolator; the points are the profile's own. */
+    @NonNull
+    private static PathInterpolator curveOf(@NonNull float[] points) {
+        return new PathInterpolator(points[0], points[1], points[2], points[3]);
     }
 
     private interface Progress {
@@ -175,6 +185,13 @@ public final class GlassMotionPlayer {
                             long classicMs) {
         surface.animate().cancel();
         android.view.ViewPropertyAnimator animator = surface.animate().alpha(in ? 1f : 0f);
+        float[] fadeCurve = in ? motion.fadeInCurvePoints : motion.fadeOutCurvePoints;
+        if (fadeCurve != null) {
+            animator.setDuration(in ? motion.fadeInMs : motion.fadeOutMs)
+                .setInterpolator(curveOf(fadeCurve))
+                .start();
+            return;
+        }
         if (!motion.springy()) {
             animator.setDuration(classicMs).start();
             return;

@@ -46,7 +46,43 @@ public class GlassMotionTest {
     }
 
     @Test
+    public void hyprYouIsHyprlandsAnimationTable() {
+        // animation.lua: windowsIn speed 5 popin 60% md3_decel, windowsOut speed 4 popin
+        // md3_accel, fades speed 3 menu_decel in / menu_accel out; speeds as 1000/speed ms.
+        GlassMotion hyprYou = GlassMotion.HYPRYOU;
+        assertEquals(0.6f, hyprYou.enterScaleFrom, 0f);
+        assertEquals(0.6f, hyprYou.exitScaleTo, 0f);
+        assertEquals(200L, hyprYou.enterAlphaMs);
+        assertEquals(250L, hyprYou.exitAlphaMs);
+        assertCurve(new float[] {0.05f, 0.7f, 0.1f, 1f}, hyprYou.enterCurvePoints);
+        assertCurve(new float[] {0.3f, 0f, 0.8f, 0.15f}, hyprYou.exitCurvePoints);
+        assertCurve(new float[] {0.1f, 1f, 0f, 1f}, hyprYou.fadeInCurvePoints);
+        assertCurve(new float[] {0.38f, 0.04f, 1f, 0.07f}, hyprYou.fadeOutCurvePoints);
+        assertEquals(333L, hyprYou.fadeInMs);
+        assertEquals(333L, hyprYou.fadeOutMs);
+        // No press, no blur flight, no spring, no scrim: a tween profile like classic.
+        assertEquals(1f, hyprYou.pressScale, 0f);
+        assertEquals(0f, hyprYou.enterBlurFromDp, 0f);
+        assertNull(hyprYou.enterScaleSpring);
+        assertFalse(hyprYou.springy());
+        assertFalse(hyprYou.obsidianCurves);
+        assertEquals(0f, hyprYou.backdropDim, 0f);
+        // Classic and Mist name no curves of their own.
+        assertNull(GlassMotion.CLASSIC.enterCurvePoints);
+        assertNull(GlassMotion.MIST.exitCurvePoints);
+        assertEquals(0L, GlassMotion.CLASSIC.fadeInMs);
+    }
+
+    private static void assertCurve(float[] expected, float[] actual) {
+        org.junit.Assert.assertNotNull(actual);
+        assertEquals(expected.length, actual.length);
+        for (int i = 0; i < expected.length; i++)
+            assertEquals("point " + i, expected[i], actual[i], 0f);
+    }
+
+    @Test
     public void anIdIsResolvedAndAnUnknownOneIsClassic() {
+        assertSame(GlassMotion.HYPRYOU, GlassMotion.forId("hypr_you"));
         assertSame(GlassMotion.MIST, GlassMotion.forId("mist"));
         assertSame(GlassMotion.CLASSIC, GlassMotion.forId("classic"));
         assertSame(GlassMotion.CLASSIC, GlassMotion.forId("from-a-newer-build"));

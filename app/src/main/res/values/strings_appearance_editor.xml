@@ -24,6 +24,7 @@
     <string name="appearance_editor_rendering_description">Surface</string>
     <string name="appearance_editor_rendering_glass">Liquid glass</string>
     <string name="appearance_editor_rendering_material_you">Material You</string>
+    <string name="appearance_editor_rendering_hypr_you">HyprYou</string>
 
 
     <!-- The elements a tap in the frame selects; row 2's heading and the targets' descriptions. -->

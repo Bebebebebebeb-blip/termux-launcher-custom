@@ -550,12 +550,17 @@ public abstract class AppearanceEditorPanelFitBase {
         MaterialButton glass = root.findViewById(R.id.appearance_editor_rendering_glass);
         MaterialButton materialYou =
             root.findViewById(R.id.appearance_editor_rendering_material_you);
+        MaterialButton hyprYou =
+            root.findViewById(R.id.appearance_editor_rendering_hypr_you);
         assertEquals(View.VISIBLE, glass.getVisibility());
         assertEquals(View.VISIBLE, materialYou.getVisibility());
+        assertEquals(View.VISIBLE, hyprYou.getVisibility());
         assertEquals("equal segments", glass.getWidth(), materialYou.getWidth(), 1);
+        assertEquals("equal segments", glass.getWidth(), hyprYou.getWidth(), 1);
         assertTrue("48dp targets", glass.getHeight() >= Math.round(48 * density));
         assertTrue("48dp targets", materialYou.getHeight() >= Math.round(48 * density));
-        for (MaterialButton segment : new MaterialButton[] {glass, materialYou}) {
+        assertTrue("48dp targets", hyprYou.getHeight() >= Math.round(48 * density));
+        for (MaterialButton segment : new MaterialButton[] {glass, materialYou, hyprYou}) {
             assertEquals(segment.getText() + " is one line", 1, segment.getMaxLines());
             Layout layout = segment.getLayout();
             assertNotNull(segment.getText() + " has a layout", layout);
@@ -578,13 +583,13 @@ public abstract class AppearanceEditorPanelFitBase {
      */
     @Test
     public void restatingTheRenderingModeReportsNothing() {
-        java.util.List<Boolean> reported = new java.util.ArrayList<>();
+        java.util.List<Integer> reported = new java.util.ArrayList<>();
         mPanel.setListener(new AppearanceEditorPanel.Listener() {
             @Override public void onLookStop(int stop, boolean dragging) {
             }
 
-            @Override public void onRenderingMode(boolean materialYou) {
-                reported.add(materialYou);
+            @Override public void onRenderingMode(int mode) {
+                reported.add(mode);
             }
 
             @Override public void onStyle(boolean floating) {
@@ -612,7 +617,7 @@ public abstract class AppearanceEditorPanelFitBase {
             @Override public void onRetroEffect(String id) {
             }
         });
-        mPanel.setRenderingMode(true);
+        mPanel.setRenderingMode(AppearanceEditorPanel.RENDERING_MATERIAL_YOU);
         assertTrue("the toggle shows Material You", mPanel.isRenderingMaterialYou());
         assertEquals("a restatement is not the user's tap", 0, reported.size());
 
@@ -620,8 +625,14 @@ public abstract class AppearanceEditorPanelFitBase {
         ((com.google.android.material.button.MaterialButtonToggleGroup) root.findViewById(
             R.id.appearance_editor_rendering_mode))
             .check(R.id.appearance_editor_rendering_glass);
-        assertEquals(java.util.Collections.singletonList(false), reported);
+        assertEquals(java.util.Collections.singletonList(
+            AppearanceEditorPanel.RENDERING_GLASS), reported);
         assertFalse("the toggle shows Liquid glass", mPanel.isRenderingMaterialYou());
+        assertFalse("and not HyprYou either", mPanel.isRenderingHyprYou());
+
+        mPanel.setRenderingMode(AppearanceEditorPanel.RENDERING_HYPR_YOU);
+        assertTrue("the toggle shows HyprYou", mPanel.isRenderingHyprYou());
+        assertEquals("a restatement is not the user's tap", 1, reported.size());
     }
 
     @Test
