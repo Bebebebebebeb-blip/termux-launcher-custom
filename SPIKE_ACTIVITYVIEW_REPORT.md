@@ -1,7 +1,12 @@
 # SPIKE REPORT — ActivityView embedding (experiment only, do not land)
 
-Status: **BLOCKED on install-timing gate. Device test NOT performed.**
-The spike code is built and CI-green; it was never installed.
+Status: **DEVICE TEST PERFORMED 2026-12-13 ~22:59 (+06) — VERDICT: IMPOSSIBLE on this device.**
+`android.app.ActivityView` does not exist in this tablet's Android 12 (API 31)
+framework, so no third-party app can be embedded via ActivityView here,
+regardless of hidden-API exemption or root. Spike was installed, run,
+photographed, and **mainline was restored the same evening** (see
+"Device test" below). The earlier blocked-on-gate history is kept in
+"Why no device verdict (first attempt)" further down.
 
 ## Why no device verdict
 
@@ -101,10 +106,116 @@ over a full-screen container.
    `origin/feat/build-next` HEAD (or dispatch CI if none), verify
    `versionName` + `pidof com.termux`. Never leave spike installed.
 
+## Device test (2026-12-13, second attempt) — verdict: impossible here
+
+Foreground gate passed on the first poll: resumed activity was
+`com.termux/.app.TermuxActivity` (not merely installed — actually the
+launcher). Pre-install state: `versionName=1.3.0+dev.d33ac87`,
+`firstInstallTime=2026-09-16 20:00:16`; fork CI latest run
+49135478489 `success`, none in progress (re-checked with
+`gh run list --repo Bebebebebebeb-blip/termux-launcher-custom --limit 3`).
+
+1. Backed up the then-current base.apk to
+   `/data/data/com.termux/files/usr/tmp/opencode/install-final/backup-prespike.apk` (55 MB).
+2. Installed the spike APK (CI run 49124180097) with
+   `su -c "/system/bin/pm install -r -t -d …"`. Verified
+   `versionName=1.3.0+dev.8718d46`, `firstInstallTime` preserved
+   (`2026-09-16 20:00:16`), launcher pid alive. (The harness server
+   restarted mid-install both times this evening; each install
+   completed anyway and was verified after the restart.)
+3. Launched `su -c "am start -n com.termux/com.termux.app.spike.ActivityViewSpikeActivity"`
+   (manifest `.app.spike.ActivityViewSpikeActivity`). The spike became
+   the resumed activity. Screenshot:
+   `/data/data/com.termux/files/usr/tmp/opencode/avspike-evidence/test2-20261213/avspike1.png`
+   Full AVSpike logcat:
+   `…/test2-20261213/logcat-avspike-full.txt`.
+
+Status strip in the screenshot, verbatim stage lines:
+
+```text
+AVSpike onCreate sdk=31 device=Lenovo TB128FU targetSdk=28
+target=com.metrolist.music component=null
+stage=exemptions begin
+exempt prefixes=[] FAILED: java.lang.NullPointerException: null receiver
+exempt prefixes=[Landroid/app/ActivityView;] FAILED: …
+exempt prefixes=[Landroid/app/ActivityView;, Landroid/app/IActivityTaskManager;, Landroid/view/WindowManager;, Landroid/hardware/display/DisplayManager;] FAILED: …
+exempt prefixes=[L] FAILED: …
+stage=exemptions done ok=false
+stage=instantiate ActivityView FAILED: java.lang.ClassNotFoundException: android.app.ActivityView
+stage=instantiate FAILED view==null, giving up
+```
+
+Key logcat lines (tag `AVSpike`, pid 19472):
+
+```text
+12-13 22:59:18.226 19472 19472 I AVSpike : exempt prefixes=[] FAILED: java.lang.NullPointerException: null receiver
+12-13 22:59:18.228 19472 19472 I AVSpike : stage=exemptions done ok=false
+12-13 22:59:18.236 19472 19472 E AVSpike : stage=instantiate ActivityView FAILED: java.lang.ClassNotFoundException: android.app.ActivityView
+12-13 22:59:18.236 19472 19472 E AVSpike : Caused by: java.lang.ClassNotFoundException: Didn't find class "android.app.ActivityView" on path: DexPathList[[zip file "/data/app/~~Ae90-U91oSZlrTbK8fnI9Q==/com.termux-4dD9kngtqG5BCS10XRJB0Q==/base.apk"],nativeLibraryDirectories=[…]]
+12-13 22:59:18.236 19472 19472 I AVSpike : stage=instantiate FAILED view==null, giving up
+```
+
+Two distinct failures; only the second is fatal to the idea:
+
+- **Probe bug (exemption stage):** every exemption call threw
+  `NullPointerException: null receiver` at
+  `ActivityViewSpikeActivity.java:160` — the probe calls
+  `Method.invoke(null, …)` on `VMRuntime.setHiddenApiExemptions`,
+  which is an *instance* method (must invoke on
+  `VMRuntime.getRuntime()`). So the in-process exemption was never
+  actually attempted by this build. Fixing that one line would be
+  needed to test the exemption question in isolation.
+- **Fatal (instantiate stage): the class is not in the ROM.**
+  `Class.forName("android.app.ActivityView")` → `ClassNotFoundException`.
+  To distinguish hidden-API denial from genuine absence, the boot
+  jars were searched directly: byte-count of `ActivityView` in the
+  dex entries of `/system/framework/framework.jar` is **0** (sanity
+  controls in the same dex: `Landroid/app/Activity;` ×7,
+  `VirtualDisplay` ×36), and across **all** `/system/framework/*.jar`
+  the total is **0**. The class was removed from the framework in
+  Android 12; no exemption (in-process or root-relaxed
+  `hidden_api_policy`) can conjure a class that is not in the dex.
+  For that reason the report's earlier "try root hidden-API
+  relaxation and relaunch" fallback was **not** run — it cannot
+  change this outcome. No hidden-API property/setting was changed
+  at any point (verified after: `dalvik.vm.hiddenapi.policy` empty,
+  `settings get global hidden_api_policy` = `null`, no `hidden`
+  props).
+
+Interaction probes (tap play/pause, IME/search field, rotation,
+audio) were **not applicable**: no ActivityView instance ever
+existed, so `startActivity` was never reached and nothing was
+embedded to tap. `dumpsys media_session` before vs after is
+identical — the only session is the pre-existing paused
+`com.metrolist.music.tap.debug` session (state=2, position=61159,
+speed=0.0), untouched by the spike. Touch/IME/audio through
+ActivityView remain formally untested, but moot for this route on
+API 31. Target compatibility note: the default target
+`com.metrolist.music` is present, but the live session is from
+`com.metrolist.music.tap.debug`.
+
+**Restore (done before this report was written):** `origin/feat/build-next`
+was still `f570f994a` (docs-only beyond `d33ac87`, fetched read-only
+in the main worktree), so the existing mainline artifact from run
+49135478489 was reinstalled:
+`su -c "/system/bin/pm install -r -t -d /data/data/com.termux/files/usr/tmp/opencode/install-final/run-49135478489/termux-app_v1.3.0+dev.d33ac87_termux_apt-android-7_arm64-v8a.apk"`.
+Verified on device afterwards: `versionName=1.3.0+dev.d33ac87`
+(**not** the spike), `firstInstallTime=2026-09-16 20:00:16`
+preserved, `pidof com.termux` alive (24132), launcher
+`com.termux/.app.TermuxActivity` resumed. **The spike is not left
+installed.** The pre-spike backup at `backup-prespike.apk` is no
+longer needed for rollback but is kept in tmp.
+
 ## Recommendation
 
-Re-run only steps 1–5 above when the other agent's install has landed
-and no CI is running. The probe is ready; the open questions
-(exemption works on API 31 targetSdk-28? virtual-display start of a
-foreign package permitted? touch/IME/audio through ActivityView?)
-remain **unanswered** — no evidence either way yet.
+Do not pursue ActivityView embedding on Android 12+ devices: the
+class is absent from the API 31 framework (removed in Android 12),
+so the route is dead before hidden-API policy even matters — and
+this probe additionally shows targetSdk-28 processes have no other
+leverage here. Any future "embed a third-party app" work would need
+a different mechanism (e.g. a privileged/virtual-display
+implementation of one's own via the shell/privileged lane), not
+`android.app.ActivityView`. If the exemption question itself is ever
+revisited on an older ROM where the class exists, first fix the
+probe's `invoke(null, …)` receiver bug (`VMRuntime.getRuntime()`).
+
