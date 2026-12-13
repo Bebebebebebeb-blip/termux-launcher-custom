@@ -1,9 +1,34 @@
+<!-- DRAFT — first release of this fork (Bebebebebebeb-blip/termux-launcher-custom). Not yet
+published: no tag or GitHub release exists for it. The upstream v1.3.0 notes below are kept
+because this release is built on them; the fork's own additions are the first subsection. -->
+
 ## v1.3.0
 
-The finished 1.x launcher: Linux apps that follow your typing, a drawer you can drive from the
-keyboard, and the fixes from months of 2.0 testing brought back to the launcher you already use.
+The first public release of this fork: the finished 1.x launcher — Linux apps that follow your
+typing, a drawer you can drive from the keyboard, and the fixes from months of 2.0 testing brought
+back to the launcher you already use — with this fork's looks, live video wallpapers and
+free-window mode on top.
 
 ### New
+
+#### Looks, wallpapers and windows (new in this fork)
+
+- Three rendering modes you can switch between in the Appearance editor: Material You Expressive,
+  Liquid Glass with living edge light, and HyprYou, which dresses the whole top strip as a desktop
+  bar. The status bar clock stands in its own pill, with the sessions badge centred.
+- Live video wallpapers: pick a video in the theme picker (Ctrl+Alt+T) or with
+  `launcherctl wallpaper set`. It plays through glass panes and the widgets page, and a pane dim
+  of 0 clears the veil over it entirely.
+- Free-window mode (Ctrl+Alt+Shift+F) floats panes over the pinned Home desktop; at a dim of 0 the
+  desktop shows cleanly through the windows. `pane.open` accepts `float=true`.
+- Material You system themed icons: apps that ship a monochrome layer draw it in your system
+  accent, and themes can carry their own icon pack and config files, applied together when the
+  theme is picked.
+- App icons as tiles on the widgets grid (long-press a free spot → Add app icon), and a wavy
+  expressive border around floating panes.
+- Every keybind announces itself on a pill as it runs, and the `?` hint panel lists every
+  configured bind, including your own `--label` names.
+- A Language row in Settings switches the launcher between English and Russian.
 
 #### Linux apps
 
@@ -112,6 +137,14 @@ keyboard, and the fixes from months of 2.0 testing brought back to the launcher 
 - Locking the A–Z strip no longer turns off root.
 - The privileged helper installs on x86_64 devices.
 
+#### In this fork
+
+- Widget cards stay opaque and readable in Material You, and the live video shows through the
+  Material You Home page too.
+- Switching looks (Material You ↔ Liquid Glass ↔ HyprYou) over a live wallpaper keeps it playing.
+
 ### Editions
 
-Nothing is exclusive to the Nix or VAJ build in this release.
+This is the first release of this fork and ships the `com.termux` build (arm64-v8a APK) only.
+The upstream 1.x items above are included because this release is built on them; nothing here is
+exclusive to a Nix or VAJ build, which this fork does not publish.
