@@ -146,6 +146,26 @@ public final class CommandPaletteFilter {
             @Nullable JSONObject arguments,
             @Nullable String argumentName,
             @Nullable List<String> argumentChoices,
+            @Nullable String iconKey
+        ) {
+            this(toolName, title, subtitle, category, bindings, enabled, disabledReason,
+                requiresConfirmation, risk, arguments, argumentName, argumentChoices, iconKey,
+                Collections.<String>emptyList());
+        }
+
+        public Entry(
+            @NonNull String toolName,
+            @NonNull String title,
+            @NonNull String subtitle,
+            @NonNull String category,
+            @NonNull List<String> bindings,
+            boolean enabled,
+            @Nullable String disabledReason,
+            boolean requiresConfirmation,
+            @NonNull LauncherToolRegistry.ToolRisk risk,
+            @Nullable JSONObject arguments,
+            @Nullable String argumentName,
+            @Nullable List<String> argumentChoices,
             @Nullable String iconKey,
             @NonNull List<String> aliases
         ) {
