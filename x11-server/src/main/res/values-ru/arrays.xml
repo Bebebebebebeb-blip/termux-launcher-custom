@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="touchscreenInputModesEntries">
+        <item>Тачпад</item>
+        <item>Имитация сенсорного экрана</item>
+        <item>Прямое касание</item>
+    </string-array>
+    <string-array name="screenIdleTimeoutEntries">
+        <item>Никогда (не выключать экран)</item>
+        <item>1 минута</item>
+        <item>5 минут</item>
+        <item>10 минут</item>
+        <item>20 минут</item>
+        <item>1 час</item>
+        <item>Системная</item>
+    </string-array>
+    <string-array name="transformCapturedPointerEntries">
+        <item>Нет</item>
+        <item>По часовой стрелке</item>
+        <item>Против часовой стрелки</item>
+        <item>Вверх ногами</item>
+        <item>Автоматически (для тачпада)</item>
+    </string-array>
+</resources>
