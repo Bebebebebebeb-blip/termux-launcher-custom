@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
+import com.termux.app.SplitLaunch;
 import com.termux.app.TermuxActivity;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherRankingEngine;
@@ -460,7 +461,13 @@ public final class TerminalCommandPalette {
             app.label,
             // The subtitle doubles as the only place the palette says a row is bindable;
             // drawRow renders the description on the focused row alone, so this costs no rows.
-            context.getString(R.string.palette_app_row_subtitle, app.appRef.packageName),
+            // On a device that can split, it also names the row's beside chip, so the chip
+            // is never a mystery button: the same sentence carries both affordances.
+            context.getString(
+                SplitLaunch.deviceSupportsSplitScreen(context)
+                    ? R.string.palette_app_row_subtitle_beside
+                    : R.string.palette_app_row_subtitle,
+                app.appRef.packageName),
             LauncherToolRegistry.CATEGORY_APPS,
             stroke == null ? Collections.<String>emptyList()
                 : Collections.singletonList(stroke),
@@ -569,6 +576,16 @@ public final class TerminalCommandPalette {
             false,
             LauncherToolRegistry.ToolRisk.LOW,
             null).withAliases(bilingualTitleAliases(context, R.string.palette_contacts_allow));
+    }
+
+    /**
+     * Whether a row is one installed app opening by stable id — the rows that carry the
+     * open-beside chip and normal-open on the row itself. Pure, so the chip mapping is
+     * testable without an activity.
+     */
+    static boolean isAppRow(@NonNull CommandPaletteFilter.Entry entry) {
+        return LauncherToolRegistry.CATEGORY_APPS.equals(entry.category)
+            && LauncherToolRegistry.TOOL_APP_LAUNCH.equals(entry.toolName);
     }
 
     /**

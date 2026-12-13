@@ -545,12 +545,15 @@
     <string name="notif_history_no_match">Нет подходящих приложений</string>
     <string name="notif_history_title">История уведомлений</string>
     <string name="palette_app_row_subtitle">%1$s · удерживайте для привязки клавиши</string>
+    <string name="palette_app_row_subtitle_beside">%1$s · ⧉ открывает рядом · удерживайте для привязки клавиши</string>
     <string name="palette_capture_needs_key_event">Эта клавиатура отправляет текст, а не клавиши — используйте встроенную или аппаратную клавиатуру для перехвата</string>
     <string name="palette_capture_saved">%1$s привязано к %2$s</string>
     <string name="palette_category_clipboard">Буфер обмена</string>
     <string name="palette_category_session">Сессия</string>
     <string name="palette_category_window">Окно</string>
     <string name="palette_contact_open_failed">Не удалось открыть этот контакт</string>
+    <string name="palette_app_open_beside_failed">Раздельный экран недоступен для этого приложения или устройства</string>
+    <string name="palette_a11y_open_beside">Открыть рядом</string>
     <string name="palette_keyboard_form_active">Текущий тип</string>
     <string name="palette_meta_awaiting_key">нажмите клавишу</string>
     <string name="palette_no_match">НЕТ СОВПАДЕНИЙ — ⏎ ВЫПОЛНИТСЯ «%1$s» В ОБОЛОЧКЕ</string>

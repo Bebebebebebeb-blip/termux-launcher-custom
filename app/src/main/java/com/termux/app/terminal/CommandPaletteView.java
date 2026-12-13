@@ -101,8 +101,8 @@ public final class CommandPaletteView extends View {
         @Nullable final Drawable icon;
         /**
          * Trailing chip the row carries, or {@code null} for rows without one.
-         * The contact results' call button: the one row kind with an action
-         * beside its name, so it is the only kind that draws one.
+         * A contact row's call button, or an app row's open-beside button: the row
+         * kinds with an action beside their name.
          */
         @Nullable final Action action;
 
@@ -152,12 +152,21 @@ public final class CommandPaletteView extends View {
          * A trailing chip: an icon drawn inside its own round, so a
          * contact's call button is a button, not a word. Tapping it
          * opens the dialer on the row's number; the user places the call.
+         * An app row's chip carries its own label instead and opens the
+         * app beside the terminal.
          */
         public static final class Action {
             @NonNull public final Drawable icon;
+            /** Accessibility label for the chip, or 0 for the call chip's own ("Call"). */
+            public final int labelRes;
 
             public Action(@NonNull Drawable icon) {
+                this(icon, 0);
+            }
+
+            public Action(@NonNull Drawable icon, @androidx.annotation.StringRes int labelRes) {
                 this.icon = icon;
+                this.labelRes = labelRes;
             }
         }
 
@@ -1774,9 +1783,11 @@ public final class CommandPaletteView extends View {
                 RectF chip = chipRect(rowTop(row), mFrame.right - dp(ROW_PAD_RIGHT));
                 roundOut(chip, bounds);
                 node.setClassName("android.widget.Button");
-                node.setText(getContext().getString(R.string.palette_a11y_call));
-                node.setContentDescription(getContext().getString(R.string.palette_a11y_call)
-                    + ", " + mRows.get(row).primary);
+                int labelRes = mRows.get(row).action.labelRes;
+                String chipLabel = getContext().getString(
+                    labelRes != 0 ? labelRes : R.string.palette_a11y_call);
+                node.setText(chipLabel);
+                node.setContentDescription(chipLabel + ", " + mRows.get(row).primary);
                 node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
                 node.setClickable(true);
             } else if (id >= A11Y_ROW_BASE) {

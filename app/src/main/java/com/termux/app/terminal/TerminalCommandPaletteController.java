@@ -31,6 +31,7 @@ import com.termux.app.haptics.Haptics;
 import com.termux.app.notice.AppNotice;
 import com.termux.R;
 import com.termux.app.Spring;
+import com.termux.app.SplitLaunch;
 import com.termux.app.TermuxActivity;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherUsageStatsStore;
@@ -189,6 +190,8 @@ public final class TerminalCommandPaletteController
     private final Map<String, Drawable> mRowIcons = new HashMap<>();
     /** The phone inside a contact row's call chip; white, so it reads on the glass. */
     @Nullable private Drawable mCallIcon;
+    /** The two halves inside an app row's open-beside chip; white, like the phone. */
+    @Nullable private Drawable mSplitIcon;
     /**
      * Stable id to the chord bound to that app. Built once per show() and again when a cold app
      * cache lands or a capture writes a new binding — never per keystroke, since resolving it walks
@@ -797,11 +800,21 @@ public final class TerminalCommandPaletteController
                 ? mActivity.getString(R.string.palette_row_hold_to_bind)
                 : mActivity.getString(R.string.palette_row_subtitle_hold_to_bind, description);
         }
+        // A contact row carries its call button and an app row its open-beside chip — the
+        // row itself always means the plain action (open the card, launch the app), and
+        // the chip is the row's one beside-action. The allow row carries neither.
+        CommandPaletteView.Row.Action chip = null;
+        if (contact) {
+            chip = new CommandPaletteView.Row.Action(mCallIcon);
+        } else if (entry.enabled && TerminalCommandPalette.isAppRow(entry)
+            && SplitLaunch.deviceSupportsSplitScreen(mActivity)) {
+            ensureSplitIcon();
+            chip = new CommandPaletteView.Row.Action(mSplitIcon, R.string.palette_a11y_open_beside);
+        }
         rows.add(CommandPaletteView.Row.entry(entry.title, description,
             entry.shortcutLabel(), entry.enabled,
             entry.iconKey == null ? null : mRowIcons.get(entry.iconKey),
-            // A contact row carries its call button; no other row has one, the allow row included.
-            contact ? new CommandPaletteView.Row.Action(mCallIcon) : null));
+            chip));
         mRowEntries.add(entry);
     }
 
@@ -1257,6 +1270,12 @@ public final class TerminalCommandPaletteController
         mCallIcon = ContextCompat.getDrawable(mActivity, R.drawable.ic_palette_dial);
     }
 
+    /** The two halves inside an app row's open-beside chip; white, like the phone. */
+    private void ensureSplitIcon() {
+        if (mSplitIcon != null) return;
+        mSplitIcon = ContextCompat.getDrawable(mActivity, R.drawable.ic_palette_open_beside);
+    }
+
     /**
      * The allow row, picked: asks for contact access once per show. The row
      * leaves with the ask, and a refusal keeps it away for the rest of the
@@ -1678,6 +1697,39 @@ public final class TerminalCommandPaletteController
         }
     }
 
+    /**
+     * An app row's beside chip: the app opens in the other half of a system split-screen
+     * pair, the terminal staying in this half. A refusal — the device cannot split, the
+     * app will not resize, the launch itself failed — is reported on the notice pill and
+     * nothing opens: falling back to a plain launch would hide that beside failed, and
+     * the row itself is still there to open the app normally. Counted as a launch once
+     * it opens, so usage ranking learns it the way a plain app launch does.
+     */
+    private void openAppBeside(@NonNull CommandPaletteFilter.Entry entry) {
+        JSONObject arguments = entry.arguments;
+        String stableId = arguments == null ? "" : arguments.optString("query", "");
+        if (stableId.isEmpty()) return;
+        com.termux.app.launcher.model.LauncherAppEntry app = null;
+        for (com.termux.app.launcher.model.LauncherAppEntry candidate
+            : mAppProvider.getAllApps()) {
+            if (stableId.equals(candidate.appRef.stableId())) {
+                app = candidate;
+                break;
+            }
+        }
+        mStats.recordRun(CommandPaletteActionStats.keyFor(entry));
+        rememberPick();
+        playTick();
+        collapse();
+        boolean opened = app != null && SplitLaunch.launchBeside(mActivity, app);
+        if (!opened) {
+            AppNotice.refusal(mActivity,
+                mActivity.getString(R.string.palette_app_open_beside_failed));
+            return;
+        }
+        LauncherUsageStatsStore.getInstance(mActivity).recordLaunch(stableId);
+    }
+
     /** No match: ⏎ hands the query to the shell verbatim. */
     private void runQueryInShell() {
         // An actions-only search never reaches the shell: ">name" there would truncate a file.
@@ -1748,16 +1800,23 @@ public final class TerminalCommandPaletteController
         beginCapture(entry);
     }
 
-    /** A contact row's call chip: opens the dialer on the number the row carries. */
+    /**
+     * A row's own chip: a contact row's dials its number, an app row's opens the app
+     * beside the terminal. Any other row carries no chip, so a tap here is never routed.
+     */
     @Override
     public void onRowActionTapped(int index) {
         if (index < 0 || index >= mRowEntries.size()) return;
         CommandPaletteFilter.Entry entry = mRowEntries.get(index);
-        if (entry == null
-            || !TerminalCommandPalette.CATEGORY_CONTACTS.equals(entry.category)) return;
+        if (entry == null) return;
         mFocus = index;
-        notePick(entry);
-        callContact(entry);
+        if (TerminalCommandPalette.CATEGORY_CONTACTS.equals(entry.category)) {
+            notePick(entry);
+            callContact(entry);
+        } else if (TerminalCommandPalette.isAppRow(entry)) {
+            notePick(entry);
+            openAppBeside(entry);
+        }
     }
 
     @Override
