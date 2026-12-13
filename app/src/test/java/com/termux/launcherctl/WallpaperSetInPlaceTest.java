@@ -34,8 +34,9 @@ import java.util.function.BiConsumer;
 
 /**
  * {@code launcherctl wallpaper set} re-dresses the launcher the way the picker's Apply does: the
- * same in-place apply on the launcher on screen, and no recreate while wallpaper mode is already
- * on (a recreate there closed an open Look editor).
+ * same in-place apply on the launcher on screen, and while wallpaper mode is already on neither
+ * a recreate (that closed an open Look editor) nor the styling reload that used to ride along —
+ * the in-place apply, or the arrival re-read off screen, already carries the new picture.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -78,16 +79,19 @@ public class WallpaperSetInPlaceTest {
     }
 
     @Test
-    public void aSetWhileTheModeIsOnAsksForAnInPlaceRestyle() {
+    public void aSetWhileTheModeIsOnRestylesInPlaceWithoutAStylingReload() {
+        // No launcher on screen: the apply records the mode only. Already on, that writes
+        // nothing, so no reload is broadcast and none is owed on the next resume — the arrival
+        // re-reads the picture itself. (Before: a full restyle rode along on every apply.)
         preferences.setUseSystemWallpaperEnabled(true);
         int before = stylingBroadcasts().size();
 
         DeviceControlRoutes.homeWallpaperLanded(app, WallpaperManager.FLAG_SYSTEM);
 
-        List<Intent> styling = stylingBroadcasts();
-        assertEquals(before + 1, styling.size());
-        assertFalse("mode already on: no recreate",
-            styling.get(styling.size() - 1).getBooleanExtra(TERMUX_ACTIVITY.EXTRA_RECREATE_ACTIVITY, true));
+        assertEquals("mode already on: no styling reload broadcast", before, stylingBroadcasts().size());
+        assertFalse("and none owed on the next resume",
+            (Boolean) ReflectionHelpers.getStaticField(
+                TermuxActivity.class, "sPendingStyleReloadOnNextResume"));
         assertTrue(preferences.isUseSystemWallpaperEnabled());
     }
 
@@ -104,7 +108,10 @@ public class WallpaperSetInPlaceTest {
     }
 
     @Test
-    public void aLauncherOffScreenOnlyRecordsTheRestyle() {
+    public void aLauncherOffScreenRecordsNothingWhenTheModeIsAlreadyOn() {
+        // Off screen the apply runs no in-place pass; with the mode already on there is also
+        // nothing to record — the arrival re-reads the picture (refreshWallpaperPicture) and
+        // re-dresses only if it moved. A switch onto the mode still records its reload above.
         preferences.setUseSystemWallpaperEnabled(true);
         liveActivity(false);
         int before = stylingBroadcasts().size();
@@ -113,10 +120,9 @@ public class WallpaperSetInPlaceTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
 
         assertTrue(inPlaceCalls.isEmpty());
-        List<Intent> styling = stylingBroadcasts();
-        assertEquals(before + 1, styling.size());
-        assertFalse(styling.get(styling.size() - 1)
-            .getBooleanExtra(TERMUX_ACTIVITY.EXTRA_RECREATE_ACTIVITY, true));
+        assertEquals(before, stylingBroadcasts().size());
+        assertFalse((Boolean) ReflectionHelpers.getStaticField(
+            TermuxActivity.class, "sPendingStyleReloadOnNextResume"));
     }
 
     @Test
