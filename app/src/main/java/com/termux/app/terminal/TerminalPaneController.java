@@ -4582,6 +4582,9 @@ public class TerminalPaneController {
         int paneCount = tiledPaneCount() + floatingSessions.size();
         PaneBorderStyle.Palette palette = PaneRim.palette(mHostView.getContext());
         float density = mHostView.getResources().getDisplayMetrics().density;
+        // A Material You float wears the container's wavy stroke as its one frame; a rim laid
+        // under it would draw a second, straight frame inside the wave.
+        boolean wavyFloatFrame = materialYouMode();
         for (TerminalView v : views) {
             TerminalSession paneSession = v.getCurrentSession();
             PaneContentFrame frame = mPaneFrames.get(paneSession);
@@ -4607,6 +4610,15 @@ public class TerminalPaneController {
             frame.setPaneShape(bare ? 0f : paneRadiusPx(), glassShape);
             frame.setRimStrokePx(bare ? 0f : paneBorderStrokePx(glassShape, true, density));
             if (bare) {
+                PaneRim gone = mBorderStates.remove(paneSession);
+                if (gone != null) gone.clear(frame);
+                else frame.setForeground(null);
+                continue;
+            }
+            // The wavy frame replaces the rim on a Material You float — except attention,
+            // whose glow outranks decoration until the pane is focused again.
+            if (floating && wavyFloatFrame
+                    && border.kind != PaneBorderStyle.Kind.ATTENTION) {
                 PaneRim gone = mBorderStates.remove(paneSession);
                 if (gone != null) gone.clear(frame);
                 else frame.setForeground(null);
