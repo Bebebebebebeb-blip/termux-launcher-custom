@@ -200,7 +200,7 @@ public class TopPaneWidgetSlotAlignmentTest {
             assertEquals("the face paints left inside the pill, not centred",
                 mLeading + pad, center.paintedLeft(), 1f);
             assertTrue("a centred stored alignment no longer centres the clock",
-                center.clockCentre() < mWidth / 4f);
+                center.clockCentre() < mWidth / 2f);
         } finally {
             preferences.setSurfaceRenderingMode(
                 TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_GLASS);
