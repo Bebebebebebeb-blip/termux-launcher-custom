@@ -2,6 +2,7 @@ package com.termux.app.statusbar;
 
 import android.app.Application;
 import android.content.Context;
+import android.graphics.Rect;
 import android.os.Build;
 import android.view.View;
 
@@ -10,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.R;
 import com.termux.app.terminal.TerminalClockWidget;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 import org.junit.After;
@@ -166,6 +168,75 @@ public class TopPaneWidgetSlotAlignmentTest {
         Slot right = slot(RIGHT, 69f);
         assertEquals(mWidth - mGutter, right.clock.getRight());
         assertEquals(mLeading, right.media.getLeft());
+    }
+
+    // ---- HyprYou: the clock pill --------------------------------------------
+    //
+    // HyprYou's desktop bar stands its clock module at the bar's start in a flat fully-round
+    // pill, whatever the stored clock alignment says, so in this mode both the slot's cell and
+    // the widget's own painting are forced left and the pill hugs the tight fit width.
+
+    @Test
+    public void hyprYouAloneClockStandsInAPillAtTheTopLeftWhateverTheStoredAlignment() {
+        TermuxAppSharedPreferences preferences =
+            TermuxAppSharedPreferences.build(mContext, false);
+        assertTrue(preferences != null);
+        preferences.setSurfaceRenderingMode(
+            TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
+        try {
+            Slot center = slot(CENTER, 65f);
+            assertEquals(TopPaneSlotMode.CLOCK_ONLY, center.view.getSlotMode());
+            int pad = Math.round(10f * mDensity);
+            int air = Math.round(4f * mDensity);
+            Rect pill = center.view.hyprYouPillBounds();
+            assertEquals("the pill starts at the run's start, past the place icon",
+                mLeading, pill.left);
+            assertEquals("the pill ends one applet padding past the clock",
+                center.clock.getRight() + pad, pill.right);
+            assertEquals("the pill keeps 4dp off the slot's top", air, pill.top);
+            assertEquals("and off its bottom", center.clock.getBottom() - air, pill.bottom);
+            assertTrue("the pill stays inside the trailing gutter",
+                pill.right <= mWidth - mGutter);
+            assertEquals("the face paints left inside the pill, not centred",
+                mLeading + pad, center.paintedLeft(), 1f);
+            assertTrue("a centred stored alignment no longer centres the clock",
+                center.clockCentre() < mWidth / 4f);
+        } finally {
+            preferences.setSurfaceRenderingMode(
+                TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_GLASS);
+        }
+    }
+
+    @Test
+    public void hyprYouBesideMediaThePillStaysClearOfTheRow() {
+        TermuxAppSharedPreferences preferences =
+            TermuxAppSharedPreferences.build(mContext, false);
+        assertTrue(preferences != null);
+        preferences.setSurfaceRenderingMode(
+            TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
+        try {
+            TopPaneFeed.setMedia(media());
+            Slot right = slot(RIGHT, 65f);
+            assertEquals(TopPaneSlotMode.MEDIA, right.view.getSlotMode());
+            int pad = Math.round(10f * mDensity);
+            assertEquals("forced left even beside media", mLeading + pad, right.clock.getLeft());
+            Rect pill = right.view.hyprYouPillBounds();
+            assertEquals(mLeading, pill.left);
+            assertEquals(right.clock.getRight() + pad, pill.right);
+            assertEquals("the row keeps its gap off the pill, not the clock",
+                pill.right + mGap, right.media.getLeft());
+            assertEquals(mWidth - mGutter, right.media.getRight());
+        } finally {
+            preferences.setSurfaceRenderingMode(
+                TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_GLASS);
+        }
+    }
+
+    @Test
+    public void outsideHyprYouThereIsNoClockPill() {
+        Slot slot = slot(CENTER, 65f);
+        assertTrue(slot.view.hyprYouPillBounds().isEmpty());
+        assertEquals(mWidth / 2f, slot.clockCentre(), 1f);
     }
 
     // ---- Helpers --------------------------------------------------------------

@@ -5477,11 +5477,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             View sessions = findViewById(R.id.terminal_sessions_indicator);
+            // HyprYou stands the sessions badge at the centre of the status row, against the
+            // window bar's matching weight; the strip owns the spacer, this pass owns the
+            // badge's margin, so a centred badge keeps no edge inset of its own. Only a shown
+            // badge centres — on the other places it is gone and the chips lead there.
+            boolean sessionsCentered = sessions != null && !vertical && !interactiveGeometryOwnsRow
+                && sessions.getVisibility() == View.VISIBLE
+                && HyprYouSurface.isHyprYou(mPreferences);
             if (sessions != null
                 && sessions.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
                 ViewGroup.MarginLayoutParams sessionParams =
                     (ViewGroup.MarginLayoutParams) sessions.getLayoutParams();
-                int targetStartMargin = statusBarContentEdgeInsetPx(capsule);
+                int targetStartMargin = sessionsCentered ? 0 : statusBarContentEdgeInsetPx(capsule);
                 int targetSessionHeight = Math.round(dpToPx(collapsed
                     ? capsule ? 18 : 20 : 20));
                 int targetSessionWidth = sessions instanceof
@@ -5512,6 +5519,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         capsule, resolveStatusIndicatorCornerRadiusPx(targetThickness, capsule));
                 }
             }
+            com.termux.app.statusbar.PlaceContentStrip placeStrip =
+                findViewById(R.id.terminal_status_place_content);
+            if (placeStrip != null) placeStrip.setSessionsCentered(sessionsCentered);
 
             com.termux.app.terminal.TerminalWindowBar windows =
                 findViewById(R.id.terminal_window_bar);
@@ -23881,7 +23891,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.statusbar.MediaWidgetView media = findViewById(R.id.terminal_media_widget);
         if (media != null) media.onThemeChanged();
         com.termux.app.terminal.TerminalClockWidget clock = findViewById(R.id.terminal_clock_widget);
-        if (clock != null) clock.onThemeChanged();
+        // Through the slot when it is there: the slot re-resolves the rendering mode (its
+        // HyprYou clock pill and forced-left clock follow the mode switch), then refreshes the
+        // clock's own roles.
+        View slotView = findViewById(R.id.terminal_top_widget_area);
+        if (slotView instanceof com.termux.app.statusbar.TopPaneWidgetSlot) {
+            ((com.termux.app.statusbar.TopPaneWidgetSlot) slotView).onThemeChanged();
+        } else if (clock != null) {
+            clock.onThemeChanged();
+        }
     }
 
     /** The role colour a status tier is written in; its hue is the tier, and the toning keeps it. */

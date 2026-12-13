@@ -1,7 +1,10 @@
 package com.termux.app.statusbar;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
@@ -11,9 +14,14 @@ import android.view.animation.PathInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
+import com.termux.app.chrome.HyprYouSurface;
+import com.termux.app.material.M3;
 import com.termux.app.terminal.TerminalClockWidget;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 import java.util.List;
 
@@ -38,6 +46,17 @@ public final class TopPaneWidgetSlot extends ViewGroup implements TopPaneFeed.Ob
      * came in. The cards and media keep their own, smaller air (TopPaneSlotBudget.AIR_DP).
      */
     private static final float CLOCK_AIR_DP = 8f;
+    /**
+     * HyprYou's clock pill: the bar applet's own side padding ({@code 0.625rem}), so the face
+     * stands inside its pill by the desktop's measure, and the pill's radius — the fully-round
+     * 24dp the sessions chip and the stat pills wear in this mode, clamped to half the pill's
+     * height at draw time. The pill keeps {@link #HYPRYOU_PILL_AIR_DP} less air off the slot's
+     * edges than the clock's own fit air, so the pill is the clock's height budget grown by that
+     * much on each side.
+     */
+    private static final float HYPRYOU_PILL_PAD_DP = 10f;
+    private static final float HYPRYOU_PILL_RADIUS_DP = 24f;
+    private static final float HYPRYOU_PILL_AIR_DP = 4f;
     private static final long MEDIA_TRANSITION_MS = 180L;
     private static final long PINNED_TRANSITION_MS = 200L;
 
@@ -65,6 +84,12 @@ public final class TopPaneWidgetSlot extends ViewGroup implements TopPaneFeed.Ob
     }
     private int mPinnedCount;
     @Nullable private String mClockAlignment;
+    /** HyprYou mode as last resolved; the clock pill, tight alone bounds and forced-left read it. */
+    private boolean mHyprYouMode;
+    private int mHyprYouPillColor;
+    private final Paint mHyprYouPillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF mHyprYouPillRect = new RectF();
+    private final Rect mHyprYouPillBounds = new Rect();
     /** Whether the media row may claim the slot; off, the slot acts as if nothing played. */
     private boolean mMediaEnabled = true;
 
@@ -82,12 +107,66 @@ public final class TopPaneWidgetSlot extends ViewGroup implements TopPaneFeed.Ob
     private final android.graphics.Paint mRuleExtensionPaint = new android.graphics.Paint();
 
     /**
+     * HyprYou's clock pill, drawn behind the clock itself: a flat fully-round
+     * {@code surfaceContainer} pill hugging the clock's tight bounds by the applet padding on
+     * each side, as the desktop's bar applets stand. The slot draws it rather than the widget
+     * wearing a background, because the widget paints its face from its own edges — an inset
+     * here would move the face, not pad it. Other modes draw nothing here.
+     */
+    @Override
+    protected void onDraw(@NonNull Canvas canvas) {
+        super.onDraw(canvas);
+        if (!mHyprYouMode) return;
+        TerminalClockWidget clock = mClock;
+        if (clock == null || clock.getVisibility() != VISIBLE || clock.getAlpha() <= 0f) return;
+        updateHyprYouPillBounds();
+        if (mHyprYouPillRect.isEmpty()) return;
+        mHyprYouPillPaint.setStyle(Paint.Style.FILL);
+        mHyprYouPillPaint.setColor(mHyprYouPillColor);
+        mHyprYouPillPaint.setAlpha(Math.round(255f * clock.getAlpha()));
+        float radius = Math.min(dp(HYPRYOU_PILL_RADIUS_DP), mHyprYouPillRect.height() / 2f);
+        canvas.drawRoundRect(mHyprYouPillRect, radius, radius, mHyprYouPillPaint);
+    }
+
+    /** The pill the clock stands in: its bounds grown by the applet padding, air off the slot. */
+    private void updateHyprYouPillBounds() {
+        int pad = Math.round(dp(HYPRYOU_PILL_PAD_DP));
+        int air = Math.round(dp(Math.max(0f, CLOCK_AIR_DP - HYPRYOU_PILL_AIR_DP)));
+        float translateX = mClock != null ? mClock.getTranslationX() : 0f;
+        float translateY = mClock != null ? mClock.getTranslationY() : 0f;
+        mHyprYouPillRect.set(mClockBounds.left - pad + translateX,
+            mClockBounds.top + air + translateY,
+            mClockBounds.right + pad + translateX,
+            mClockBounds.bottom - air + translateY);
+        if (mHyprYouPillRect.right <= mHyprYouPillRect.left
+            || mHyprYouPillRect.bottom <= mHyprYouPillRect.top) {
+            mHyprYouPillRect.setEmpty();
+            mHyprYouPillBounds.setEmpty();
+            return;
+        }
+        mHyprYouPillBounds.set((int) Math.floor(mHyprYouPillRect.left),
+            (int) Math.floor(mHyprYouPillRect.top),
+            (int) Math.ceil(mHyprYouPillRect.right),
+            (int) Math.ceil(mHyprYouPillRect.bottom));
+    }
+
+    /** The HyprYou pill's bounds, or empty in any other mode; see {@link #onDraw(Canvas)}. */
+    @VisibleForTesting
+    @NonNull Rect hyprYouPillBounds() {
+        if (!mHyprYouMode) return new Rect();
+        updateHyprYouPillBounds();
+        return new Rect(mHyprYouPillBounds);
+    }
+
+    /**
      * The clock's own date hairline stops at its view edges, one gutter short of the pane. These
      * two segments carry it to the slot's edges so the line reads as spanning the whole plane.
+     * HyprYou suppresses them: the pill ends the line, and an extension would leak out of it.
      */
     @Override
     protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
+        if (mHyprYouMode) return;
         TerminalClockWidget clock = mClock;
         if (clock == null || clock.getVisibility() != VISIBLE || clock.getAlpha() <= 0f) return;
         float ruleY = clock.fullRuleCenterYPx();
@@ -120,16 +199,60 @@ public final class TopPaneWidgetSlot extends ViewGroup implements TopPaneFeed.Ob
             mNotifications.setMuteListener(this::muteRule);
         }
         if (mMedia != null) mMedia.setVisibility(GONE);
+        resolveHyprYouMode();
+        applyEffectiveClockAlignment();
         applyFeed(false);
     }
 
     /**
+     * Re-reads the rendering mode where the slot dresses itself, as the clock and the sessions
+     * chip do. Resolved at {@link #onFinishInflate}, on attach, on theme and on every alignment
+     * pass — the bar re-inks the clock directly on a mode switch, so the alignment pass that
+     * follows it is the slot's own chance to catch up. A flip re-applies the clock's alignment
+     * and asks for layout, since the pill's tight bounds replace the alone full-run cell.
+     *
+     * @return whether the mode flipped since it was last resolved.
+     */
+    private boolean resolveHyprYouMode() {
+        boolean hyprYou = HyprYouSurface.isHyprYou(
+            TermuxAppSharedPreferences.build(getContext(), false));
+        boolean changed = hyprYou != mHyprYouMode;
+        mHyprYouMode = hyprYou;
+        if (mHyprYouMode) mHyprYouPillColor = M3.surfaceContainer(getContext());
+        if (changed) {
+            applyEffectiveClockAlignment();
+            requestLayout();
+            invalidate();
+        }
+        return changed;
+    }
+
+    /** The alignment the clock actually stands at: HyprYou's bar clock is a left module. */
+    @Nullable private String effectiveClockAlignment() {
+        return mHyprYouMode
+            ? TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_ALIGNMENT_LEFT
+            : mClockAlignment;
+    }
+
+    /** Keeps the widget painting where the slot places it, whatever mode resolved last. */
+    private void applyEffectiveClockAlignment() {
+        if (mClock != null) mClock.setAlignment(effectiveClockAlignment());
+    }
+
+    /**
      * The clock alignment decides where the clock stands, alone or beside the media row and the
-     * pinned cards; {@link TopPaneSlotRow} says where.
+     * pinned cards; {@link TopPaneSlotRow} says where. In HyprYou both the slot's cell and the
+     * widget's own painting are forced left — the desktop's clock module stands at the bar's
+     * start — and the stored alignment stands again when the mode leaves.
      */
     public void setClockAlignment(@Nullable String alignment) {
-        if (alignment == null ? mClockAlignment == null : alignment.equals(mClockAlignment)) return;
+        boolean modeChanged = resolveHyprYouMode();
+        if (alignment == null ? mClockAlignment == null : alignment.equals(mClockAlignment)) {
+            if (modeChanged) applyEffectiveClockAlignment();
+            return;
+        }
         mClockAlignment = alignment;
+        applyEffectiveClockAlignment();
         requestLayout();
     }
 
@@ -161,6 +284,7 @@ public final class TopPaneWidgetSlot extends ViewGroup implements TopPaneFeed.Ob
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        resolveHyprYouMode();
         TopPaneFeed.addObserver(this);
         applyFeed(false);
         TopPaneFeed.requestMediaResync();
@@ -243,7 +367,9 @@ public final class TopPaneWidgetSlot extends ViewGroup implements TopPaneFeed.Ob
 
     /** Re-resolves the clock's colour roles; the bar calls it whenever it re-inks. */
     public void onThemeChanged() {
+        resolveHyprYouMode();
         if (mClock != null) mClock.onThemeChanged();
+        applyEffectiveClockAlignment();
         invalidate();
     }
 
@@ -345,35 +471,51 @@ public final class TopPaneWidgetSlot extends ViewGroup implements TopPaneFeed.Ob
         int clockHeight = height;
         float heightBudget = Math.max(1f, height - 2f * dp(CLOCK_AIR_DP));
         // Where the clock stands, and what is left beside it, follow the alignment in one place.
+        // HyprYou stands the clock at the run's start inside its pill: the tight fit width the
+        // shared path already measures (alone, the full-run cell would stretch the pill across
+        // the pane), capped short by the pill padding on both sides so the pill itself ends
+        // where the run ends.
+        String alignment = effectiveClockAlignment();
+        int pillPad = mHyprYouMode ? Math.round(dp(HYPRYOU_PILL_PAD_DP)) : 0;
         TopPaneSlotRow row;
-        if (mMode == TopPaneSlotMode.CLOCK_ONLY) {
-            row = TopPaneSlotRow.alone(width, contentStart, gutter, mClockAlignment);
+        if (mMode == TopPaneSlotMode.CLOCK_ONLY && !mHyprYouMode) {
+            row = TopPaneSlotRow.alone(width, contentStart, gutter, alignment);
             mClock.setFitBudget(row.clockWidth(), heightBudget, mClockShared);
+        } else if (mMode == TopPaneSlotMode.CLOCK_ONLY) {
+            int cap = Math.max(0, available - 2 * pillPad);
+            mClock.setFitBudget(cap, heightBudget, mClockShared);
+            int clockWidth = Math.min(cap,
+                (int) Math.ceil(mClock.fitWidthPx(cap, heightBudget, mClockShared)));
+            row = TopPaneSlotRow.shared(width, contentStart, gutter, gap, clockWidth, alignment);
         } else {
             // The clock scales as one entity to the room it is given: the full band minus the
             // air, and the run the strip or cards beside it leave, which is just over half of
             // the pane at the least.
             int sideMin = Math.round(dp(SIDE_MIN_DP));
             int cap = Math.max(Math.round(available * .55f), available - sideMin - gap);
-            cap = Math.max(0, cap);
+            cap = Math.max(0, cap - 2 * pillPad);
             mClock.setFitBudget(cap, heightBudget, mClockShared);
             int clockWidth = Math.min(cap,
                 (int) Math.ceil(mClock.fitWidthPx(cap, heightBudget, mClockShared)));
             row = TopPaneSlotRow.shared(width, contentStart, gutter, gap, clockWidth,
-                mClockAlignment);
+                alignment);
         }
         mClock.measure(MeasureSpec.makeMeasureSpec(row.clockWidth(), MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(clockHeight, MeasureSpec.EXACTLY));
-        mClockBounds.set(row.clockStart, (height - clockHeight) / 2,
-            row.clockEnd, (height - clockHeight) / 2 + clockHeight);
+        // The pill's left padding stands the clock off the run's start; the pill drawn in
+        // onDraw grows back over it by the same amount on each side.
+        mClockBounds.set(row.clockStart + pillPad, (height - clockHeight) / 2,
+            row.clockEnd + pillPad, (height - clockHeight) / 2 + clockHeight);
 
         mNotificationBounds.setEmpty();
         mMediaBounds.setEmpty();
         if (mMode == TopPaneSlotMode.CLOCK_ONLY) return;
 
-        int contentLeft = row.sideStart;
+        // HyprYou's pill stands between the clock and whatever shares the slot: the side
+        // content keeps its gap off the pill's trailing edge, not the clock's.
+        int contentLeft = row.sideStart + 2 * pillPad;
         int contentRight = row.sideEnd;
-        int contentWidth = row.sideWidth();
+        int contentWidth = Math.max(0, contentRight - contentLeft);
 
         // The column keeps its air off the bar's edge and off the row; see TopPaneSlotBudget.
         TopPaneSlotBudget.Column column = TopPaneSlotBudget.layout(mMode, mPinnedCount, height,

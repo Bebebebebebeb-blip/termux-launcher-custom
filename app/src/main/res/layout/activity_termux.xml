@@ -249,6 +249,16 @@
                         android:paddingStart="14dp"
                         android:gravity="center_vertical">
 
+                        <!-- HyprYou's sessions spacer: weightless and gone until
+                             PlaceContentStrip.setSessionsCentered stands the badge at the
+                             strip's centre against the window bar's matching weight. -->
+                        <View
+                            android:id="@+id/terminal_sessions_center_spacer"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="0"
+                            android:visibility="gone" />
+
                         <com.termux.app.statusbar.SessionsIndicatorView
                             android:id="@+id/terminal_sessions_indicator"
                             android:layout_width="wrap_content"
