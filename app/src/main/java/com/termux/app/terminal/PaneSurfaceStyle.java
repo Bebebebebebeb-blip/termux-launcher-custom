@@ -84,6 +84,16 @@ public interface PaneSurfaceStyle {
      */
     default boolean paneOpeningLine() { return false; }
 
+    /**
+     * Whether the plain pane line keeps the stock {@code GradientDrawable} stroke geometry —
+     * the rect inset by half the stroke width at the corner radius unreduced, the width rounded
+     * to whole pixels — instead of the concentric {@code PaneRim.PlainStroke}. True under Liquid
+     * Glass, whose shipped geometry this is; false under HyprYou/Material You, where the line
+     * turns concentric with the fill's clip arc. A style with no mode to report says false, so a
+     * bare test or a mode-less host keeps the concentric line.
+     */
+    default boolean paneRimStockGeometry() { return false; }
+
     /** Whether an attention border may pulse: false under Lazy mode and reduced motion (a static glow). */
     default boolean paneAttentionPulses() { return true; }
     /** True while {@link #paneGlassRim} would answer, so a re-dress asks for a drawable only then. */

@@ -297,8 +297,11 @@ public class PaneRimBorderTest {
     private static final class Style implements PaneSurfaceStyle {
         private final boolean mOpeningLine;
         private final boolean mDocked;
+        private final boolean mStockGeometry;
         /** How many times the shared rim was asked for. */
         int rimsBuilt;
+        /** When true the shared rim answers null, leaving PaneRim its fallback line. */
+        boolean nullRim;
 
         /** @param openingLine the Docked insert, whose edge is the opening's line */
         Style(boolean openingLine) {
@@ -307,13 +310,21 @@ public class PaneRimBorderTest {
 
         /** @param docked the retired divider style ({@link PaneSurfaceStyle#paneDocked}) */
         Style(boolean openingLine, boolean docked) {
+            this(openingLine, docked, false);
+        }
+
+        /** @param stockGeometry Liquid's stock stroke geometry ({@link PaneSurfaceStyle#paneRimStockGeometry}) */
+        Style(boolean openingLine, boolean docked, boolean stockGeometry) {
             mOpeningLine = openingLine;
             mDocked = docked;
+            mStockGeometry = stockGeometry;
         }
 
         @Override public boolean paneOpeningLine() { return mOpeningLine; }
         @Override public boolean paneDocked() { return mDocked; }
+        @Override public boolean paneRimStockGeometry() { return mStockGeometry; }
         @Override @Nullable public Drawable paneRimDrawable(float radiusPx) {
+            if (nullRim) return null;
             rimsBuilt++;
             GradientDrawable rim = new GradientDrawable();
             rim.setColor(Color.TRANSPARENT);
@@ -453,6 +464,115 @@ public class PaneRimBorderTest {
         float capped = PaneShape.radiusForBounds(64f, 160, 48);
         assertStrokeIsConcentric(draw(frame, 160, 48), capped, PaneRim.stockStrokePx(8f),
             "small pane");
+    }
+
+    /**
+     * The stock stroke's diagonal crossings, measured the same way as the concentric ones: the
+     * radius copied unreduced onto the half-stroke inset rect puts both arcs measurably past
+     * where the outline's own centre puts them, and the diagonal gap wider than the straight's.
+     */
+    private static void assertStrokeIsNotConcentric(Bitmap bitmap, float radius, float stroke,
+                                                    String where) {
+        int width = bitmap.getWidth();
+        int height = bitmap.getHeight();
+        int[] diagonal = new int[Math.min(width, height)];
+        for (int i = 0; i < diagonal.length; i++)
+            diagonal[i] = Color.alpha(bitmap.getPixel(i, i));
+
+        float outerAxis = halfCrossing(diagonal, true, where + " diagonal outer");
+        float innerAxis = halfCrossing(diagonal, false, where + " diagonal inner");
+        double expectOuter = radius * (1d - 1d / Math.sqrt(2d));
+        double expectInner = radius - (radius - stroke) / Math.sqrt(2d);
+        assertTrue(where + ": the outer arc does not turn about the outline's centre ("
+                + outerAxis + " vs " + expectOuter + ")",
+            Math.abs(outerAxis - expectOuter) > 2 * EDGE_TOLERANCE);
+        assertTrue(where + ": the inner arc does not turn about the outline's centre ("
+                + innerAxis + " vs " + expectInner + ")",
+            Math.abs(innerAxis - expectInner) > 2 * EDGE_TOLERANCE);
+    }
+
+    @Test
+    public void liquidPlainFocusStrokeIsTheStockStrokeNotTheConcentricOne() {
+        // Liquid Glass shipped the GradientDrawable stroke: copied radius, whole-pixel width.
+        // The concentric line is HyprYou/Material You's, so the same pane under a stock style
+        // must not come out concentric — and must be that GradientDrawable, exactly as shipped.
+        Activity activity = denseActivity(8f);
+        PaneBorderStyle.Palette palette = new PaneBorderStyle.Palette(0xFF00FF00, 0xFFFF0000);
+        FrameLayout frame = new FrameLayout(activity);
+        new PaneRim().apply(frame, false, 64f,
+            PaneBorderStyle.decide(2, true, false, palette), new Style(false, false, true));
+        assertTrue("Liquid's plain focus stroke is the stock GradientDrawable",
+            frame.getForeground() instanceof GradientDrawable);
+        assertStrokeIsNotConcentric(draw(frame, 240, 240), 64f, PaneRim.stockStrokePx(8f),
+            "liquid plain focus");
+    }
+
+    @Test
+    public void liquidSharedRimFallbackIsTheStockStrokeToo() {
+        // No shared rim to build from: the fallback line carries the mode's geometry as well,
+        // or a Liquid pane resting under no rim factory would change its corners with the mode.
+        Activity activity = denseActivity(8f);
+        PaneBorderStyle.Palette palette = new PaneBorderStyle.Palette(0xFF00FF00, 0xFFFF0000);
+        Style liquid = new Style(false, false, true);
+        liquid.nullRim = true;
+        FrameLayout frame = new FrameLayout(activity);
+        new PaneRim().apply(frame, false, 64f,
+            PaneBorderStyle.decide(1, true, false, palette), liquid);
+        assertStrokeIsNotConcentric(draw(frame, 240, 240), 64f, PaneRim.stockStrokePx(8f),
+            "liquid fallback");
+    }
+
+    @Test
+    public void theConcentricModesKeepTheConcentricStroke() {
+        Activity activity = denseActivity(8f);
+        PaneBorderStyle.Palette palette = new PaneBorderStyle.Palette(0xFF00FF00, 0xFFFF0000);
+        FrameLayout frame = new FrameLayout(activity);
+        new PaneRim().apply(frame, false, 64f,
+            PaneBorderStyle.decide(2, true, false, palette), new Style(false, false, false));
+        assertFalse("not the stock GradientDrawable",
+            frame.getForeground() instanceof GradientDrawable);
+        assertStrokeIsConcentric(draw(frame, 240, 240), 64f, PaneRim.stockStrokePx(8f),
+            "concentric plain focus");
+    }
+
+    @Test
+    public void theStyleKeyTellsStockGeometryApart() {
+        assertFalse(PaneStyleKey.of(new Style(false, false, true))
+            .equals(PaneStyleKey.of(new Style(false, false, false))));
+    }
+
+    @Test
+    public void theOpeningLineFollowsTheRenderingMode() {
+        // The host line holds no style, so it reads the mode itself: Liquid's stock stroke
+        // under glass, the concentric line under HyprYou and under the legacy Material You a
+        // not-yet-migrated store still answers.
+        Activity activity = activity();
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(
+                activity, false);
+        assertNotNull("preferences to set the mode on", prefs);
+        String previous = prefs.getSurfaceRenderingMode();
+        try {
+            prefs.setSurfaceRenderingMode(
+                com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+                    .TERMUX_APP.SURFACE_RENDERING_GLASS);
+            assertTrue("glass: the stock GradientDrawable line",
+                PaneRim.openingLine(activity, RADIUS) instanceof GradientDrawable);
+
+            prefs.setSurfaceRenderingMode(
+                com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+                    .TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
+            assertFalse("hypr_you: the concentric line",
+                PaneRim.openingLine(activity, RADIUS) instanceof GradientDrawable);
+
+            prefs.setSurfaceRenderingMode(
+                com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+                    .TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
+            assertFalse("material_you: the concentric line",
+                PaneRim.openingLine(activity, RADIUS) instanceof GradientDrawable);
+        } finally {
+            prefs.setSurfaceRenderingMode(previous);
+        }
     }
 
     @Test

@@ -11,6 +11,7 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.widget.FrameLayout;
 
@@ -21,6 +22,8 @@ import androidx.core.graphics.ColorUtils;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 /**
  * One frame's border, rendered from what {@link PaneBorderStyle} decided: the shared glass rim,
@@ -93,6 +96,8 @@ public final class PaneRim {
     private boolean mGradientRim;
     private boolean mDocked;
     private boolean mOpeningLine;
+    /** Liquid's stock stroke geometry rather than the concentric line; see {@link #stroke}. */
+    private boolean mStockGeometry;
     /** The slab whose own edge the resting rim yields to, or null; see {@link #slabEdgeOf}. */
     @Nullable private SlabEdge mSlab;
     private float mRadiusPx;
@@ -137,12 +142,13 @@ public final class PaneRim {
         boolean pulses = animationsEnabled() && (style == null || style.paneAttentionPulses());
         boolean docked = style != null && style.paneDocked();
         boolean openingLine = style != null && style.paneOpeningLine();
+        boolean stockGeometry = style != null && style.paneRimStockGeometry();
 
         boolean reusable = mDrawable != null && frame.getForeground() == mDrawable
             && mKind == decision.kind && mColour == decision.colour && mGlass == glass
             && mGlow == decision.glow && mGlowColour == decision.glowColour
             && mRadiusPx == radius && mGradientRim == gradientRim && mDocked == docked
-            && mOpeningLine == openingLine && mSlab == slab;
+            && mOpeningLine == openingLine && mStockGeometry == stockGeometry && mSlab == slab;
         if (reusable) {
             if (mDrawable instanceof PaneAttentionGlow)
                 ((PaneAttentionGlow) mDrawable).setPulsing(pulses);
@@ -160,6 +166,7 @@ public final class PaneRim {
         mGradientRim = gradientRim;
         mDocked = docked;
         mOpeningLine = openingLine;
+        mStockGeometry = stockGeometry;
         mSlab = slab;
         mRadiusPx = radius;
         float density = frame.getResources().getDisplayMetrics().density;
@@ -179,7 +186,7 @@ public final class PaneRim {
                 }
                 mDrawable = glass
                     ? new com.termux.app.GlassRimDrawable(density, radius, decision.colour)
-                    : stroke(radius, decision.colour, density);
+                    : stroke(radius, decision.colour, density, stockGeometry);
                 break;
             default:
                 // The Docked insert wears the opening's line rather than the glass's rim: a
@@ -190,7 +197,7 @@ public final class PaneRim {
                         ? decision.colour : lineColour(frame.getContext()), density);
                 } else {
                     mDrawable = new SharedRim(frame.getContext(), openingLine ? null : style, radius,
-                        density, openingLine ? null : slab, decision.colour);
+                        density, openingLine ? null : slab, decision.colour, stockGeometry);
                 }
                 break;
         }
@@ -247,7 +254,22 @@ public final class PaneRim {
     @NonNull
     public static Drawable openingLine(@NonNull Context context, float radiusPx) {
         return stroke(Math.max(0f, radiusPx), lineColour(context),
-            context.getResources().getDisplayMetrics().density);
+            context.getResources().getDisplayMetrics().density, stockGeometryFor(context));
+    }
+
+    /**
+     * Whether {@code context}'s rendering mode is Liquid Glass, whose plain line is the stock
+     * {@code GradientDrawable} geometry: the mode read straight from preferences, since the
+     * opening line is drawn by hosts that may hold no {@link PaneSurfaceStyle}. No preferences
+     * to read is the default mode, which is Liquid. HyprYou — and the legacy Material You it
+     * migrated from, which the getter still answers for a not-yet-migrated store — is not.
+     */
+    private static boolean stockGeometryFor(@NonNull Context context) {
+        TermuxAppSharedPreferences preferences =
+            TermuxAppSharedPreferences.build(context, false);
+        return preferences == null
+            || TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_GLASS.equals(
+                preferences.getSurfaceRenderingMode());
     }
 
     /**
@@ -260,8 +282,20 @@ public final class PaneRim {
             ContextCompat.getColor(context, R.color.termux_outline_variant)), 150);
     }
 
-    private static Drawable stroke(float radius, int colour, float density) {
-        return new PlainStroke(radius, colour, stockStrokePx(density));
+    /**
+     * The plain line at {@code radius}: Liquid's stock {@code GradientDrawable} stroke when
+     * {@code stockGeometry} (the rect inset half the stroke width, the corner radius copied
+     * unreduced, the width rounded to whole pixels — exactly as Liquid shipped it), else the
+     * concentric {@link PlainStroke} HyprYou and Material You wear.
+     */
+    private static Drawable stroke(float radius, int colour, float density,
+                                   boolean stockGeometry) {
+        if (!stockGeometry) return new PlainStroke(radius, colour, stockStrokePx(density));
+        GradientDrawable stroke = new GradientDrawable();
+        stroke.setColor(Color.TRANSPARENT);
+        stroke.setCornerRadius(radius);
+        stroke.setStroke(Math.max(1, Math.round(stockStrokePx(density))), colour);
+        return stroke;
     }
 
     /**
@@ -278,6 +312,8 @@ public final class PaneRim {
      * sat half a stroke-width further into the corner than the outline's, so the band between
      * stroke and fill was widest on the corner's diagonal — and which took only a whole-pixel
      * width, so at any density but 1 the line drawn was not the width the frame clipped at.
+     * Liquid Glass still draws that stock stroke ({@link #stroke}); this concentric line is
+     * HyprYou's and Material You's, where meeting the fill's clip arc is the look.
      */
     private static final class PlainStroke extends Drawable {
         private final float mRequestedRadiusPx;
@@ -428,18 +464,21 @@ public final class PaneRim {
         private final int mTint;
         /** The slab whose own edge this rim yields to, or null for none. */
         @Nullable private final SlabEdge mSlab;
+        /** Whether the fallback line is Liquid's stock stroke; see {@link #stroke}. */
+        private final boolean mStockGeometry;
         private Drawable mInner;
         private float mInnerRadiusPx = -1f;
         private int mAlpha = 255;
 
         SharedRim(@NonNull Context context, @Nullable PaneSurfaceStyle style, float radiusPx,
-                  float density, @Nullable SlabEdge slab, int tint) {
+                  float density, @Nullable SlabEdge slab, int tint, boolean stockGeometry) {
             mStyle = style;
             mTint = tint;
             mRequestedRadiusPx = radiusPx;
             mDensity = density;
             mFallbackColour = tint != PaneBorderStyle.NO_COLOUR ? tint : lineColour(context);
             mSlab = slab;
+            mStockGeometry = stockGeometry;
             if (slab != null) slab.setOnEdgeChanged(this::invalidateSelf);
         }
 
@@ -449,7 +488,8 @@ public final class PaneRim {
                 bounds.height());
             if (mInner == null || radius != mInnerRadiusPx) {
                 Drawable built = mStyle == null ? null : mStyle.paneRimDrawable(radius);
-                mInner = built != null ? built : stroke(radius, mFallbackColour, mDensity);
+                mInner = built != null ? built
+                    : stroke(radius, mFallbackColour, mDensity, mStockGeometry);
                 if (built != null && mTint != PaneBorderStyle.NO_COLOUR) {
                     mInner.setColorFilter(new android.graphics.PorterDuffColorFilter(mTint,
                         android.graphics.PorterDuff.Mode.SRC_IN));

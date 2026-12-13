@@ -3766,6 +3766,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return !isRoundedDockStyle();
             }
 
+            @Override public boolean paneRimStockGeometry() {
+                // Liquid Glass keeps its shipped plain-stroke geometry; HyprYou (and the legacy
+                // Material You it migrated from) wear the concentric line. No preferences yet
+                // is the default mode, which is Liquid.
+                return mPreferences == null
+                    || TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_GLASS.equals(
+                        mPreferences.getSurfaceRenderingMode());
+            }
+
             @Override @Nullable public Drawable paneGlassRim(float radiusPx) {
                 return paneGlassRimWanted() ? mChrome.glass().rimDrawable(radiusPx) : null;
             }
