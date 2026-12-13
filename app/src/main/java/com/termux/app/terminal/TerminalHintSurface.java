@@ -21,9 +21,11 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
  * little transparent, because all of them sit over live output that has to stay readable
  * underneath, and a shadowed opaque panel there reads as a dialog demanding an answer.
  *
- * <p>Square where it meets the terminal's top edge and rounded where it leaves it: the corners are
- * what make a hint read as an extension of the terminal window rather than as a card floating on
- * top of one, so they are given per corner rather than as one radius.
+ * <p>Rounded where it meets the terminal's corners and where it leaves them: the corners are what
+ * make a hint read as an extension of the terminal window rather than as a card floating on top
+ * of one, so they are given per corner rather than as one radius — the near corners parallel the
+ * terminal's own arc at the hint's inset ({@link #topCornerRadiusPx}), never square, never the
+ * terminal's radius whole past the inset that separates them.
  */
 public final class TerminalHintSurface {
 
@@ -79,8 +81,33 @@ public final class TerminalHintSurface {
     }
 
     /**
-     * @param topStartRadiusPx the terminal's own radius where the hint's leading top corner sits on
-     *     it, or 0 where the hint hangs clear of that corner.
+     * The radius a hint's top corner takes where it stands near the terminal's own corner.
+     *
+     * <p>A hint never sits flush in that corner: its frame insets it by the terminal's margin on
+     * every side, so the terminal's radius whole is the wrong arc — wider than the corner it
+     * parallels, it swings the hint's background edge out past the terminal's own arc and the
+     * edge shows against the window it supposed to extend. The arc that parallels the terminal's
+     * at that inset is the terminal's radius less the inset, floored at the free corners' own
+     * radius (a square terminal still softens its hints) and capped at half the hint's height,
+     * past which a corner has stopped being a corner and the raw radius malforms the shape —
+     * the same cap {@code TerminalDress.cornerRadiusPx} puts on the notice pill.
+     *
+     * @param terminalRadiusPx the terminal's own corner radius.
+     * @param insetPx how far the hint's corner stands inside the terminal's corner, the deeper
+     *     of the two axes' insets.
+     * @param free the free corners' radius, from {@link #freeCornerRadiusPx}.
+     * @param heightPx the hint's measured height, or 0 before it has one.
+     */
+    public static float topCornerRadiusPx(float terminalRadiusPx, int insetPx, float free,
+                                          int heightPx) {
+        float radius = Math.max(free, terminalRadiusPx - Math.max(0, insetPx));
+        return heightPx > 0 ? Math.min(radius, heightPx / 2f) : radius;
+    }
+
+    /**
+     * @param topStartRadiusPx the leading top corner's radius: the terminal-side arc (see
+     *     {@link #topCornerRadiusPx}) where the hint meets that corner, the free radius where it
+     *     hangs clear of it.
      * @param topEndRadiusPx the same for the trailing top corner.
      * @param free where the hint leaves the terminal's edge, from
      *     {@link #freeCornerRadiusPx}.

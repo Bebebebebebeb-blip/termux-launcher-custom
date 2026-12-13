@@ -36,6 +36,8 @@ public final class TerminalHintPanelView extends FrameLayout {
     private float mTerminalCornerRadiusPx;
     /** What the free corners were last cut to, so a resize only re-cuts when it moves them. */
     private float mFreeCornerRadiusPx = -1f;
+    /** The same for the terminal-side corners, whose height cap moves with the panel's height. */
+    private float mAppliedTopCornerRadiusPx = -1f;
     private boolean mWide;
     private boolean mShowing;
 
@@ -76,10 +78,11 @@ public final class TerminalHintPanelView extends FrameLayout {
     protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         super.onSizeChanged(width, height, oldWidth, oldHeight);
         // The free corners are clamped against the panel's own height — a one-row strip cannot
-        // round as hard as the whole {@code ?} table can — so a height change re-cuts them, but
-        // only when the clamp actually moves.
+        // round as hard as the whole {@code ?} table can — and the terminal-side corners cap at
+        // half the height the same way, so a height change re-cuts both, but only when a clamp
+        // actually moves.
         if (TerminalHintSurface.freeCornerRadiusPx(getContext(), mTerminalCornerRadiusPx, height)
-            != mFreeCornerRadiusPx)
+            != mFreeCornerRadiusPx || topCornerRadiusPx(height) != mAppliedTopCornerRadiusPx)
             applyDress();
     }
 
@@ -160,14 +163,30 @@ public final class TerminalHintPanelView extends FrameLayout {
 
     /**
      * The wide table meets both of the terminal's top corners; the corner strip meets only the
-     * trailing one and hangs clear of the other.
+     * trailing one and hangs clear of the other. Neither corner takes the terminal's radius
+     * whole: the panel stands inside the terminal's frame by its margins, so the arc it draws
+     * parallel to the terminal's own is that radius less the deeper inset — whole, it swung past
+     * the terminal's arc and the background's edge showed against the window. The strip's
+     * leading top corner hangs clear of the window's corner altogether, so it takes the free
+     * radius like the corners it leaves by, never a square one.
      */
     private void applyDress() {
         float free = TerminalHintSurface.freeCornerRadiusPx(getContext(), mTerminalCornerRadiusPx,
             getHeight());
+        float top = topCornerRadiusPx(getHeight());
         mFreeCornerRadiusPx = free;
+        mAppliedTopCornerRadiusPx = top;
         setBackground(TerminalHintSurface.background(getContext(),
-            mWide ? mTerminalCornerRadiusPx : 0f, mTerminalCornerRadiusPx, free));
+            mWide ? top : free, top, free));
+    }
+
+    /** The terminal-side corners' radius at a measured height; see {@link #applyDress()}. */
+    private float topCornerRadiusPx(int heightPx) {
+        float free = TerminalHintSurface.freeCornerRadiusPx(getContext(), mTerminalCornerRadiusPx,
+            heightPx);
+        int inset = Math.max(mSideMarginPx, mTopMarginPx);
+        return TerminalHintSurface.topCornerRadiusPx(mTerminalCornerRadiusPx, inset, free,
+            heightPx);
     }
 
     private void applyLayout() {
