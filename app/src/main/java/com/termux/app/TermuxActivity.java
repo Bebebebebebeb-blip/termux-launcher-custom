@@ -12923,6 +12923,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override
         public void onExternalTextInputEnded() {
             resetInheritedImeLayoutState();
+            // The field that held the gate shut is gone (the flag clears before this call), so a
+            // session or window switch made while it was open gets its focus ask now — without
+            // this, hardware chords stayed dead until the terminal was tapped.
+            if (mPaneController != null) mPaneController.refocusActiveView();
         }
 
         @Override

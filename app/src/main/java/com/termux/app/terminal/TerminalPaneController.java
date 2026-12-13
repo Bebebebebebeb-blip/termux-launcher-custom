@@ -4703,9 +4703,16 @@ public class TerminalPaneController {
         }
     }
 
-    /** The terminal place came back into view: a pane that asked while it was away is now focused. */
+    /**
+     * The terminal place came back into view: a pane that asked while it was away is now focused,
+     * and the terminal takes its focus back. Parking the page off screen clears the pane views'
+     * focus (TerminalView refuses it while parked), and nothing on the way back re-asked — so a
+     * session or window switch that slid the page out and back left hardware chords dead until
+     * the terminal was tapped.
+     */
     public void onTerminalPlaceShown() {
         updateActiveBorders();
+        focusActiveView();
     }
 
     /**
@@ -4735,10 +4742,53 @@ public class TerminalPaneController {
     }
 
 
+    /**
+     * How long a focus ask keeps trying after a switch: 20 retries at 50ms, about a second —
+     * long enough for a wall slide to settle and a re-added pane to lay out, short enough that a
+     * gate that stays closed (an external text field open for good) is never nagged forever. The
+     * external-input seam ({@link #refocusActiveView}) re-asks when that gate actually opens.
+     */
+    private static final int FOCUS_RETRY_ATTEMPTS = 20;
+    private static final long FOCUS_RETRY_DELAY_MS = 50L;
+    /** Supersedes a retry chain still pending: only the newest ask may land. */
+    private int mFocusRetryGeneration;
+
     private void focusActiveView() {
-        if (!mHost.shouldTerminalTakeFocus()) return;
         TerminalView v = getActivePaneView();
-        if (v != null && !v.isFocused()) v.requestFocus();
+        if (v == null || v.isFocused()) return;
+        int generation = ++mFocusRetryGeneration;
+        tryFocusActiveView(v, generation, 0);
+    }
+
+    /**
+     * Ask for the terminal's focus again, from outside a switch: an external text field (the
+     * drawer search, a rename prompt) ended, and the gate the switch's own ask ran into is open
+     * now. The bounded retry in {@link #focusActiveView} covers the second a switch takes; this
+     * covers the field that stayed open past it. {@code Host#shouldTerminalTakeFocus} still
+     * decides — this only re-asks, it never takes.
+     */
+    public void refocusActiveView() {
+        focusActiveView();
+    }
+
+    private void tryFocusActiveView(@NonNull TerminalView target, int generation, int attempt) {
+        if (generation != mFocusRetryGeneration) return;
+        // Two refusals, one answer: the gate is shut this instant (an external text field owns
+        // input, or the wall still counts the page off screen on a horizontal arrival — it
+        // flickers off for a tick), or TerminalView refused the ask itself. Either way the ask
+        // is re-made shortly, re-checking both gates and that this view is still the active
+        // pane's: a switch in between hands focus to the new pane on its own pass and this
+        // chain stops where it stands.
+        if (mHost.shouldTerminalTakeFocus() && getActivePaneView() == target) {
+            if (target.isFocused() || target.requestFocus()) return;
+        }
+        scheduleFocusRetry(target, generation, attempt);
+    }
+
+    private void scheduleFocusRetry(@NonNull TerminalView target, int generation, int attempt) {
+        if (attempt >= FOCUS_RETRY_ATTEMPTS) return;
+        target.postDelayed(() -> tryFocusActiveView(target, generation, attempt + 1),
+            FOCUS_RETRY_DELAY_MS);
     }
 
     static float clampFirstWeight(float total, float candidate) {
