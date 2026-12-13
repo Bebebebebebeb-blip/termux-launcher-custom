@@ -9,7 +9,10 @@ import android.os.Build;
 import com.termux.app.launcher.icon.DockIconCache;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -36,12 +39,21 @@ public class SuggestionBarIconCacheTest {
 
     private SuggestionBarView suggestionBarView;
     private DockIconCache iconCache;
+    private TermuxAppSharedPreferences preferences;
 
     @Before
     public void setUp() {
         Context context = RuntimeEnvironment.getApplication().getApplicationContext();
+        preferences = TermuxAppSharedPreferences.build(context, false);
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_GLASS);
         suggestionBarView = new SuggestionBarView(context, null);
         iconCache = ReflectionHelpers.getField(suggestionBarView, "iconCache");
+    }
+
+    @After
+    public void tearDown() {
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_GLASS);
+        if (suggestionBarView != null) suggestionBarView.refreshThemedIconTint();
     }
 
     private static LauncherAppEntry entry(String id) {
@@ -74,6 +86,21 @@ public class SuggestionBarIconCacheTest {
         suggestionBarView.clearAppCache();
 
         assertEquals(0, iconCache.sizeBytes());
+    }
+
+    @Test
+    public void hyprYouForcesTheMonochromeTintOnTheDockCache() {
+        // The dock seam of HyprYou's carried monochrome treatment (the Home tiles'
+        // twin is AppTileHostThemedTintTest): the mode forces it on with the
+        // themed-icons preference off, keyed as Material You's monochrome token.
+        assertEquals("glass with the preference off: no treatment", "",
+            iconCache.themedToken());
+
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
+        suggestionBarView.refreshThemedIconTint();
+
+        assertTrue("HyprYou tokens the dock like Material You: " + iconCache.themedToken(),
+            iconCache.themedToken().startsWith("themed-my"));
     }
 
     @Test
