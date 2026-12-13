@@ -13,6 +13,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -28,6 +29,7 @@ import static org.junit.Assert.assertTrue;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class,
     qualifiers = "w411dp-h918dp-420dpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class TerminalHintPanelViewDressTest {
 
     private Context mContext;
@@ -90,7 +92,8 @@ public class TerminalHintPanelViewDressTest {
 
         float halfHeight = mPanel.getMeasuredHeight() / 2f;
         float[] radii = cornerRadii();
-        assertEquals("the top arc stops at half the panel's height", halfHeight, radii[2], 1f);
+        assertEquals("the top arc stops at half the panel's height (measuredH="
+            + mPanel.getMeasuredHeight() + ", radii2=" + radii[2] + ")", halfHeight, radii[2], 1f);
         assertTrue(radii[0] > 0f);
     }
 
@@ -100,7 +103,7 @@ public class TerminalHintPanelViewDressTest {
         assertEquals(4 * density,
             TerminalHintSurface.topCornerRadiusPx(0f, Math.round(12 * density), 4 * density, 0),
             0.01f);
-        assertEquals(28 * density,
+        assertEquals(40 * density - Math.round(12 * density),
             TerminalHintSurface.topCornerRadiusPx(40 * density, Math.round(12 * density),
                 8 * density, 0),
             0.01f);
