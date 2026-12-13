@@ -153,7 +153,9 @@ public final class MaterialYouSurface {
      * A wall page's frame in Material You mode: one opaque {@code surfaceContainerLowest} fill
      * (the {@link SurfaceSlot#CANVAS} role — the ground the pane stands in), hairline included,
      * cut at the radius the pane itself is cut at. No frost is sampled behind it, so it is the
-     * flat counterpart of the glass slab the page wears in glass mode.
+     * flat counterpart of the glass slab the page wears in glass mode. Callers stand down from
+     * this fill while a live video plays, so the video shows through instead of under an
+     * opaque sheet.
      */
     @NonNull
     public static Drawable canvas(@NonNull Context context, int strokeWidthPx, int outlineColor,

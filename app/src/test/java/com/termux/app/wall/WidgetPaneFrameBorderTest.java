@@ -22,6 +22,8 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.terminal.PaneGlassBackdropView;
 import com.termux.app.terminal.PaneSurfaceStyle;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -156,6 +158,59 @@ public class WidgetPaneFrameBorderTest {
 
         page.setBackdropUndimmed(false);
         assertEquals(PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA, page.backdropDimAlpha());
+    }
+
+    /**
+     * Material You dresses the Home page from the flat canvas while a still stands — but an
+     * opaque fill over a playing video hides the picture the passthrough exists to show (seen
+     * on pong: the page as a black sheet, the video only below it). Live, the page stands down
+     * from the canvas and dresses as glass does, the slab showing the video through; when the
+     * video stops the canvas returns. Native graphics: the live pixel is drawn.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void materialYouLetsTheLiveVideoShowThroughTheHomePage() {
+        Activity activity = activity();
+        TermuxAppSharedPreferences preferences =
+            TermuxAppSharedPreferences.build(activity, false);
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
+        try {
+            WidgetPaneFrame page = page(activity);
+            Bitmap poster = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
+            poster.eraseColor(0xFFFF0000);
+            page.applyStyle(new PosterStyle(poster));
+            PaneGlassBackdropView glass = page.findViewById(R.id.widget_pane_glass);
+            assertEquals("still in Material You: the flat canvas, no slab",
+                View.GONE, glass.getVisibility());
+            assertNotNull("still: the canvas fill stands", page.getBackground());
+
+            page.setVideoPassthrough(true);
+            page.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+            page.layout(0, 0, WIDTH, HEIGHT);
+            assertEquals("live in Material You: the slab shows", View.VISIBLE,
+                glass.getVisibility());
+            assertNull("live: no opaque canvas over the video", page.getBackground());
+            assertEquals("the slab was laid out by the dress", WIDTH, glass.getWidth());
+            int veiled = drawOver(glass);
+            int[] video = {42, 30, 50};
+            int[] channels = {android.graphics.Color.red(veiled),
+                android.graphics.Color.green(veiled), android.graphics.Color.blue(veiled)};
+            for (int i = 0; i < 3; i++) {
+                int expected = Math.round(video[i]
+                    * (255 - PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA) / 255f);
+                assertTrue("the video survives at the wall page's dim (channel " + i
+                    + ", expected ~" + expected + ")",
+                    Math.abs(channels[i] - expected) <= 2);
+            }
+
+            page.setVideoPassthrough(false);
+            assertEquals("the video gone, the canvas returns", View.GONE,
+                glass.getVisibility());
+            assertNotNull("still again: the canvas fill stands", page.getBackground());
+        } finally {
+            preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_GLASS);
+        }
     }
 
     /** Draws the slab over a stand-in video frame and reads its centre pixel back. */

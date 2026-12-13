@@ -632,8 +632,20 @@ public final class WidgetPaneFrame extends PaneContentFrame {
      * restated after every {@link #applyStyle}, whose pass re-feeds the slab.
      */
     public void setVideoPassthrough(boolean passthrough) {
+        if (mVideoPassthrough == passthrough) {
+            if (mGlass != null) mGlass.setVideoPassthrough(passthrough);
+            return;
+        }
         mVideoPassthrough = passthrough;
         if (mGlass != null) mGlass.setVideoPassthrough(passthrough);
+        // Material You dresses this page from the flat canvas while a still stands, and
+        // from the slab while the video plays (see applyStyle): a flip changes which
+        // material stands here, so the page re-dresses itself. In glass the slab simply
+        // flips between its frosted poster and the video behind it.
+        if (MaterialYouSurface.isMaterialYou(
+                TermuxAppSharedPreferences.build(getContext(), false))) {
+            applyStyle(mStyle);
+        }
     }
 
     /** Whether live video currently shows through this page's slab. */
@@ -678,10 +690,17 @@ public final class WidgetPaneFrame extends PaneContentFrame {
         // was. The shape, the tab's place and the border fallbacks below are the dress
         // seam's own, unchanged; only the material under them differs. Glass mode clears
         // the fill and re-feeds the slab exactly as it always did.
+        //
+        // While the live video plays the page stands down from the canvas too: an opaque
+        // fill over the video would hide the very picture the passthrough exists to show
+        // (seen on pong: the Home page as a black sheet, the video only below it). Live,
+        // the page dresses as glass does — no fill, the slab showing the video through —
+        // and the canvas returns when the video stops (setVideoPassthrough re-dresses).
         boolean materialYou = MaterialYouSurface.isMaterialYou(
             TermuxAppSharedPreferences.build(getContext(), false));
+        boolean materialYouCanvas = materialYou && !mVideoPassthrough;
         boolean glass;
-        if (materialYou) {
+        if (materialYouCanvas) {
             if (mGlass != null) {
                 mGlass.setVeilSource(null);
                 mGlass.setVisibility(View.GONE);
@@ -707,7 +726,7 @@ public final class WidgetPaneFrame extends PaneContentFrame {
         float radiusPx = border ? requestedRadiusPx : 0f;
         // In Material You mode the canvas fill's own hairline is the frame line (1dp, the
         // width the tab sits inside below); there is no lit rim to draw over a flat fill.
-        float strokePx = materialYou ? Math.max(1f, Math.round(density))
+        float strokePx = materialYouCanvas ? Math.max(1f, Math.round(density))
             : glass ? com.termux.app.GlassRimRenderer.strokePx(density)
             : border ? PaneRim.stockStrokePx(density) : 0f;
         // The tab is part of the page's own outline: it sits flush in the corner it came out of,
@@ -717,7 +736,7 @@ public final class WidgetPaneFrame extends PaneContentFrame {
         // glass — a null style is the tab dressed plain, over the flat canvas.
         if (mControls != null) {
             mControls.setPaneBorder(radiusPx, strokePx);
-            PaneGlass.dressTab(materialYou ? null : style, mControls);
+            PaneGlass.dressTab(materialYouCanvas ? null : style, mControls);
         }
         // A page is never a divided pane, so its radius is the surface's own. The frame clips to
         // it under any line, as the lone terminal pane's host does under the plain border: a
@@ -726,7 +745,7 @@ public final class WidgetPaneFrame extends PaneContentFrame {
         // The page is alone on screen while it shows, so it wears the shared rim, the same
         // border as the status bar, dock and keyboard, never the focus colour. The Material
         // You canvas already carries its hairline, so no rim is laid over it.
-        if (!materialYou && border) mRim.apply(this, glass, radiusPx, PaneBorderStyle.lone(), style);
+        if (!materialYouCanvas && border) mRim.apply(this, glass, radiusPx, PaneBorderStyle.lone(), style);
         else mRim.clear(this);
     }
 
