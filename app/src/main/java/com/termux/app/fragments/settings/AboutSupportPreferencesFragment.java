@@ -44,7 +44,7 @@ public final class AboutSupportPreferencesFragment extends MaterialPreferenceFra
         SettingsLayoutUtils.applyScreenLayout(this);
         url("documentation", TermuxConstants.TERMUX_LAUNCHER_DOCS_URL);
         url("discord", TermuxConstants.TERMUX_LAUNCHER_DISCORD_URL);
-        url("report_issue", "https://github.com/PickleHik3/termux-launcher/issues");
+        url("report_issue", "https://github.com/Bebebebebebeb-blip/termux-launcher-custom/issues");
         url("source_code", "https://github.com/Bebebebebebeb-blip/termux-launcher-custom");
         url("upstream_launcher", "https://github.com/PickleHik3/termux-launcher");
         url("upstream_termux", "https://github.com/termux/termux-app");
