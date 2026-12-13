@@ -143,11 +143,13 @@ public class PaneShapeTest {
                 assertEquals(radius,
                     PaneShape.rimInnerInsetPx(stroke) + PaneShape.rimInnerRadiusPx(radius, stroke),
                     EPS);
-                // The radius difference equals the inset difference equals the stroke width:
-                // that equality is what "parallel" means for two arcs sharing a centre.
-                assertEquals(stroke,
+                // Centre to inner edge is half the stroke width on both axes — the centreline
+                // sits half a width in, the inner edge a full width — and inset plus radius
+                // makes the pane's radius on both, which is what "parallel" means for two arcs
+                // sharing a centre.
+                assertEquals(stroke / 2f,
                     PaneShape.rimInnerInsetPx(stroke) - PaneShape.rimCentreInsetPx(stroke), EPS);
-                assertEquals(stroke,
+                assertEquals(stroke / 2f,
                     PaneShape.rimCentreRadiusPx(radius, stroke)
                         - PaneShape.rimInnerRadiusPx(radius, stroke), EPS);
                 assertEquals(radius - stroke, PaneShape.rimInnerRadiusPx(radius, stroke), EPS);
