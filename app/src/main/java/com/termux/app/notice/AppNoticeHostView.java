@@ -2,6 +2,7 @@ package com.termux.app.notice;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -14,6 +15,7 @@ import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.animation.Interpolator;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
@@ -150,6 +152,20 @@ public final class AppNoticeHostView extends LinearLayout {
         setMinimumHeight(Math.round(dp(MIN_HEIGHT_DP)));
         setPadding(Math.round(dp(14f)), Math.round(dp(8f)),
             Math.round(dp(14f)), Math.round(dp(8f)));
+        // The pill's own outline clip, like the theme picker's over the same liquid-glass
+        // background: the frost layer draws a square rect and only the tint corners are
+        // rounded, so without this the frost's square corners show past the tint at both
+        // ends of the pill. The radius is the dress's, re-cut with the tint in onSizeChanged.
+        setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline outline) {
+                int width = view.getWidth();
+                int height = view.getHeight();
+                float radius = mDress != null ? mDress.cornerRadiusPx(height) : 0f;
+                outline.setRoundRect(0, 0, width, height,
+                    pillOutlineRadiusPx(radius, width, height));
+            }
+        });
+        setClipToOutline(true);
 
         mInInterpolator = new PathInterpolator(0.05f, 0.7f, 0.1f, 1f);
         mOutInterpolator = new PathInterpolator(0.4f, 0f, 1f, 1f);
@@ -219,6 +235,14 @@ public final class AppNoticeHostView extends LinearLayout {
     }
 
     /**
+     * The pill outline's radius: the dress's own, capped at half the smaller side so a short pill
+     * is a capsule and never rounds past it. Package-private for the test that pins the cap.
+     */
+    static float pillOutlineRadiusPx(float dressRadiusPx, int widthPx, int heightPx) {
+        return Math.min(Math.max(0f, dressRadiusPx), Math.min(widthPx, heightPx) / 2f);
+    }
+
+    /**
      * Hands the pill the terminal it is floating over, so the dress follows the corner knob, the
      * opacity slider and the glass tint live rather than being read once at construction. Set by
      * the activity that owns a terminal; every other screen leaves it null.
@@ -240,6 +264,7 @@ public final class AppNoticeHostView extends LinearLayout {
         int heightPx = getHeight() > 0 ? getHeight() : mNaturalHeightPx;
         Drawable glass = liquidGlassBackground(heightPx);
         setBackground(glass != null ? glass : mDress.background(heightPx));
+        invalidateOutline();
     }
 
     /**
@@ -269,6 +294,7 @@ public final class AppNoticeHostView extends LinearLayout {
         if (mDress != null) {
             GradientDrawable shape = tintShape();
             if (shape != null) shape.setCornerRadius(mDress.cornerRadiusPx(height));
+            invalidateOutline();
         }
     }
 

@@ -66,6 +66,28 @@ public class AppNoticeTest {
     }
 
     /**
+     * The pill clips to its own outline at the dress's radius: the Liquid Glass frost layer
+     * draws a square rect and only the tint corners are rounded, so without the clip the frost's
+     * square corners showed past the tint at both ends of the pill.
+     */
+    @Test
+    public void thePillClipsToItsOwnOutline() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        AppNoticeHostView host = AppNotice.hostFor(activity);
+        assertNotNull(host);
+        assertTrue("the pill clips to its outline", host.getClipToOutline());
+        assertNotNull("the pill carries the outline that cuts it", host.getOutlineProvider());
+    }
+
+    @Test
+    public void thePillOutlineRadiusCapsAtHalfTheSmallerSide() {
+        assertEquals(20f, AppNoticeHostView.pillOutlineRadiusPx(30f, 200, 40), 0f);
+        assertEquals(12f, AppNoticeHostView.pillOutlineRadiusPx(12f, 200, 40), 0f);
+        assertEquals(0f, AppNoticeHostView.pillOutlineRadiusPx(-4f, 200, 40), 0f);
+        assertEquals(0f, AppNoticeHostView.pillOutlineRadiusPx(12f, 0, 0), 0f);
+    }
+
+    /**
      * The CPU and RAM widgets are opt-in: both lean on the privileged backend, and switching them
      * on runs a Shizuku check first. A regression here would silently re-enable a readout that can
      * be permanently blank on ROMs that deny the unprivileged /proc fallback.

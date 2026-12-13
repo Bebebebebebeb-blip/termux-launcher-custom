@@ -422,6 +422,55 @@ public class PaneGlassBackdropViewTest {
     }
 
     /**
+     * The slab cuts its own corners at its own radius, whatever its host does with clipping: a
+     * tiling pane's frame carries clipChildren=false and only a float's wrapper clips, so the
+     * square frame/tint/grain rects used to escape past the rim arc at every corner. Native
+     * graphics: the assertions are on drawn pixels.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void theBackdropCutsItsOwnCornersAtItsRadius() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root = new FrameLayout(activity);
+        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
+        root.addView(backdrop);
+        activity.setContentView(root);
+        root.measure(0, 0);
+        root.layout(0, 0, 200, 120);
+        backdrop.layout(0, 0, 200, 120);
+
+        Bitmap poster = Bitmap.createBitmap(200, 120, Bitmap.Config.ARGB_8888);
+        android.graphics.Paint red = new android.graphics.Paint();
+        red.setColor(0xFFFF0000);
+        new Canvas(poster).drawRect(0, 0, 200, 120, red);
+        backdrop.setGlass(poster, new Rect(0, 0, 200, 120), android.graphics.Color.TRANSPARENT,
+            null, 0, 30f, null);
+
+        Bitmap drawn = Bitmap.createBitmap(200, 120, Bitmap.Config.ARGB_8888);
+        backdrop.draw(new Canvas(drawn));
+        assertEquals("the top-left corner is cut", 0,
+            android.graphics.Color.alpha(drawn.getPixel(0, 0)));
+        assertEquals("the top-right corner is cut", 0,
+            android.graphics.Color.alpha(drawn.getPixel(199, 0)));
+        assertEquals("the bottom-left corner is cut", 0,
+            android.graphics.Color.alpha(drawn.getPixel(0, 119)));
+        assertEquals("the bottom-right corner is cut", 0,
+            android.graphics.Color.alpha(drawn.getPixel(199, 119)));
+        assertEquals("the centre is painted", 0xFFFF0000, drawn.getPixel(100, 60));
+        assertEquals("the top straight edge is painted to the view's edge", 0xFFFF0000,
+            drawn.getPixel(100, 0));
+        assertEquals("the left straight edge is painted to the view's edge", 0xFFFF0000,
+            drawn.getPixel(0, 60));
+
+        // A square slab (radius 0) keeps its corners: the clip is the radius's, not a habit.
+        backdrop.setGlass(poster, new Rect(0, 0, 200, 120), android.graphics.Color.TRANSPARENT,
+            null, 0, 0f, null);
+        Bitmap square = Bitmap.createBitmap(200, 120, Bitmap.Config.ARGB_8888);
+        backdrop.draw(new Canvas(square));
+        assertEquals("radius 0 leaves the corner standing", 0xFFFF0000, square.getPixel(0, 0));
+    }
+
+    /**
      * Over the pinned desktop behind the free windows the slab lets the desktop itself show
      * through, exactly as over live video: the frost and the grain stand down, and the Pane
      * dim's veil is drawn over the desktop — at 0 nothing at all of the slab stands there.

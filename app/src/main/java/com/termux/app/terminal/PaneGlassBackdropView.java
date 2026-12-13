@@ -9,7 +9,6 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Shader;
 import android.graphics.Rect;
-import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.animation.AnimationUtils;
@@ -65,7 +64,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private final Matrix mLastToScreen = new Matrix();
     private final int[] mRootLocation = new int[2];
     private final Rect mFrameRect = new Rect();
-    private final RectF mClipRect = new RectF();
     /**
      * Living glass ({@link GlassMotionLight}): fed this slab's screen rect on every draw it already
      * makes, built on the first draw through the program. Null until then, and while the slab
@@ -133,6 +131,11 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private int mCornerMaskWidth;
     private int mCornerMaskHeight;
     private float mCornerMaskPathRadius;
+    /** The slab's own rounded clip, rebuilt only when the size or the radius changes. */
+    @Nullable private android.graphics.Path mClipPath;
+    private int mClipPathWidth;
+    private int mClipPathHeight;
+    private float mClipPathRadius = -1f;
     /**
      * A live wallpaper is playing under this slab: the poster's frosted frame and the grain are
      * skipped so the video itself shows through the pane, while the tint, the veil and the rim
@@ -823,8 +826,12 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             // Everything outside the rounded page, which is exactly the four arcs.
             canvas.clipPath(cornerMaskPath(width, height));
         } else if (mRadiusPx > 0f) {
-            mClipRect.set(0f, 0f, width, height);
-            canvas.clipRect(mClipRect);   // the round clip is the parent frame's; this bounds ours
+            // Our own round clip, not the parent frame's: a tiling pane's frame carries
+            // clipChildren=false (and a float's wrapper is the only host that clips), so the
+            // square frame/tint/grain rects below escaped past the rim arc at every corner.
+            // Clipping here covers tiling, floats, lone glass panes and wall pages alike,
+            // whatever the host does with its outline.
+            canvas.clipPath(roundClipPath(width, height));
         }
         // A software canvas refuses a RuntimeShader (a RealtimeBlurView capturing the window is
         // one), so the refracted frame sits that pass out; it only feeds another view's blur.
@@ -952,6 +959,32 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         }
         canvas.restoreToCount(save);
     }
+    /**
+     * This slab's rounded rect at the radius it can actually wear for these bounds. Cached like
+     * {@link #cornerMaskPath}: rebuilt only when the size or the requested radius changes, so a
+     * pane that is only being redrawn (a fade, a veil refresh) pays one clipPath call, no path.
+     * Package-private for the pixel test that pins the corners it cuts.
+     */
+    @NonNull
+    android.graphics.Path roundClipPath(int width, int height) {
+        if (mClipPath != null && mClipPathWidth == width && mClipPathHeight == height
+            && mClipPathRadius == mRadiusPx) {
+            return mClipPath;
+        }
+        float radius = PaneShape.radiusForBounds(mRadiusPx, width, height);
+        android.graphics.Path path = mClipPath == null
+            ? new android.graphics.Path() : mClipPath;
+        path.reset();
+        path.addRoundRect(0f, 0f, width, height, radius, radius,
+            android.graphics.Path.Direction.CW);
+        path.setFillType(android.graphics.Path.FillType.WINDING);
+        mClipPath = path;
+        mClipPathWidth = width;
+        mClipPathHeight = height;
+        mClipPathRadius = mRadiusPx;
+        return path;
+    }
+
     /** Rebuilt only when the size or the radius changes, never per draw. */
     @NonNull
     private android.graphics.Path cornerMaskPath(int width, int height) {
