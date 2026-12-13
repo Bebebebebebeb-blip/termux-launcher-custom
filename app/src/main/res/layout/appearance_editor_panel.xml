@@ -111,12 +111,12 @@
 
     <!-- ============================================================ Appearance mode -->
 
-    <!-- The rendering mode: which paint dresses the surfaces — Liquid glass, Material You or
-         HyprYou. It stands above the Look slider because the Looks are looks within glass mode;
-         the toggle takes the full content width in three equal segments, each minWidth 0 with
-         autosizing text and one ellipsised line, so Large text shrinks the words rather than
-         pushing the row out. The autosize floor is 8sp here (10sp on the two-segment toggles):
-         three whole words at font scale 1.3 on a 360dp sheet only fit whole down to there. -->
+    <!-- The rendering mode: which paint dresses the surfaces — Liquid glass or HyprYou. It
+         stands above the Look slider because the Looks are looks within glass mode; the toggle
+         takes the full content width in two equal segments, each minWidth 0 with autosizing
+         text and one ellipsised line, so Large text shrinks the words rather than pushing the
+         row out. The autosize floor is 8sp here (10sp on the other two-segment toggles), kept
+         from the three-segment era. -->
     <com.google.android.material.button.MaterialButtonToggleGroup
         android:id="@+id/appearance_editor_rendering_mode"
         android:layout_width="0dp"
@@ -138,21 +138,6 @@
             android:maxLines="1"
             android:minWidth="0dp"
             android:text="@string/appearance_editor_rendering_glass"
-            app:autoSizeMaxTextSize="14sp"
-            app:autoSizeMinTextSize="8sp"
-            app:autoSizeStepGranularity="1sp"
-            app:autoSizeTextType="uniform" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/appearance_editor_rendering_material_you"
-            style="@style/Widget.Termux.Button.Segment"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:minWidth="0dp"
-            android:text="@string/appearance_editor_rendering_material_you"
             app:autoSizeMaxTextSize="14sp"
             app:autoSizeMinTextSize="8sp"
             app:autoSizeStepGranularity="1sp"

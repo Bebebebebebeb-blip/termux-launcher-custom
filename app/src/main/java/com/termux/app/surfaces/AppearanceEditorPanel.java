@@ -73,10 +73,9 @@ import java.util.Map;
  */
 final class AppearanceEditorPanel {
 
-    /** The rendering toggle's segments: Liquid Glass, Material You, HyprYou. */
+    /** The rendering toggle's segments: Liquid Glass, HyprYou. */
     static final int RENDERING_GLASS = 0;
-    static final int RENDERING_MATERIAL_YOU = 1;
-    static final int RENDERING_HYPR_YOU = 2;
+    static final int RENDERING_HYPR_YOU = 1;
 
     /** What the user did in the bottom area. */
     interface Listener {
@@ -728,9 +727,8 @@ final class AppearanceEditorPanel {
             if (mRestating || !isChecked || mListener == null)
                 return;
             mListener.onRenderingMode(
-                checkedId == R.id.appearance_editor_rendering_hypr_you ? RENDERING_HYPR_YOU
-                : checkedId == R.id.appearance_editor_rendering_material_you
-                    ? RENDERING_MATERIAL_YOU : RENDERING_GLASS);
+                checkedId == R.id.appearance_editor_rendering_hypr_you
+                    ? RENDERING_HYPR_YOU : RENDERING_GLASS);
         });
         for (int i = 0; i < mSliders.length; i++) {
             final int column = i;
@@ -1117,19 +1115,12 @@ final class AppearanceEditorPanel {
      */
     void setRenderingMode(int mode) {
         int id = mode == RENDERING_HYPR_YOU ? R.id.appearance_editor_rendering_hypr_you
-            : mode == RENDERING_MATERIAL_YOU ? R.id.appearance_editor_rendering_material_you
             : R.id.appearance_editor_rendering_glass;
         if (mRenderingMode.getCheckedButtonId() == id)
             return;
         mRestating = true;
         mRenderingMode.check(id);
         mRestating = false;
-    }
-
-    /** Whether the rendering mode toggle stands on Material You now. */
-    boolean isRenderingMaterialYou() {
-        return mRenderingMode.getCheckedButtonId()
-            == R.id.appearance_editor_rendering_material_you;
     }
 
     /** Whether the rendering mode toggle stands on HyprYou now. */

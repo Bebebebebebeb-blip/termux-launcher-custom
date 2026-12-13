@@ -86,6 +86,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.termux.app.chrome.HyprYouSurface;
 import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.notice.AppNotice;
@@ -1013,8 +1014,9 @@ public final class SuggestionBarView extends GridLayout
      * glass mode that is the themed-icons preference's shipped behaviour: {@code colorPrimary},
      * which the activity's theme already points at whichever palette is driving the chrome —
      * wallpaper colours or the terminal scheme — so no palette is read here. In Material You
-     * mode the mode itself forces the treatment on (see {@link MaterialYouSurface#iconTintApplies}):
-     * an icon that ships a monochrome layer is drawn solid in the system palette's accent
+     * and HyprYou modes the mode itself forces the treatment on (see
+     * {@link MaterialYouSurface#iconTintApplies}): an icon that ships a monochrome layer is
+     * drawn solid in the system palette's accent
      * ({@link MaterialYouSurface#systemIconTintColor}), falling back to the dock fill's quiet
      * on-colour ({@link MaterialYouSurface#iconTintAttr}) below API 31, under a scheme driving
      * chrome, or when the palette will not resolve; an icon without a layer keeps its original
@@ -1028,22 +1030,26 @@ public final class SuggestionBarView extends GridLayout
     public void refreshThemedIconTint() {
         TermuxAppSharedPreferences preferences =
             TermuxAppSharedPreferences.build(getContext(), false);
-        boolean materialYou = MaterialYouSurface.isMaterialYou(preferences);
-        boolean tintApplies = MaterialYouSurface.iconTintApplies(themedIconsEnabled, materialYou);
+        // The monochrome render mode: Material You's, carried to HyprYou.
+        boolean monochromeIcons = MaterialYouSurface.isMaterialYou(preferences)
+            || HyprYouSurface.isHyprYou(preferences);
+        boolean tintApplies = MaterialYouSurface.iconTintApplies(
+            themedIconsEnabled, monochromeIcons);
         int tint = 0;
         boolean systemTint = false;
         if (tintApplies) {
-            if (materialYou) {
+            if (monochromeIcons) {
                 tint = MaterialYouSurface.systemIconTintColor(getContext());
                 systemTint = tint != 0;
             }
             if (!systemTint) {
-                tint = MaterialColors.getColor(this, MaterialYouSurface.iconTintAttr(materialYou),
-                    ContextCompat.getColor(getContext(), materialYou
+                tint = MaterialColors.getColor(this,
+                    MaterialYouSurface.iconTintAttr(monochromeIcons),
+                    ContextCompat.getColor(getContext(), monochromeIcons
                         ? R.color.termux_on_surface_variant : R.color.termux_primary));
             }
         }
-        if (!iconCache.setThemedTint(tintApplies, tint, materialYou, systemTint)) return;
+        if (!iconCache.setThemedTint(tintApplies, tint, monochromeIcons, systemTint)) return;
         invalidateRenderedIconCaches();
         lastSurfaceRenderSignature = 0;
         scheduleCatalogRefreshRender();

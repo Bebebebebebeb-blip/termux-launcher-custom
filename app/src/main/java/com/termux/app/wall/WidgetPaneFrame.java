@@ -23,6 +23,7 @@ import com.termux.app.chrome.CornerHoldArbiter;
 import com.termux.app.chrome.CornerTabGlyphs;
 import com.termux.app.chrome.CornerZones;
 import com.termux.app.chrome.GlassAnchor;
+import com.termux.app.chrome.HyprYouSurface;
 import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.material.M3;
@@ -640,10 +641,13 @@ public final class WidgetPaneFrame extends PaneContentFrame {
         if (mGlass != null) mGlass.setVideoPassthrough(passthrough);
         // Material You dresses this page from the flat canvas while a still stands, and
         // from the slab while the video plays (see applyStyle): a flip changes which
-        // material stands here, so the page re-dresses itself. In glass the slab simply
-        // flips between its frosted poster and the video behind it.
-        if (MaterialYouSurface.isMaterialYou(
-                TermuxAppSharedPreferences.build(getContext(), false))) {
+        // material stands here, so the page re-dresses itself. HyprYou shares the live
+        // stand-down — its page stands down from any opaque dress and lets the video
+        // show through the glass slab — so a flip re-dresses it too. In glass the slab
+        // simply flips between its frosted poster and the video behind it.
+        TermuxAppSharedPreferences prefs =
+            TermuxAppSharedPreferences.build(getContext(), false);
+        if (MaterialYouSurface.isMaterialYou(prefs) || HyprYouSurface.isHyprYou(prefs)) {
             applyStyle(mStyle);
         }
     }
@@ -696,6 +700,8 @@ public final class WidgetPaneFrame extends PaneContentFrame {
         // (seen on pong: the Home page as a black sheet, the video only below it). Live,
         // the page dresses as glass does — no fill, the slab showing the video through —
         // and the canvas returns when the video stops (setVideoPassthrough re-dresses).
+        // HyprYou keeps the glass slab in both states and shares the live stand-down: the
+        // passthrough shows the video through its slab exactly as here.
         boolean materialYou = MaterialYouSurface.isMaterialYou(
             TermuxAppSharedPreferences.build(getContext(), false));
         boolean materialYouCanvas = materialYou && !mVideoPassthrough;

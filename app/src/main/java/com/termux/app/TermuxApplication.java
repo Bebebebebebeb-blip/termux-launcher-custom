@@ -102,6 +102,9 @@ public class TermuxApplication extends Application {
         TermuxAppSharedPreferences surfacePreferences = TermuxAppSharedPreferences.build(context);
         if (surfacePreferences != null) {
             surfacePreferences.migrateSurfaceInheritance();
+            // A store still on the retired Material You rendering mode lands on HyprYou, which
+            // took its place in the toggle: rewritten here, once, before anything reads the mode.
+            com.termux.app.surfaces.RenderingModeMigration.runAtStartUp(surfacePreferences);
             // The glass controls' storage (the Tint amount, the Glass curve), once, then an install
             // still on a shipped Look whose values have since moved takes them now.
             com.termux.app.surfaces.GlassControlsMigration.runAtStartUp(surfacePreferences);

@@ -1918,13 +1918,14 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         syncDirty();
     }
 
-    /** The toggle segment the stored rendering mode stands on; an unknown mode is glass. */
+    /**
+     * The toggle segment the stored rendering mode stands on; anything but HyprYou is glass.
+     * A store still holding the retired Material You value never reaches here in the app:
+     * {@link RenderingModeMigration} rewrites it to HyprYou at start-up, before any panel.
+     */
     private static int renderingModeSegment(@NonNull TermuxAppSharedPreferences prefs) {
-        String mode = prefs.getSurfaceRenderingMode();
-        if (TERMUX_APP.SURFACE_RENDERING_HYPR_YOU.equals(mode))
+        if (TERMUX_APP.SURFACE_RENDERING_HYPR_YOU.equals(prefs.getSurfaceRenderingMode()))
             return AppearanceEditorPanel.RENDERING_HYPR_YOU;
-        if (TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU.equals(mode))
-            return AppearanceEditorPanel.RENDERING_MATERIAL_YOU;
         return AppearanceEditorPanel.RENDERING_GLASS;
     }
 
@@ -2170,12 +2171,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
          * The rendering mode switch, above the Look slider. Like Style it writes through live and
          * re-dresses whole, so the frame previews the other paint at once; the entry snapshot
          * carries the mode, so Undo and Discard put it back and it counts as unsaved changes.
-         * Between Liquid Glass and Material You the Looks and sliders keep their values either
-         * way: glass remembers where it was left while Material You is showing, and no other
-         * control is disabled. Entering HyprYou is the one switch that writes more: its mode
-         * is a pinned desktop recipe, so it applies whole (the flat frost, its motion, its
-         * vibrancy) with its Corners and Margin, and the sliders stay live from there exactly
-         * as HyprYou's own settings stay adjustable on the desktop.
+         * Between Liquid Glass and HyprYou the Looks and sliders keep their values either
+         * way, and no other control is disabled. Entering HyprYou is the one switch that
+         * writes more: its mode is a pinned desktop recipe, so it applies whole (the flat
+         * frost, its motion, its vibrancy) with its Corners and Margin, and the sliders stay
+         * live from there exactly as HyprYou's own settings stay adjustable on the desktop.
          */
         @Override public void onRenderingMode(int segment) {
             TermuxAppSharedPreferences prefs = prefs();
@@ -2183,9 +2183,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 return;
             String mode = segment == AppearanceEditorPanel.RENDERING_HYPR_YOU
                 ? TERMUX_APP.SURFACE_RENDERING_HYPR_YOU
-                : segment == AppearanceEditorPanel.RENDERING_MATERIAL_YOU
-                    ? TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU
-                    : TERMUX_APP.SURFACE_RENDERING_GLASS;
+                : TERMUX_APP.SURFACE_RENDERING_GLASS;
             if (mode.equals(prefs.getSurfaceRenderingMode()))
                 return;
             prefs.setSurfaceRenderingMode(mode);
@@ -2197,8 +2195,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             // The same dress a launch gives, as for Style: nothing decided under the old mode is
             // carried over, and every dock-path rebuild reads the mode fresh from the factory.
             mHost.redressChrome();
-            // The icons are part of the mode's dress: Material You tints them dynamically,
-            // glass hands them back to the themed-icons preference.
+            // The icons are part of the mode's dress: HyprYou monochromises them like
+            // Material You did, glass hands them back to the themed-icons preference.
             mHost.refreshDockIconTint();
             applyStructuralPreview();
             syncLayoutControls();

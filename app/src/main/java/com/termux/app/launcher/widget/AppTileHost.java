@@ -11,6 +11,7 @@ import androidx.core.graphics.ColorUtils;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
+import com.termux.app.chrome.HyprYouSurface;
 import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.icon.AsyncIconBinder;
@@ -125,10 +126,10 @@ public final class AppTileHost implements WidgetGridView.TileFactory {
      * tiles bind through a cache of their own (see the class doc), so the dock's tint refresh
      * never reached them: on pong every Home tile kept its original artwork in Material You
      * while the dock monochromised. The resolution is the dock's own, taken again at this seam
-     * rather than shared — keep the two in step: in Material You the mode forces the treatment
-     * on and only a shipped monochrome layer is recoloured, in the system palette's accent
-     * where one resolves and in the scheme tint otherwise; in glass the themed-icons
-     * preference decides, as shipped.
+     * rather than shared — keep the two in step: in Material You and HyprYou the mode forces
+     * the treatment on and only a shipped monochrome layer is recoloured, in the system
+     * palette's accent where one resolves and in the scheme tint otherwise; in glass the
+     * themed-icons preference decides, as shipped.
      *
      * <p>When the token moves the cache drops its warm renders (the raw artwork in the store
      * did not change) and every live tile rebinds through the new treatment; tiles off screen
@@ -138,24 +139,26 @@ public final class AppTileHost implements WidgetGridView.TileFactory {
     public void refreshThemedIconTint() {
         TermuxAppSharedPreferences preferences =
             TermuxAppSharedPreferences.build(context, false);
-        boolean materialYou = MaterialYouSurface.isMaterialYou(preferences);
+        // The monochrome render mode: Material You's, carried to HyprYou.
+        boolean monochromeIcons = MaterialYouSurface.isMaterialYou(preferences)
+            || HyprYouSurface.isHyprYou(preferences);
         boolean tintApplies = MaterialYouSurface.iconTintApplies(
-            preferences.isAppLauncherThemedIconsEnabled(), materialYou);
+            preferences.isAppLauncherThemedIconsEnabled(), monochromeIcons);
         int tint = 0;
         boolean systemTint = false;
         if (tintApplies) {
-            if (materialYou) {
+            if (monochromeIcons) {
                 tint = MaterialYouSurface.systemIconTintColor(context);
                 systemTint = tint != 0;
             }
             if (!systemTint) {
                 tint = MaterialColors.getColor(context,
-                    MaterialYouSurface.iconTintAttr(materialYou),
-                    ContextCompat.getColor(context, materialYou
+                    MaterialYouSurface.iconTintAttr(monochromeIcons),
+                    ContextCompat.getColor(context, monochromeIcons
                         ? R.color.termux_on_surface_variant : R.color.termux_primary));
             }
         }
-        if (!iconCache.setThemedTint(tintApplies, tint, materialYou, systemTint)) return;
+        if (!iconCache.setThemedTint(tintApplies, tint, monochromeIcons, systemTint)) return;
         for (Map.Entry<Integer, LauncherWidgetRecord> live
                 : new HashMap<>(records).entrySet()) {
             AppTileView view = views.get(live.getKey());
