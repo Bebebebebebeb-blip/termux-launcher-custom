@@ -83,6 +83,21 @@ public class MaterialYouSurfaceTest {
         assertFalse(MaterialYouSurface.glassPanelApplies(false, true, -1));
     }
 
+    /**
+     * The widget-card policy: translucent glass cards belong to glass mode over a glass page.
+     * In Material You the cards stay opaque tonal even with the panes glassy and the live
+     * video showing through the Home page behind them.
+     */
+    @Test
+    public void widgetCardsTakeGlassOnlyOutsideMaterialYou() {
+        assertTrue(MaterialYouSurface.widgetGlassApplies(true, false));
+        assertFalse("Material You cards stay opaque",
+            MaterialYouSurface.widgetGlassApplies(true, true));
+        assertFalse("no glass panes, no glass cards",
+            MaterialYouSurface.widgetGlassApplies(false, false));
+        assertFalse(MaterialYouSurface.widgetGlassApplies(false, true));
+    }
+
     @Test
     public void theDockInGlassModeStillBuildsTheGlassStack() {
         assertTrue(glass.dockSurface(0.5f, 0f, 1f, false) instanceof LayerDrawable);

@@ -74,6 +74,17 @@ public final class MaterialYouSurface {
     }
 
     /**
+     * Whether the built-in widget cards — and the app tiles sharing their style source — take
+     * the translucent glass card. Material You never does: its cards stay the opaque tonal
+     * containers even where the Home page itself stands down from the canvas to let a live
+     * video show through behind them (seen on the tablet: the video bleeding through the
+     * widgets in Material You, where every surface is a flat opaque fill). Pure mode policy.
+     */
+    public static boolean widgetGlassApplies(boolean paneGlassActive, boolean materialYou) {
+        return paneGlassActive && !materialYou;
+    }
+
+    /**
      * The container role a surface takes in Material You mode: one tonal step up from the
      * ground it stands on. The dock stands on the wallpaper ({@code surfaceContainer}); the
      * keyboard capsule stands on the dock ({@code surfaceContainerHigh}); the status strip

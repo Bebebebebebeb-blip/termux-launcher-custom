@@ -22474,8 +22474,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return com.termux.app.launcher.widget.builtin.BuiltinWidgetStyle.Direction.fromKey(
                         mPreferences == null ? null : mPreferences.getAppLauncherBuiltinWidgetStyle());
                 }
-                // The widgets page is a pane: glass when the terminal panes are glass.
-                @Override public boolean isWidgetSurfaceGlass() { return isTerminalPaneGlassActive(); }
+                // The widgets page is a pane: glass when the terminal panes are glass — but
+                // never in Material You, where the cards stay opaque tonal containers even
+                // over the live video showing through the page behind them.
+                @Override public boolean isWidgetSurfaceGlass() {
+                    return MaterialYouSurface.widgetGlassApplies(isTerminalPaneGlassActive(),
+                        MaterialYouSurface.isMaterialYou(mPreferences));
+                }
                 @Override @NonNull
                 public com.termux.app.launcher.widget.builtin.BuiltinWidgetServices.Host builtinWidgetHost() {
                     return new com.termux.app.launcher.widget.builtin.BuiltinWidgetServices.Host() {
