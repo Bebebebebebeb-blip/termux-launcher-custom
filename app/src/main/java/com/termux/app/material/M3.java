@@ -103,9 +103,12 @@ public final class M3 {
             com.google.android.material.R.color.m3_sys_color_dark_surface_container_lowest);
     }
 
-    /** {@code colorBackground}: what a HyprYou bar paints its window (layer 1). */
+    /**
+     * The 2021 {@code background} role a HyprYou bar paints its window with (layer 1): MD3
+     * retired the attribute into {@code colorSurface}, which is what resolves here.
+     */
     @ColorInt public static int background(@NonNull Context c) {
-        return color(c, com.google.android.material.R.attr.colorBackground,
+        return color(c, com.google.android.material.R.attr.colorSurface,
             com.google.android.material.R.color.m3_sys_color_dark_surface);
     }
 

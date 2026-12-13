@@ -116,8 +116,8 @@ public final class HyprYouSurface {
     }
 
     /**
-     * The status strip as HyprYou's bar window ({@code window.bar}): one flat {@code
-     * colorBackground} fill (layer 1, border none, shadow none) — the MD3 bar the desktop
+     * The status strip as HyprYou's bar window ({@code window.bar}): one flat background
+     * fill (layer 1, border none, shadow none) — the MD3 bar the desktop
      * shell stands on, where the strip's other modes frost or take a tonal container. Square
      * where the strip is flush, rounded only where {@code strokeEdges} say the surface
      * actually leaves the edge, exactly as the Material You status fill reads its shape; the
