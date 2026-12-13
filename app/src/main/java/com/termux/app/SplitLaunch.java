@@ -45,8 +45,8 @@ public final class SplitLaunch {
     /** The launch-options key the framework reads the windowing mode back from. */
     static final String KEY_LAUNCH_WINDOWING_MODE = "android.activity.windowingMode";
 
-    /** ActivityInfo.resizeableMode value for an activity that refuses every resize. */
-    private static final int RESIZEABLE_MODE_UNRESIZEABLE = 0;
+    /** ActivityInfo.RESIZE_MODE_UNRESIZEABLE: the target refuses every resize. */
+    private static final int RESIZE_MODE_UNRESIZEABLE = 0;
 
     /** What a beside-launch may do, decided without touching Android. */
     public enum Outcome {
@@ -129,6 +129,13 @@ public final class SplitLaunch {
      * manager knows, {@code null} when it does not (no such activity, no answer). A target
      * that is unresizeable only below its own targetSdk still counts as resizeable here —
      * the system server honours the SDK-versioned spellings on a modern device.
+     *
+     * <p>The answer lives in ActivityInfo's {@code resizeMode} field, which is not in the
+     * public SDK (verified against the API 31 framework and the compileSdk stub: no field
+     * to compile against), so it is read reflectively and best-effort. Where hidden-API
+     * enforcement refuses the read, the answer is unknown and the launch is attempted —
+     * the system server still has the last word, and a refusal there is the caller's
+     * notice, never a crash.
      */
     @Nullable
     static Boolean targetResizeable(@NonNull PackageManager packageManager,
@@ -137,7 +144,14 @@ public final class SplitLaunch {
         try {
             ActivityInfo info = packageManager.getActivityInfo(component, 0);
             if (info == null) return null;
-            return info.resizeableMode != RESIZEABLE_MODE_UNRESIZEABLE;
+            try {
+                Object mode = ActivityInfo.class.getField("resizeMode").get(info);
+                if (mode instanceof Number) {
+                    return ((Number) mode).intValue() != RESIZE_MODE_UNRESIZEABLE;
+                }
+            } catch (Throwable ignored) {
+            }
+            return null;
         } catch (Throwable ignored) {
             return null;
         }
