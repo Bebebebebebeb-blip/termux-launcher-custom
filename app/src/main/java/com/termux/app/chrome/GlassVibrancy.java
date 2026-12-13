@@ -44,22 +44,71 @@ public final class GlassVibrancy {
     }
 
     /**
+     * How much of the boost a black pixel still takes: the vibrancy-darkness share (HyprYou's
+     * {@code blur.vibrancy_darkness} 0.5). A dark pixel is boosted at half strength, a white one
+     * at full, so shadows under glass deepen instead of souring into acid colour.
+     */
+    static final float DARKNESS = 0.5f;
+
+    /**
+     * The saturation actually applied to a pixel of luminance {@code luminance01} (0 black,
+     * 1 white): the asked boost eased by {@link #DARKNESS} at black and whole at white.
+     * At 100% (no boost) every pixel stays 1.
+     */
+    static float effectiveSaturation(float saturation, float luminance01) {
+        float lum = Math.max(0f, Math.min(1f, luminance01));
+        return 1f + (saturation - 1f) * (DARKNESS + (1f - DARKNESS) * lum);
+    }
+
+    /** One pixel at {@code saturation}, darkness-aware; alpha untouched. Pure, so it tests. */
+    static int vibrancyPixel(int argb, float saturation) {
+        int r = (argb >>> 16) & 0xFF;
+        int g = (argb >>> 8) & 0xFF;
+        int b = argb & 0xFF;
+        float grey = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+        float s = effectiveSaturation(saturation, grey / 255f);
+        int outR = clampChannel(grey + s * (r - grey));
+        int outG = clampChannel(grey + s * (g - grey));
+        int outB = clampChannel(grey + s * (b - grey));
+        return (argb & 0xFF000000) | (outR << 16) | (outG << 8) | outB;
+    }
+
+    private static int clampChannel(float v) {
+        int iv = Math.round(v);
+        return iv < 0 ? 0 : (iv > 255 ? 255 : iv);
+    }
+
+    /**
      * {@code frame} at {@code percent}'s saturation and then {@code frameTint}'s hue shift
      * ({@link GlassFrameTint}), in one pass, as a new bitmap; {@code frame} is recycled. Null when
-     * the copy cannot be made, which the cache treats as a frame that failed to blur.
+     * the copy cannot be made, which the cache treats as a frame that failed to blur. The
+     * saturation pass is per-pixel (darkness-aware, above) — the frames are the downscaled
+     * capture, baked once on the worker, so the loop is paid once per radius, never per draw.
      */
     @Nullable
     static Bitmap baked(@NonNull Bitmap frame, int percent, int frameTint) {
         Bitmap out = null;
         try {
-            out = Bitmap.createBitmap(frame.getWidth(), frame.getHeight(), Bitmap.Config.ARGB_8888);
-            ColorMatrix matrix = new ColorMatrix();
-            matrix.setSaturation(saturation(percent));
-            if (frameTint != GlassFrameTint.NONE)
-                matrix.postConcat(new ColorMatrix(GlassFrameTint.matrix(frameTint)));
-            Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
-            paint.setColorFilter(new ColorMatrixColorFilter(matrix));
-            new Canvas(out).drawBitmap(frame, 0f, 0f, paint);
+            int width = frame.getWidth();
+            int height = frame.getHeight();
+            float saturation = saturation(percent);
+            out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            int[] pixels = new int[width * height];
+            frame.getPixels(pixels, 0, width, 0, 0, width, height);
+            if (saturation != 1f) {
+                for (int i = 0; i < pixels.length; i++)
+                    pixels[i] = vibrancyPixel(pixels[i], saturation);
+            }
+            out.setPixels(pixels, 0, width, 0, 0, width, height);
+            if (frameTint != GlassFrameTint.NONE) {
+                Bitmap tinted = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+                Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+                paint.setColorFilter(new ColorMatrixColorFilter(
+                    new ColorMatrix(GlassFrameTint.matrix(frameTint))));
+                new Canvas(tinted).drawBitmap(out, 0f, 0f, paint);
+                out.recycle();
+                out = tinted;
+            }
             return out;
         } catch (Throwable t) {
             if (out != null) out.recycle();

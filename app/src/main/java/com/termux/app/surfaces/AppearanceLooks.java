@@ -15,8 +15,8 @@ import java.util.List;
 /**
  * The Appearance editor's arithmetic (appearance-layout-editor SPEC §3.3–3.4), as pure functions.
  *
- * <p>The Look slider has five stops: the four Looks in {@link SurfacePresets#presets()} order —
- * Clear, Mist, Tint, Solid — and Custom last. At Custom the sheet shows a row of vertical sliders
+ * <p>The Look slider has six stops: the five Looks in {@link SurfacePresets#presets()} order —
+ * Clear, Mist, Tint, Solid, Liquid — and Custom last. At Custom the sheet shows a row of vertical sliders
  * whose set follows the selection ({@link #controls}): the global set with nothing tapped, or the
  * tapped element's own, with the buttons above them ({@link #doors}). Glass (blur and grain as
  * one, {@link GlassControls}), Opacity and Tint are the shared glass on the global set and the
@@ -38,9 +38,9 @@ public final class AppearanceLooks {
     // ------------------------------------------------------------------------------ the slider
 
     /** The Look ids, in slider order. Held against {@link SurfacePresets#presets()} by a test. */
-    static final String[] LOOK_IDS = {"minimal", "frost", "stock", "solid"};
+    static final String[] LOOK_IDS = {"minimal", "frost", "stock", "solid", "liquid"};
 
-    /** Four Looks and Custom. */
+    /** Five Looks and Custom. */
     public static final int STOP_COUNT = LOOK_IDS.length + 1;
 
     /** Custom is the last stop. */

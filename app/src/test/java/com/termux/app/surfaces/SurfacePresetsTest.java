@@ -25,8 +25,8 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * Pins the preset round-trip: a Look applied to any state is its recipe, detaches nothing, never
- * touches Style, and the selection ring's match test agrees. Plus the fifth
- * card, which is the user's own saved look rather than one this build ships.
+ * touches Style, and the selection ring's match test agrees. Plus the saved
+ * Custom card, which is the user's own look rather than one this build ships.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -50,11 +50,11 @@ public class SurfacePresetsTest {
     }
 
     @Test
-    public void theLooksAreOrderedClearMistTintSolid() {
+    public void theLooksAreOrderedClearMistTintSolidLiquid() {
         java.util.List<String> ids = new java.util.ArrayList<>();
         for (SurfacePresets.Preset preset : SurfacePresets.presets())
             ids.add(preset.id);
-        assertEquals(java.util.Arrays.asList("minimal", "frost", "stock", "solid"), ids);
+        assertEquals(java.util.Arrays.asList("minimal", "frost", "stock", "solid", "liquid"), ids);
     }
 
     @Test

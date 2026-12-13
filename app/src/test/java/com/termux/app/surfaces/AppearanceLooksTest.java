@@ -31,13 +31,14 @@ public class AppearanceLooksTest {
 
     @Test
     public void theStopsAreClearMistTintSolidThenCustom() {
-        assertEquals(5, AppearanceLooks.STOP_COUNT);
+        assertEquals(6, AppearanceLooks.STOP_COUNT);
         assertEquals("minimal", AppearanceLooks.presetIdForStop(0));
         assertEquals("frost", AppearanceLooks.presetIdForStop(1));
         assertEquals("stock", AppearanceLooks.presetIdForStop(2));
         assertEquals("solid", AppearanceLooks.presetIdForStop(3));
-        assertNull("the last stop is Custom", AppearanceLooks.presetIdForStop(4));
-        assertEquals(4, AppearanceLooks.CUSTOM_STOP);
+        assertEquals("liquid", AppearanceLooks.presetIdForStop(4));
+        assertNull("the last stop is Custom", AppearanceLooks.presetIdForStop(5));
+        assertEquals(5, AppearanceLooks.CUSTOM_STOP);
     }
 
     /** The slider's stops are the shipped Looks in the shipped order, one for one. */
@@ -72,7 +73,7 @@ public class AppearanceLooksTest {
         assertEquals(0, AppearanceLooks.stopForSliderValue(-1f));
         assertEquals(2, AppearanceLooks.stopForSliderValue(2.4f));
         assertEquals(3, AppearanceLooks.stopForSliderValue(2.6f));
-        assertEquals(4, AppearanceLooks.stopForSliderValue(7f));
+        assertEquals(5, AppearanceLooks.stopForSliderValue(7f));
         for (int stop = 0; stop < AppearanceLooks.STOP_COUNT; stop++)
             assertEquals(stop, AppearanceLooks.stopForSliderValue(
                 AppearanceLooks.sliderValueForStop(stop)));

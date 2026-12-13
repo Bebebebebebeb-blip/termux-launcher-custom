@@ -13,7 +13,7 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
  * 21/14) sit at 90, 80 and 70. Moving it writes only those two keys, so a saved Custom never
  * loses a value it does not touch. Dispersion is the Edge slider's own key; the edge light,
  * specular and clarity are on no slider: each Look carries its own, a Custom keeps whatever it
- * has, and the glass draws its rim light as fixed material whatever the light and specular say.
+ * has, and the glass draws the light and the rest glint from them (GlassRefraction.Look).
  * {@code R(v)} is
  * {@code floor(v + 0.5)}; both curves are done here in integers so they never land a hair off.</p>
  *

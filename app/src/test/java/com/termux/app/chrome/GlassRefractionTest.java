@@ -358,14 +358,22 @@ public class GlassRefractionTest {
     }
 
     @Test
-    public void theEdgeIsFixedMaterialWhateverTheStoredLightSays() {
-        // Two looks that differ only in the stored light and specular draw the same uniforms.
+    public void theStoredLightAndSpecularNowDraw() {
+        // The bend family is untouched by the two: same strength, band, dispersion and clarity.
         GlassRefraction.Look faint = new GlassRefraction.Look(24, 16, 10, 0, 0, 0);
         GlassRefraction.Look loud = new GlassRefraction.Look(24, 16, 90, 80, 0, 0);
         assertEquals(faint.strengthPx(DENSITY), loud.strengthPx(DENSITY), 0f);
         assertEquals(faint.bandPx(DENSITY), loud.bandPx(DENSITY), 0f);
         assertEquals(faint.dispersion(), loud.dispersion(), 0f);
         assertEquals(faint.clarity(), loud.clarity(), 0f);
+        // The shipped Looks' light (10) is the tuned gain, exactly 1; specular 0 draws no rest
+        // glint. The loud look's light and specular draw theirs.
+        assertEquals(1f, faint.edgeLightFactor(), 0f);
+        assertEquals(0f, faint.restGlint(), 0f);
+        assertEquals(1f + 80 * (1.5f / 90f), loud.edgeLightFactor(), 1e-6f);
+        assertEquals(0.8f, loud.restGlint(), 1e-6f);
+        assertEquals(0f, GlassRefraction.Look.edgeLightFactorFor(0), 0f);
+        assertEquals(2.5f, GlassRefraction.Look.edgeLightFactorFor(100), 1e-6f);
     }
 
     @Test

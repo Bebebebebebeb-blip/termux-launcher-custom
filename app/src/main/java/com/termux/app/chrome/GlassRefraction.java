@@ -340,13 +340,15 @@ public final class GlassRefraction {
         public final int bendDp;
         public final int edgeWidthDp;
         /**
-         * The stored edge light, a percentage. Kept so a saved look loads and compares as it
-         * was; the program ignores it: the edge is the gathered light, fixed material.
+         * The edge light, a percentage: how strongly the gathered light draws, as a gain on it
+         * ({@link #edgeLightFactor}: the shipped Looks' 10 is the tuned 1.0, 0 draws none).
          */
         public final int edgeLightPercent;
         /**
-         * The stored specular, a percentage. Kept so a saved look loads and compares as it was;
-         * the program ignores it, as {@link #edgeLightPercent}.
+         * The specular, a percentage: how much of the narrow live glint the outline wears at
+         * rest ({@link #restGlint}), eased under the same uKeyLight the live light turns. 0 —
+         * every shipped Look — keeps the rest look exactly as it was; motion still takes the
+         * glint to whole whatever this says.
          */
         public final int specularPercent;
         /** The chromatic split at the corners, a percentage; 0 samples r, g and b alike. */
@@ -406,6 +408,32 @@ public final class GlassRefraction {
          */
         public float edgeGain() {
             return edgeGainFor(coverPercent / 100f);
+        }
+
+        /**
+         * The rest glint's weight, 0..1 ({@code uRestGlint}): the specular percentage as a
+         * share. The gathered light mixes toward the narrow live lobe by the greater of this
+         * and the motion glint, so 0 changes nothing at rest and a moving slab still glints
+         * whole.
+         */
+        public float restGlint() {
+            return share(specularPercent);
+        }
+
+        /**
+         * The gathered light's gain from the edge-light percentage ({@code uEdgeLightGain}):
+         * piecewise through the shipped Looks' tuning point — 10% is 1.0 exactly, so Clear,
+         * Mist and Tint draw byte-identical light — 0 at 0%, and 2.5 at 100%, reached on the
+         * shallower slope past the tuning point so no slider step ever jumps.
+         */
+        public float edgeLightFactor() {
+            int percent = Math.max(0, Math.min(100, edgeLightPercent));
+            return edgeLightFactorFor(percent);
+        }
+
+        static float edgeLightFactorFor(int percent) {
+            if (percent <= 10) return percent / 10f;
+            return 1f + (percent - 10) * (1.5f / 90f);
         }
 
         /** {@link #edgeGain} for a cover of {@code cover}, 0..1. */
@@ -601,6 +629,11 @@ public final class GlassRefraction {
         // How much the gathered light is raised to read through the tint drawn over it;
         // 1 at Clear's cover. Look.edgeGain in Java.
         "uniform float uEdgeGain;\n" +
+        // The edge light's own gain on the gathered light, and how much of the narrow live
+        // glint the outline wears at rest: Look.edgeLightFactor and Look.restGlint in Java.
+        // 1 and 0 — the shipped Looks — draw the rest look exactly as before.
+        "uniform float uEdgeLightGain;\n" +
+        "uniform float uRestGlint;\n" +
         // A finger on the glass: where it rests, how far its light reaches, and its 0..1 fade.
         "uniform float uTouchActive;\n" +
         "uniform float2 uTouch;\n" +
@@ -966,13 +999,16 @@ public final class GlassRefraction {
         // and the hue is kept: a pale sky's edge stays blue rather than going cyan or white. The
         // min under the alpha is only a guard. Pixels past kGlowReachDp skip it. gatheredLit in
         // Java.
+        // The glint weight the gathered light takes: motion's, or the specular's at rest,
+        // whichever is whole-er. At uRestGlint 0 this is glintW exactly.
+        "    float gw = max(glintW, uRestGlint);\n" +
         "    if (inside < kGlowReachDp * uDensity) {\n" +
         "        float glow = exp(-max(inside, 0.0) / (kGlowDp * uDensity));\n" +
         "        float pale = dot(float3(col.rgb), kLumaW);\n" +
-        "        float k = glow * (gatherShare(n) + 1.5 * touchG) * (1.0 - kPaleCut * pale) * uEdgeGain;\n" +
-        "        if (glintW > 0.0) {\n" +
-        "            k = glow * (mix(gatherShare(n), liveGatherShare(n), glintW) + 1.5 * touchG)\n" +
-        "                * (1.0 - kPaleCut * pale) * uEdgeGain;\n" +
+        "        float k = glow * (gatherShare(n) + 1.5 * touchG) * (1.0 - kPaleCut * pale) * uEdgeGain * uEdgeLightGain;\n" +
+        "        if (gw > 0.0) {\n" +
+        "            k = glow * (mix(gatherShare(n), liveGatherShare(n), gw) + 1.5 * touchG)\n" +
+        "                * (1.0 - kPaleCut * pale) * uEdgeGain * uEdgeLightGain;\n" +
         "        }\n" +
         // A tilted slab's edge rising toward the viewer catches more of the light, the edge going
         // away less, by kTiltLight per whole tilt lean; still held under the headroom below.
@@ -980,8 +1016,8 @@ public final class GlassRefraction {
         "        if (tilted) {\n" +
         "            k = k * (1.0 + kTiltLight * tiltLean);\n" +
         "        }\n" +
-        "        if (glintW > 0.0) {\n" +
-        "            col.rgb = col.rgb * half(1.0 - glow * mix(kEdgeShade, kLiveEdgeShade * liveShadeShare(n), glintW));\n" +
+        "        if (gw > 0.0) {\n" +
+        "            col.rgb = col.rgb * half(1.0 - glow * mix(kEdgeShade, kLiveEdgeShade * liveShadeShare(n), gw));\n" +
         "        } else {\n" +
         "            col.rgb = col.rgb * half(1.0 - glow * kEdgeShade);\n" +
         "        }\n" +
@@ -1898,6 +1934,8 @@ public final class GlassRefraction {
             mShader.setFloatUniform("uStrength", look.strengthPx(mDensity));
             mShader.setFloatUniform("uDisp", look.dispersion());
             mShader.setFloatUniform("uEdgeGain", look.edgeGain());
+            mShader.setFloatUniform("uEdgeLightGain", look.edgeLightFactor());
+            mShader.setFloatUniform("uRestGlint", look.restGlint());
             syncClarity();
         }
 

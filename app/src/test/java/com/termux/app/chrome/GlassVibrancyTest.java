@@ -22,6 +22,28 @@ public class GlassVibrancyTest {
     }
 
     @Test
+    public void theBoostEasesOnDarkPixels() {
+        // Vibrancy darkness 0.5: black takes half the boost, white all of it, mid grey three
+        // quarters — HyprYou's blur.vibrancy recipe, so shadows don't go acid under glass.
+        assertEquals(1.15f, GlassVibrancy.effectiveSaturation(1.3f, 0f), 1e-6f);
+        assertEquals(1.3f, GlassVibrancy.effectiveSaturation(1.3f, 1f), 1e-6f);
+        assertEquals(1.225f, GlassVibrancy.effectiveSaturation(1.3f, 0.5f), 1e-6f);
+        assertEquals(1f, GlassVibrancy.effectiveSaturation(1f, 0.3f), 0f);
+    }
+
+    @Test
+    public void aPixelBoostsAwayFromItsGreyAndKeepsItsAlpha() {
+        int darkBlue = 0x80102040;
+        int boosted = GlassVibrancy.vibrancyPixel(darkBlue, 1.5f);
+        assertEquals(0x80, boosted >>> 24);
+        // Blue was the strong channel; it grows, red shrinks toward the grey, never below 0.
+        assertTrue("blue channel boosted", (boosted & 0xFF) > 0x40);
+        assertTrue("red channel lowered", ((boosted >>> 16) & 0xFF) < 0x10);
+        int grey = 0xFF808080;
+        assertEquals("a grey pixel has nothing to boost", grey, GlassVibrancy.vibrancyPixel(grey, 1.5f));
+    }
+
+    @Test
     public void onlyABlurredFrameAwayFromTodayIsBaked() {
         assertFalse("today's frame is untouched", GlassVibrancy.bakes(12, 100));
         assertFalse("the bare wallpaper never takes it", GlassVibrancy.bakes(0, 150));

@@ -139,6 +139,7 @@ final class AppearanceEditorPanel {
         R.string.termux_surface_preset_frost,
         R.string.termux_surface_preset_stock,
         R.string.termux_surface_preset_solid,
+        R.string.termux_surface_preset_liquid,
         R.string.termux_surface_preset_custom};
 
     @NonNull private final Context mContext;
