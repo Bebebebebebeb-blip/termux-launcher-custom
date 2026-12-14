@@ -9,6 +9,81 @@ commits (noted below when skipped).
 
 ---
 
+## 2026-12-14 (evening) — Interpretation B implemented: whole backing transparent in HyprYou
+
+- Orchestrator clarified the correction with the user: cursor in `~/now9-check.png`
+  (~x10,y555, left margin strip mid-height) + «не точка а весь слой на который я
+  указываю» — not a point, the whole layer pointed at. So (B), not (A): in HyprYou
+  terminal panes BOTH backing layers paint nothing — the `PaneGlassBackdropView`
+  slab fill (frost/tint/veil/grain; this is what paints the cursor strip on device:
+  flat (64,56,56) between rim x~20 and grid, while the band's edge colours are 0
+  for the opencode default-bg rows) and the `PaneContentFrame` padding-fill band,
+  plus the terminal's in-view padding slack. Wallpaper shows directly through the
+  margins and corner triangles.
+- Seam: `PaneSurfaceStyle.paneBackingTransparent()` (default false; TermuxActivity
+  answers `HyprYouSurface.isHyprYou(...)` only); `PaneStyleKey` carries it (mode
+  flip re-dresses). `PaneGlass.apply(..., terminalPane=true)` dresses a transparent
+  pane exactly like a bare one (backdrop GONE, plank released via caller,
+  `measureBarePane` still runs); `TerminalPaneController.applyPaneGlass` sets
+  `PaneContentFrame.setBackingTransparent(...)` per frame (band gated in
+  `drawPaddingFillBand`); `TermuxTerminalViewClient.applyPaddingFillPolicy` turns
+  padding fill off in HyprYou so the in-view slack paints nothing either.
+- `dd529630a` handling: its content-arc clip was already reverted by `89ea41ca8`
+  (grid square again); this commit flips the revert's interpretation-A seam to (B).
+  The `2c3b993b7` rim-inner clip is KEPT deliberately: layout clearance puts every
+  grid corner cell inside it, so it never cuts a cell — it only stops the view's
+  own slack/background square tips painting past the rim arc into the corner
+  triangles that must stay transparent. Rim stroke unchanged.
+- Scope: tiling focused+unfocused, lone and float panes all dress through
+  `applyPaneGlass` over `mPaneFrames`, so transparency holds for each kind (floats
+  additionally keep their wrapper clip/shadow). Wall pages and X11 panes call
+  `PaneGlass.apply` with `terminalPane=false` and keep their slab in HyprYou
+  (a wall page's frost is its own background) — unchanged, noted not forced.
+  Liquid Glass (full stock slab) and legacy Material You (current fill) unchanged.
+- Loss accepted per the requirement: in HyprYou, default-transparent terminal
+  cells now show the sharp wallpaper instead of frost+veil (explicit-bg programs
+  like opencode paint their own square bg and are unaffected inside the grid).
+- Code commit `754727569` (8 files: TermuxActivity, PaneContentFrame, PaneGlass,
+  PaneStyleKey, PaneSurfaceStyle, TerminalPaneController,
+  TermuxTerminalViewClient, PaneContentFramePaddingTest). Test flip with
+  justification in the test javadoc + commit body: the full-stack test is now the
+  HyprYou stack — margin-strip (5,H/2) and bottom-margin alpha 0, corner tips
+  alpha 0, first/bottom corner cells red+square, rim stroke painted; Liquid's
+  margin fill stays pinned by `PaneGlassBackdropViewTest`. NEXT: push, dispatch
+  CI (only when no feat/build-next run in_progress; Maven flakes re-dispatch),
+  then install per etiquette (backup -> `~/install-final/backup-d5ef450.apk`,
+  arm64 artifact -> `~/install-final/run-<id>/`, `pm install -r -t -d` poll bound
+  15 min, verify versionName/firstInstallTime `2026-09-16 20:00:16`/pidof), then
+  device verify in the CURRENT 2-pane tiling (screenshot as-is first; UI drive
+  only while topResumed is com.termux): after-crops at all outer corners + left
+  margin strip vs `~/now9-*.png`/`~/now8-*.png`, bar marks still absent
+  (`071f8eaef`), sessions pill centred. Secondary (brief, defer honestly if
+  blocked): Liquid spot-check (record `hypr_you` pref exactly, restore exactly),
+  focus-chord check after session switch.
+
+---
+
+## QUEUED — for the next agent (recorded 2026-12-14, do not start from the transparent-backing task)
+
+1. **Ctrl+Alt+Shift+F / «Свободные окна» must work ONLY in the current window.**
+   User request: the chord current window toggles to free windows; other windows
+   stay normal tiling. Tentative interpretation — orchestrator confirming
+   toggle-back semantics with the user. Next agent: find the current global
+   handler/scope first, make it per-window, tests + device check.
+2. **Quick-settings shade feature (summary).** Round button trailing the compact
+   top row → palette-style panel. Wi-Fi/Bluetooth direct (targetSdk 28) with the
+   root `su` lane preferred when granted (`svc wifi`/`svc bluetooth`,
+   settings+broadcast for airplane, `svc data`; verify state read-back; graceful
+   fallback to the API/panel when no root). Internet/Airplane/VPN are panel-open
+   fallbacks. Player block reuses the existing `MediaWidgetView`/`TopPaneFeed`
+   pipeline (listener already granted). LocalSend conditional-open only (not
+   installed on the device). Per-mode dressing via a `GlassSurfaceFactory` fork.
+   «Liquid Glass» RU strings pinned untranslated. Manifest permission additions
+   `ACCESS_WIFI_STATE`/`CHANGE_WIFI_STATE`/`BLUETOOTH`/`BLUETOOTH_ADMIN` + an
+   editions decision.
+
+---
+
 ## 2026-12-14 (evening) — REQUIREMENT CORRECTION: transparent backing, square terminal
 
 User verbatim: «нужно рамку за панельками сделать прозрачную а не края
