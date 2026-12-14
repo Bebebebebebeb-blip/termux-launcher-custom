@@ -42,6 +42,34 @@ An item is deleted here once seen.
   pair at all (launched task lands hidden fullscreen behind the launcher),
   so primary is the only one-launch path and the constant stays.
 
+- Re-reproduced on `1.3.0+dev.2871dda` (2026-12-14) with the palette-chip
+  equivalent (`am start --windowingMode 3 -f 0x10200000`, the same bundle
+  key + flags `SplitLaunch.launchBeside` sends; dumpsys + screenshots in
+  `~/verify-split/`): identical overlap. Fresh dumpsys narrows it:
+  the organizer's secondary **root** task bounds are correct —
+  `RootTask #3 type=home mBounds=Rect(1007, 0 - 2000, 1200)` — and the
+  primary root is `Rect(0, 0 - 993, 1200)`, but the resumed Termux
+  activity's **override configuration** stays `Rect(170, 0 - 2000, 1200)`
+  (w1220dp, low/old seq), and its window is laid out from that. The same
+  stale `Rect(170, …)` override sits on the other home/recents activities
+  in that root, while stopped standard activities in the same root report
+  a correct `CurrentConfiguration` of `Rect(1007, 0 - 2000, 1200)`. So the
+  pair forms correctly and only the home-type activities' override configs
+  are not recomputed when the organizer reuses the home root task as the
+  secondary root — the 170 may be a leftover from an earlier probe session
+  (divider-drag probes) that WMS never rewrites. Ruled out on device:
+  launching the target as secondary (mode 4) creates no pair; a divider
+  swipe from the seam changes neither root nor activity bounds. Exit is
+  clean (force-stop of the target returns the same home task fullscreen,
+  sessions intact). App-side there is no seam left to pull: `SplitLaunch`
+  sends only the windowing mode, and the `am` equivalent reproduces the
+  same bounds, so this is organizer/home-root behaviour, not launch-code
+  behaviour. Owing, not blocking: a WMS-level look (why the home root's
+  activities keep a stale override; whether a fresh boot/recreate clears
+  it) before calling the halves fully usable. Music controls stay
+  unreachable under the overlap, so the media-session check above remains
+  owed too.
+
 ## Developer (a hand on the phone)
 
 - [ ] Daily feel: open beside from the palette with the in-app keyboard up and down,
