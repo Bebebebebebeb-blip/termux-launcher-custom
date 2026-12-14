@@ -109,12 +109,15 @@ public class PaneContentFramePaddingTest {
         assertEquals("the terminal's top-right corner is cut at the arc", 0,
             android.graphics.Color.alpha(
                 drawn.getPixel(terminal.getRight() - 1, terminal.getTop())));
-        assertEquals("the terminal's bottom-left corner is cut at the arc", 0,
-            android.graphics.Color.alpha(
-                drawn.getPixel(terminal.getLeft(), terminal.getBottom() - 1)));
-        assertEquals("the terminal's bottom-right corner is cut at the arc", 0,
-            android.graphics.Color.alpha(
-                drawn.getPixel(terminal.getRight() - 1, terminal.getBottom() - 1)));
+        // The bottom margin is the full arc clearance (only the top's is short, by the
+        // renderer's headroom), so the terminal's bottom corners land on the rim-inner
+        // arc itself — (9, 890) here is ~29px from the arc centre (30, 870), inside the
+        // 30px radius — and are painted, not cut: nothing of the terminal pokes past
+        // the arc down there, and the clip must not eat a corner that lands on it.
+        assertEquals("the terminal's bottom-left corner lands on the arc and is painted",
+            0xFFFF0000, drawn.getPixel(terminal.getLeft(), terminal.getBottom() - 1));
+        assertEquals("the terminal's bottom-right corner lands on the arc and is painted",
+            0xFFFF0000, drawn.getPixel(terminal.getRight() - 1, terminal.getBottom() - 1));
         assertEquals("the terminal's middle is painted", 0xFFFF0000,
             drawn.getPixel(FRAME_WIDTH / 2, FRAME_HEIGHT / 2));
     }
