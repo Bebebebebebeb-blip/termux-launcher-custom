@@ -9,6 +9,40 @@ commits (noted below when skipped).
 
 ---
 
+## 2026-12-14 (evening) — B installed and device-verified; completion notice sent
+
+- CI `49291840831` SUCCESS at `d05f8da7e` (code `754727569` + grid-square
+  revert `89ea41ca8` + corner-sample test fix `d05f8da7e`). Artifact in
+  `~/install-final/run-49291840831/..._arm64-v8a.apk`; previous build backed
+  up to `~/install-final/backup-d5ef450.apk`. Installed while YouTube was
+  foreground; `versionName=1.3.0+dev.d05f8da`,
+  `firstInstallTime=2026-09-16 20:00:16` unchanged, pid live.
+- Device verification (evidence `~/now10-check.png` mid-crossfade —ignore—,
+  `~/now11-check.png` + `~/now11-{tl2,bl2,tr2,br2}.png` settled): the user
+  had moved to split-screen (YouTube left ~170px, Termux 2-pane tiling in the
+  right window), so frame coords shifted (left pane rim x≈188, grid x≈222,
+  frame top y≈100). All three criteria pass at the new coords:
+  1. Grid square, not cut: header slate's own square corner painted
+     (x200/y111, px (202,112) slate); right-pane grid black runs square to
+     x1970 at y1075-1090. No content-arc cut anywhere.
+  2. Tips transparent: TL tip pixels (187,101)/(190,104) = (33,33,33),
+     identical to outside-frame bg; BR tip (1981,1100) = (36,36,36). No
+     square fill point, no frost in the triangles.
+  3. Whole backing transparent (B): left margin band frost count 0
+     (was 3504 in `now8`); margin pixels equal window bg/wallpaper dim.
+     Rim stroke unchanged (54,54,54 line). Bar marks still absent
+     (`071f8eaef`), sessions pill centred.
+- Consequence to confirm with user: default-bg terminal rows (cells that
+  paint no background of their own) now show the window bg (33,33,33)
+  through, where the slab tint used to darken them. Readable in now11;
+  full-screen apps that paint their bg are unaffected.
+- Completion notice sent this evening (`--id corners-backing-done`, left up
+  — user had not acknowledged in chat). The FINAL all-done notice after the
+  queued shade + per-window free-bind work is still owed by whoever lands it.
+- Deferred honestly: Liquid spot-check + focus-chord test (user actively on
+  the tablet in split-screen; toggling `hypr_you` live would disturb their
+  session). Re-check when the tablet is idle.
+
 ## 2026-12-14 (evening) — CI red on the new pin only; sample fix landed; re-dispatch next
 
 - Run `49286216665` at `5637b1ca8` (code `754727569`): FAILED in Run unit tests —
