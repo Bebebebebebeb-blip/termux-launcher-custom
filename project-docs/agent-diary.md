@@ -94,6 +94,17 @@ commits (noted below when skipped).
   (`071f8eaef`), sessions pill centred. Secondary (brief, defer honestly if
   blocked): Liquid spot-check (record `hypr_you` pref exactly, restore exactly),
   focus-chord check after session switch.
+- Parallel-agent collision note (2026-12-14 evening, second agent): while this
+  entry's CI was running, `754727569` + this diary entry landed on the same
+  tree from the other session; nothing was clobbered (fast-forward). Run
+  `49286216665` at `5637b1ca8` FAILED on the new test only:
+  `hyprYouBackingIsTransparentAndTheGridStaysSquare` at the first-cell pin —
+  in the test geometry the cell's exact corner sits ~29.7px from the arc
+  centre, inside the test rim's 26-30px stroke band, so the foreground rim
+  paints that pixel over the cell colour. Fixed test-only in `d05f8da7e`
+  (assert the corner cells a few px inside the cell: still outside the old
+  content arc r=21, clear of the rim stroke). CI re-dispatched as
+  `49291840831` at `d05f8da7e`; install + device verification follow green.
 
 ---
 
