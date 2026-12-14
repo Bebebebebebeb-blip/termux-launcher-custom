@@ -9,6 +9,35 @@ commits (noted below when skipped).
 
 ---
 
+## 2026-12-14 (evening) — Undim fix reviewed; its test feed broke the older corner pins (narrow fix)
+
+Dedupe: the parallel agent landed the undim fix as `b1117cf7d` while this
+session was re-deriving it; stand-down honoured, nothing reimplemented.
+- Review of `b1117cf7d`: seam is exactly as required — `TermuxActivity`
+  passes `freeWindows || isHyprYou(mPreferences)` into
+  `TerminalSurfacePolicy.wallGround` (inside the passthrough branch only, so
+  opaque mode is untouched) and `wallGroundColor`'s unpainted passthrough
+  branch answers transparent under the same condition. Liquid Glass and
+  legacy Material You keep the tiled rule (slab dim / folded tint); the
+  stored `wallpaper_backdrop_dim` pref is read as before, simply not applied
+  to the HyprYou ground — no preset values rewritten. No code defect found.
+- CI: `49299663860` died on Maven 429 before compiling. Re-dispatch
+  `49302401375` ran the tests and FAILED one pin:
+  `hyprYouBackingIsTransparentAndTheGridStaysSquare` line 273
+  ("the bottom-left cell stays square"), 10168 tests / 1 failed. Cause is in
+  the fix's own test feed: rows 30+ became default-background, so the view's
+  bottom rows (and any middle row ≥30) carry no red for the older explicit-bg
+  pins. Narrow test-only fix: default background on row 35 only (the row the
+  behind-cell pin samples), explicit red resumed at row 36; comments updated.
+- NEXT: commit the test fix, push, CI at the new HEAD (queue clear). On
+  green: backup current base.apk -> `~/install-final/backup-d05f8da.apk`,
+  install, verify version/`firstInstallTime`/pid, brightness proof vs
+  `~/now13-check.png` (margin/behind-text pixels full-brightness; the grey
+  veil over EXPLICIT-bg cells in split-screen is the system unfocused-window
+  dim — do not chase), diary, then `launcherctl notify --id
+  wallpaper-undimmed-done` left up. Liquid spot-check + focus-chord only if
+  the tablet is idle, else defer here.
+
 ## 2026-12-14 (evening) — B installed and device-verified; completion notice sent
 
 - CI `49291840831` SUCCESS at `d05f8da7e` (code `754727569` + grid-square
