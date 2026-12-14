@@ -139,22 +139,21 @@ public class PaneContentFramePaddingTest {
      * The full tiling stack in HyprYou, where the backing behind a pane is transparent: a glass
      * backdrop dressed through {@link PaneGlass#apply} before layout over a green poster, a
      * padding-fill band over red edge colours, then a terminal whose cells carry their own red
-     * background. The developer's correction («рамку за панельками сделать прозрачной, а не
-     * края панельки порезать» — make the whole backing layer transparent, do not cut the pane)
-     * supersedes the earlier pin that the margin inside the rim arc kept the backdrop's green:
-     * in HyprYou no backing layer paints there — backdrop gone, band gated — so the margins and
-     * the corner triangles outside the rim arc are transparent and the wallpaper behind shows
-     * directly. The pane itself is not cut: the grid's corner cells stay square at their own
-     * content-bounds corners inside the rim arc, and the rim stroke still paints its arc.
-     * Padding fill is left enabled here so the band gate is what keeps the frame margin clear;
-     * in production HyprYou also turns the terminal's in-view slack off via
-     * {@code TermuxTerminalViewClient#applyPaddingFillPolicy}, and Liquid's margin fill stays
-     * pinned by {@code PaneGlassBackdropViewTest}'s dressed-through-{@code PaneGlass.apply}
-     * frost tests. Native graphics: the assertions are on drawn pixels.
+     * background. The final HyprYou model («сама панелька не должна быть прозрачной» — the pane
+     * itself must not be transparent): INSIDE the rim the pane is opaque — slab and band paint
+     * behind and around the terminal, under default-background cells too — while OUTSIDE the
+     * rim arc nothing paints: the slab's own clip and the band's rim-inner clip bound both
+     * layers at the arc, so the corner triangles stay transparent and the wallpaper behind
+     * shows directly. The pane is not cut either: the grid's corner cells stay square at their
+     * own content-bounds corners inside the rim arc, and the rim stroke still paints its arc.
+     * The same stack drawn unfocused (rim alpha halved, as a dimmed unfocused pane's is) keeps
+     * the slab behind the text: focus dims the rim, never the face. No dim anywhere in HyprYou
+     * is the root ground's business, pinned in {@code TerminalSurfacePolicyTest}. Native
+     * graphics: the assertions are on drawn pixels.
      */
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    public void hyprYouBackingIsTransparentAndTheGridStaysSquare() {
+    public void hyprYouPaneIsOpaqueInsideTheRimAndClearOutsideIt() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         Bitmap poster = Bitmap.createBitmap(FRAME_WIDTH, FRAME_HEIGHT, Bitmap.Config.ARGB_8888);
         Paint green = new Paint();
@@ -172,7 +171,6 @@ public class PaneContentFramePaddingTest {
             @Override public int paneGlassGrainStrength() { return 0; }
             @Override public float paneGlassCornerRadiusPx() { return RADIUS_PX; }
             @Override public int paneGapDp() { return 10; }
-            @Override public boolean paneBackingTransparent() { return true; }
         };
 
         FrameLayout root = new FrameLayout(activity);
@@ -182,8 +180,8 @@ public class PaneContentFramePaddingTest {
         PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
         TerminalView terminal = new TerminalView(activity, null);
         terminal.setTextSize(18);
-        // Enabled on purpose: the red edge colours below would paint the frame margin through
-        // the band if the transparent-backing gate did not stop it (see the javadoc above).
+        // As production dresses it: padding fill per preference, here on, so the band paints
+        // the frame margins with the terminal's edge colours over the slab.
         terminal.setPaddingFillEnabled(true);
         terminal.setTerminalSizeUpdatesPaused(true);
         frame.addView(backdrop);
@@ -193,19 +191,17 @@ public class PaneContentFramePaddingTest {
         root.addView(frame);
         // Dressed now — inflated, never laid out — exactly as a real pane is.
         assertEquals(0, frame.getWidth());
-        // A transparent backing dresses as no slab at all.
-        org.junit.Assert.assertFalse(PaneGlass.apply(style, frame, backdrop, RADIUS_PX, true));
-        assertEquals(View.GONE, backdrop.getVisibility());
-        frame.setBackingTransparent(true);
-        assertTrue(frame.backingTransparent());
+        // The pane wears its slab: dressed visible, as Liquid's panes are.
+        assertTrue(PaneGlass.apply(style, frame, backdrop, RADIUS_PX, true));
+        assertEquals(View.VISIBLE, backdrop.getVisibility());
         // A tiling pane's frame: shaped, but it does not clip to its outline.
         frame.setPaneShape(RADIUS_PX, false);
         frame.measure(View.MeasureSpec.makeMeasureSpec(FRAME_WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(FRAME_HEIGHT, View.MeasureSpec.EXACTLY));
         frame.layout(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
         backdrop.layout(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
-        // The pane's rim, as the frame's foreground stroke: a transparent backing must leave
-        // the rim arc itself painted.
+        // The pane's rim, as the frame's foreground stroke: the slab dressing leaves the rim
+        // arc itself painted over the slab.
         Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         rimPaint.setStyle(Paint.Style.STROKE);
         rimPaint.setStrokeWidth(4f);
@@ -301,36 +297,47 @@ public class PaneContentFramePaddingTest {
         assertEquals("the frame's bottom-right tip is transparent outside the rim arc", 0,
             android.graphics.Color.alpha(
                 drawn.getPixel(FRAME_WIDTH - 1, FRAME_HEIGHT - 1)));
-        // Inside the rim arc the backing paints nothing either — HyprYou's whole-layer
-        // transparency, replacing the earlier pin that the backdrop's green filled these
-        // margins: the left margin strip at mid-height (the developer's cursor spot, between
-        // the rim and the terminal) and the top margin below the rim stroke are transparent,
-        // so the wallpaper behind shows directly. Pixel (5, H/2) is inside the rim stroke's
-        // inner edge and inside the band's left strip, which the red edge colours would fill
-        // if the gate were off; (W/2, H-7) is in the band's bottom strip, below the terminal
-        // and above the rim stroke, where the backdrop's frost filled before the correction.
-        assertEquals("the left margin strip is transparent in HyprYou", 0,
-            android.graphics.Color.alpha(drawn.getPixel(5, FRAME_HEIGHT / 2)));
-        assertEquals("the bottom margin is transparent in HyprYou", 0,
-            android.graphics.Color.alpha(drawn.getPixel(FRAME_WIDTH / 2, FRAME_HEIGHT - 7)));
-        // Behind a default-background cell nothing paints either: the slab is absent under
-        // the text, not only in the margins, so the wallpaper behind shows undimmed through
-        // the pane's whole rect. Row 35 is the feed's one default-background row.
+        // Inside the rim arc the pane face is opaque: the slab (and over it the band, which
+        // paints nothing on this first draw — the terminal publishes its edge colours during
+        // its own draw, after the band) fills the margins between the rim and the terminal.
+        // Pixel (5, H/2) is the left margin strip at mid-height, inside the rim stroke's inner
+        // edge; (W/2, H-7) is the bottom margin below the terminal, above the rim stroke.
+        assertEquals("the left margin strip wears the slab in HyprYou", 0xFF00FF00,
+            drawn.getPixel(5, FRAME_HEIGHT / 2));
+        assertEquals("the bottom margin wears the slab in HyprYou", 0xFF00FF00,
+            drawn.getPixel(FRAME_WIDTH / 2, FRAME_HEIGHT - 7));
+        // Behind a default-background cell the slab paints too: the pane's face is opaque
+        // under the text, not only in the margins — wallpaper never shows through the pane
+        // rect. Row 35 is the feed's one default-background row.
         int defaultRowTop = terminal.getTop() + Math.round(terminal.getPaddingRowTop(35));
-        assertEquals("behind a default-background cell is transparent in HyprYou", 0,
-            android.graphics.Color.alpha(
-                drawn.getPixel(FRAME_WIDTH / 2, defaultRowTop + 2)));
-        // The rim itself is untouched by the transparent backing: its stroke still paints
-        // along the left edge (x=2, the stroke's centreline).
+        assertEquals("behind a default-background cell the slab paints in HyprYou", 0xFF00FF00,
+            drawn.getPixel(FRAME_WIDTH / 2, defaultRowTop + 2)));
+        // The rim itself paints over the slab: its stroke along the left edge (x=2, the
+        // stroke's centreline) is full-strength blue.
         assertEquals("the rim stroke still paints its arc", 0xFF0000FF,
             drawn.getPixel(2, FRAME_HEIGHT / 4));
+
+        // Unfocused mirror: the rim dims (its drawable alpha halves, as a dimmed unfocused
+        // pane's does) but the face does not — the slab still fills behind the text and the
+        // corner triangles outside the arc stay clear.
+        rim.setAlpha(128);
+        Bitmap unfocused = Bitmap.createBitmap(FRAME_WIDTH, FRAME_HEIGHT, Bitmap.Config.ARGB_8888);
+        frame.draw(new Canvas(unfocused));
+        assertEquals("behind a default cell the slab still paints unfocused", 0xFF00FF00,
+            unfocused.getPixel(FRAME_WIDTH / 2, defaultRowTop + 2)));
+        assertEquals("the tip stays clear outside the arc unfocused", 0,
+            android.graphics.Color.alpha(unfocused.getPixel(0, 0)));
+        int rimPixel = unfocused.getPixel(2, FRAME_HEIGHT / 4);
+        assertTrue("the unfocused rim paints dimmer over the slab",
+            android.graphics.Color.blue(rimPixel) > 60
+                && android.graphics.Color.blue(rimPixel) < 200);
     }
 
     /**
      * The mirror image in Liquid Glass, whose backing is the full stock slab: dressed through
-     * the same {@link PaneGlass#apply} with a transparent backing off, the backdrop stays
-     * visible and fills both the margin and the area behind the terminal with the poster —
-     * the fill HyprYou's transparent backing removes. Native graphics: pixels again.
+     * the same {@link PaneGlass#apply}, the backdrop stays visible and fills both the margin
+     * and the area behind the terminal with the poster, exactly as the HyprYou pane's face
+     * does inside its rim. Native graphics: pixels again.
      */
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -372,7 +379,6 @@ public class PaneContentFramePaddingTest {
         root.addView(frame);
         assertTrue("Liquid dresses a slab", PaneGlass.apply(style, frame, backdrop, RADIUS_PX, true));
         assertEquals(View.VISIBLE, backdrop.getVisibility());
-        frame.setBackingTransparent(false);
         frame.setPaneShape(RADIUS_PX, false);
         frame.measure(View.MeasureSpec.makeMeasureSpec(FRAME_WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(FRAME_HEIGHT, View.MeasureSpec.EXACTLY));

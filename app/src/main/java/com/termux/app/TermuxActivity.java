@@ -3012,10 +3012,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Settled before the panes are dressed: they read this colour for their corner arcs.
             // In free-window mode the ground carries no dim at all: only the floating panes
             // darken, each on its own slab, and the desktop between them shows the wallpaper
-            // untouched. In HyprYou the ground is clear for the same reason: its panes wear no
-            // slab, so a dim here would be the only veil left behind them, over the wallpaper
-            // the transparent backing exists to show at full brightness. Tiled panes in every
-            // other mode keep the ground above exactly as they always had it.
+            // untouched. In HyprYou the ground is clear for the same reason: its panes carry
+            // no dim of their own and their slab ends at the rim arc, so the wallpaper outside
+            // the rim shows at full brightness there. Tiled panes in every other mode keep the
+            // ground above exactly as they always had it.
             mWallGroundColor = com.termux.app.terminal.TerminalSurfacePolicy.wallGround(glassPane,
                 terminalSurfaceColor, wallpaperDim,
                 (mPaneController != null && mPaneController.isFreeWindowsEnabled())
@@ -3770,13 +3770,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return !isRoundedDockStyle();
             }
 
-            @Override public boolean paneBackingTransparent() {
-                // HyprYou only: the slab fill and the padding band behind a terminal pane
-                // paint nothing, so the wallpaper shows through its margins and corners.
-                // Liquid Glass keeps its stock slab; the legacy Material You its current fill.
-                return HyprYouSurface.isHyprYou(mPreferences);
-            }
-
             @Override public boolean paneRimStockGeometry() {
                 // Liquid Glass keeps its shipped plain-stroke geometry; HyprYou (and the legacy
                 // Material You it migrated from) wear the concentric line. No preferences yet
@@ -4133,8 +4126,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int wallGroundColor() {
         if (mWallGroundPainted) return mWallGroundColor;
         // Before the first surface pass the ground is still the tiled one; in free-window mode
-        // the desktop carries no dim, and in HyprYou the transparent backing carries none
-        // either, so the unpainted answer is transparent in both.
+        // the desktop carries no dim, and in HyprYou the panes carry none either, so the
+        // unpainted answer is transparent in both.
         if (((mPaneController != null && mPaneController.isFreeWindowsEnabled())
                 || HyprYouSurface.isHyprYou(mPreferences))
                 && shouldUseWallpaperPassthroughMode()) {

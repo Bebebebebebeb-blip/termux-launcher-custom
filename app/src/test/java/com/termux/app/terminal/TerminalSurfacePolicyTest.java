@@ -66,10 +66,10 @@ public class TerminalSurfacePolicyTest {
     }
 
     /**
-     * HyprYou's panes wear no slab by requirement — the backing behind them is transparent,
-     * wallpaper at full brightness through the whole pane rect — so the ground under them is
-     * clear exactly as free windows' is: neither the wallpaper dim nor a folded-in tint may
-     * veil what the slab's absence was meant to show. The policy sees one clear-ground
+     * HyprYou's panes carry no dim of their own and their slab ends at the rim arc — the
+     * wallpaper outside the rim is the clear area — so the ground under them is clear exactly
+     * as free windows' is: neither the wallpaper dim nor a folded-in tint may veil it. The
+     * policy sees one clear-ground
      * answer; which arrangement asked for it is the caller's business. The tiled rule with
      * the answer off is unchanged (the last assertion).
      */

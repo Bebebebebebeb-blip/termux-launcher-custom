@@ -29,7 +29,6 @@ public final class PaneStyleKey {
     private final boolean mRim;
     private final boolean mOpeningLine;
     private final boolean mStockGeometry;
-    private final boolean mBackingTransparent;
     private final int mGrainStrength;
     private final float mCornerRadiusPx;
     private final int mCornerRadiusDp;
@@ -50,7 +49,6 @@ public final class PaneStyleKey {
         mRim = style.paneGlassRimWanted();
         mOpeningLine = style.paneOpeningLine();
         mStockGeometry = style.paneRimStockGeometry();
-        mBackingTransparent = style.paneBackingTransparent();
         mGrainStrength = style.paneGlassGrainStrength();
         mCornerRadiusPx = style.paneGlassCornerRadiusPx();
         mCornerRadiusDp = style.paneCornerRadiusDp();
@@ -81,7 +79,6 @@ public final class PaneStyleKey {
             && mRim == that.mRim
             && mOpeningLine == that.mOpeningLine
             && mStockGeometry == that.mStockGeometry
-            && mBackingTransparent == that.mBackingTransparent
             && mGrainStrength == that.mGrainStrength
             && Float.compare(mCornerRadiusPx, that.mCornerRadiusPx) == 0
             && mCornerRadiusDp == that.mCornerRadiusDp
@@ -96,7 +93,7 @@ public final class PaneStyleKey {
     public int hashCode() {
         return Objects.hash(mGlass, mBorder, System.identityHashCode(mFrame), mFrameRect,
             System.identityHashCode(mFrostFilter), mTint, mDimAlpha, mRim, mOpeningLine,
-            mStockGeometry, mBackingTransparent, mGrainStrength, mCornerRadiusPx, mCornerRadiusDp, mGapDp,
+            mStockGeometry, mGrainStrength, mCornerRadiusPx, mCornerRadiusDp, mGapDp,
             System.identityHashCode(mWallBehind), mWallBehindColor, mRefraction,
             System.identityHashCode(mClearFrame));
     }

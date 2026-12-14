@@ -47,14 +47,15 @@ public final class TerminalSurfacePolicy {
      * window only the floating panes themselves are dimmed (each slab carries its own veil);
      * the wallpaper showing between and around the windows is the desktop, and dimming it
      * would darken the whole background for the sake of the little panes. And in HyprYou,
-     * whose terminal panes wear no slab at all — the backing behind them is transparent by
-     * requirement, wallpaper at full brightness through the whole pane rect — the ground must
-     * not reintroduce the veil the slab's absence removed: neither the wallpaper dim nor a
-     * folded-in tint behind the panes. Every other arrangement is the three-argument rule
-     * above, exactly as it always was (Liquid Glass and legacy Material You included).
+     * whose panes wear no dim of their own and whose slab ends at the rim arc — the wallpaper
+     * outside the rim (between panes, in the corner triangles) is the requirement's clear
+     * area — the ground must not veil it: neither the wallpaper dim nor a folded-in tint
+     * anywhere in the window. Inside the rim the slab covers the ground either way. Every
+     * other arrangement is the three-argument rule above, exactly as it always was (Liquid
+     * Glass and legacy Material You included).
      *
-     * @param clearGround whether the window's panes are free windows, or HyprYou panes with a
-     *     transparent backing
+     * @param clearGround whether the window's panes are free windows, or HyprYou panes, which
+     *     carry no dim of their own
      */
     public static int wallGround(boolean glassPane, int terminalSurfaceColor, int wallpaperDim,
                                  boolean clearGround) {

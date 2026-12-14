@@ -4262,11 +4262,6 @@ public class TerminalPaneController {
             if (backdrop == null) continue;
             if (!PaneGlass.apply(mSurfaceStyle, frame, backdrop, radiusPx, true))
                 releasePanePlank(frame);
-            // HyprYou's transparent backing suppresses the frame's padding band too, so no
-            // backing layer paints the margins (the slab above, this band, and the terminal's
-            // own in-view slack under its padding-fill policy).
-            ((PaneContentFrame) frame).setBackingTransparent(mSurfaceStyle != null
-                && mSurfaceStyle.paneBackingTransparent());
             backdrop.setVideoPassthrough(mLiveVideoPassthrough);
             backdrop.setDesktopBehindPassthrough(mDesktopBehindPassthrough);
             backdrop.setPaneDimAlpha(mPaneDimAlpha);

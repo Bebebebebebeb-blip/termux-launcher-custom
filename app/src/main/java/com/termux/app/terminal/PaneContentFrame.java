@@ -49,9 +49,6 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
     private boolean mClipToShape;
     /** Width of the border drawn on this frame's foreground, 0 while it wears none. */
     private float mRimStrokePx;
-    /** HyprYou's transparent backing: the padding-fill band paints nothing (see
-     *  {@link #setBackingTransparent}); false in every other mode. */
-    private boolean mBackingTransparent;
     private View mContent;
     /** Set on a DOWN that landed in the clearance, so the rest of that gesture follows it. */
     private boolean mForwardingToContent;
@@ -193,26 +190,6 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
     }
 
     /**
-     * Whether the band this frame fills behind the terminal paints at all. HyprYou turns it off
-     * entirely — with the glass slab hidden by {@code PaneGlass.apply}, the live wallpaper then
-     * shows directly through the margins and corner triangles between the rim and the square
-     * grid, instead of a frost band whose inner edge followed the cells. The terminal child is
-     * unchanged either way: square at its content bounds, held only to the rim-inner arc that
-     * bounds the pane itself. Set from the pane's surface style on every dress pass.
-     */
-    public void setBackingTransparent(boolean transparent) {
-        if (mBackingTransparent == transparent)
-            return;
-        mBackingTransparent = transparent;
-        invalidate();
-    }
-
-    /** Whether the padding-fill band is suppressed by a transparent backing. Package-private for tests. */
-    boolean backingTransparent() {
-        return mBackingTransparent;
-    }
-
-    /**
      * Ends this frame's visible shape {@code insetPx} above its laid-out bottom, for as long as the
      * wall's travel keeps the chrome's edge over the room the pane holds; 0 puts the bottom back.
      * A transform of the outline (or, on a frame that clips to no shape, of its clip bounds), so a
@@ -329,14 +306,11 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
      *
      * <p>A plain shell leaves every edge colour transparent (its default background is never
      * painted), so this draws nothing and the glass or wallpaper behind the pane keeps showing.
-     * Under a transparent backing (HyprYou) this band never paints at all, whatever the edge
-     * colours — the wallpaper shows through the margin instead of the extended edge colour.
      *
      * @return whether a band was painted; {@link #drawChild} clips the child to the same arc
      *     whether or not one was
      */
     private boolean drawPaddingFillBand(Canvas canvas) {
-        if (mBackingTransparent) return false;
         if (!(mContent instanceof TerminalView)) return false;
         TerminalView terminal = (TerminalView) mContent;
         if (!terminal.isPaddingFillEnabled()) return false;

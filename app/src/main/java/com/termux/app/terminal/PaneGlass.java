@@ -122,18 +122,10 @@ public final class PaneGlass {
                                 @Nullable PaneGlassBackdropView backdrop,
                                 float requestedRadiusPx, boolean terminalPane) {
         if (backdrop == null) return false;
-        // HyprYou's transparent backing (terminal panes only): the slab fill paints nothing,
-        // the live wallpaper showing through the margins and corners instead — the developer's
-        // correction of the content-arc cut, which removed the fill only in the corner triangles
-        // and left the margin strip frosted. Dressed exactly like a pane with no slab: the
-        // backdrop hides, the plank releases, and a terminal pane's ink is still measured
-        // against its tint ground. Wall pages and X11 panes (not terminal panes) keep their
-        // slab in HyprYou — a wall page's frost is its own background.
-        if (!isActive(style) || (terminalPane && style.paneBackingTransparent())) {
+        if (!isActive(style)) {
             backdrop.setVeilSource(null);
             backdrop.setVisibility(View.GONE);
-            // A terminal pane with no slab (Solid: no blur, no grain — or HyprYou's transparent
-            // backing) still stands on its tint,
+            // A terminal pane with no slab (Solid: no blur, no grain) still stands on its tint,
             // folded into the wall's ground, and its ink is chosen against what the pane band
             // measures. Measured here, in the pass every tint, opacity and Shade change runs, or
             // the band kept the ground of the last Look that wore a slab and the ink with it.
