@@ -9,6 +9,41 @@ commits (noted below when skipped).
 
 ---
 
+## 2026-12-14 (evening) — CORRECTION: the pane itself must NOT be transparent
+
+User verbatim: «сама панелька не должна быть прозрачной» — the pane itself
+must not be transparent. This supersedes the slab-off half of `754727569`
+(the whole-backing-transparent reading of «рамку за панельками сделать
+прозрачной»). Note: `b06a504` (transparent pane + undim) was installed the
+same evening before this correction arrived; the corrected build supersedes
+it (backup as `backup-b06a504.apk`).
+
+Final HyprYou pane model:
+1. INSIDE the rim the pane is opaque again: backdrop slab (HyprYou recipe
+   tint/opacity, face ~85%) and padding band paint behind/around the
+   terminal as originally. The slab/band gating-off parts of `754727569`
+   revert (`PaneGlass.apply` transparent dressing, `PaneContentFrame`
+   band gate, padding-fill policy HyprYou-off, and the
+   `paneBackingTransparent` seam + `PaneStyleKey` carrier removed entire).
+2. OUTSIDE the rim arc fully transparent: slab own-clip
+   (`PaneGlassBackdropView.roundClipPath`, per-draw capped radius) and band
+   rim-inner clip bound both layers at the arc; corner triangles and the
+   between-pane / pane-to-window-edge ground show wallpaper directly.
+   Square fill points in the tips remain the defect to avoid.
+3. NO dim anywhere in HyprYou: `b1117cf7d`'s clear `wallGround` stands
+   (outside-pane wallpaper full brightness). Liquid Glass fully stock
+   (slab + preset dim); legacy Material You unchanged.
+4. Grid square unclipped (`89ea41ca8` stands, test-feed fix `fb0f8b072`
+   still valid), rim unchanged.
+
+Tests (`PaneContentFramePaddingTest` HyprYou stack rewritten to the final
+model): behind a default-bg cell INSIDE the pane = slab poster painted
+(opaque, green in the stub); margin inside the rim opaque; corner-tip
+pixels outside the arc alpha 0; explicit-bg corner cells square to their
+bounds; rim stroke paints; unfocused mirror (backdrop dimmed) still slab,
+not wallpaper. `TerminalSurfacePolicyTest` clear-ground pin and
+`liquidSlabStillPaintsBehindTheTerminal` stand as the Liquid/ground pins.
+
 ## 2026-12-14 (evening) — Undim fix reviewed; its test feed broke the older corner pins (narrow fix)
 
 Dedupe: the parallel agent landed the undim fix as `b1117cf7d` while this
