@@ -9,6 +9,49 @@ commits (noted below when skipped).
 
 ---
 
+## 2026-12-14 (evening) — REQUIREMENT CORRECTION: transparent backing, square terminal
+
+User verbatim: «нужно рамку за панельками сделать прозрачную а не края
+панельки порезать» — make the frame BEHIND the panes transparent, do NOT cut
+the pane's own edges.
+
+- Evidence: orchestrator re-shot installed `d5ef450` in the user's real
+  2-pane tiling: `~/now8-check.png`, `~/now8-tl-left.png` (terminal
+  tab/header black square corner still pokes toward the rim arc corner
+  tip), `~/now8-bl-left.png`, `~/now8-br-right.png`, `~/now8-tr-left.png`,
+  `~/now8-tr-right.png`, `~/now8-br-left.png`.
+- Consequence: `dd529630a` (grid clipped to the content arc) is the WRONG
+  approach per the user — it cuts the pane/terminal itself. It must be
+  reversed: terminal/grid SQUARE and unclipped (only the pre-existing
+  rim-inner safety clip from `2c3b993b7`, if kept at all, is the outer
+  bound — re-examine; user said do not cut pane edges, so the terminal
+  keeps its normal content bounds).
+- Intended behaviour (interpretation A, confirmation vs B pending with
+  user via orchestrator): backing layers behind the pane
+  (PaneContentFrame band/background, backdrop slab fill in the padding
+  area) must NOT paint outside the rim arc — corner triangles outside the
+  arc are transparent, live wallpaper shows cleanly, no square dark fill
+  point in the tip. Rim stroke unchanged; pane interior inside the arc
+  unchanged. Net: rounded rim defines the pane, outside the arc is pure
+  wallpaper, terminal remains a square-edged rect inside.
+- Scope nuance pending: (A) transparency only in corner triangles outside
+  the arc (above) vs (B) whole backing frame/band fully transparent
+  everywhere (no fill in padding margins either). Orchestrator relays a
+  correction if the user picks B. Prefer a seam serving both: band/backdrop
+  paint clipped to the rim arc (A) is one alpha switch away from fully
+  transparent backing (B).
+- Pixel tests to write/update: (1) terminal grid NOT clipped — its bg
+  squares reach content-bounds corners; (2) band/backdrop alpha == 0 at
+  corner-tip pixels outside the rim arc; (3) fill inside the arc unchanged.
+- Then: reinstall per etiquette (15-min foreground poll, su pm install),
+  re-screenshot the user's 2-pane tiling (focused + unfocused), after-crops
+  vs `~/now8-*.png`. Record everything here before reporting.
+- Status of the earlier entry below: `dd529630a`/`d5ef45074` installed and
+  CI-green, but superseded by this correction. The `now7` verification
+  conclusions about the outer rim/backdrop arcs still stand.
+
+---
+
 ## 2026-12-14 — Square pane corners in HyprYou tiling (the corners saga)
 
 ### User complaint and evidence
