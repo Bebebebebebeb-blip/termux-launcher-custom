@@ -49,6 +49,33 @@ the pane's own edges.
 - Status of the earlier entry below: `dd529630a`/`d5ef45074` installed and
   CI-green, but superseded by this correction. The `now7` verification
   conclusions about the outer rim/backdrop arcs still stand.
+- Analysis of `now8-check.png` (pixel-level, left pane frame [18,66], R=24,
+  centre (42,90); terminal view [26,70]):
+  - Outside the rim arc (corner triangles) the backdrop already paints
+    nothing (`PaneGlassBackdropView.roundClipPath`, outer radius) and the
+    padding-fill band already paints nothing (`getBandClipPath`, rim-inner
+    arc). The white/pink triangles at the TL/BR tips are live wallpaper
+    showing through that transparency — desired under (A), not a fill.
+  - The dark square points a user sees IN the tips are (i) the terminal
+    grid's own corner cells, square and inset by the layout clearance —
+    which `dd529630a` cut diagonally to the content arc, the cut the user
+    rejects — and (ii) the padding-fill band's corner-square wedges where
+    its edge strips run past the view into the frame corners (e.g. slate
+    wedge left of the view at y76-99; black patch right of the view at the
+    BR corner, x1974-1976 y1087-1091), always clipped to the rim-inner arc
+    on their outer side.
+  - Fix seam (serves (A) now, (B) later): revert the `dd529630a`
+    content-arc clip of the terminal child in
+    `PaneContentFrame.drawChild` (grid square again; the pre-existing
+    rim-inner clip stays as the outer bound only — layout clearance puts
+    every grid corner cell inside it, so it never cuts a cell, only the
+    view's own slack/background outside the rim). Band and backdrop keep
+    their arc clips — the single seam a future (B) flips by not painting
+    the band/backdrop fill at all. `PaneShape.contentRadiusPx` and its
+    concentric test go with the revert.
+  - Tests: flip the dd529 pins — grid corner cells RED/square at their own
+    corners, view bottom corners painted (inside rim arc), frame corner
+    tips alpha 0, margin fill inside the arc unchanged (backdrop green).
 
 ---
 
