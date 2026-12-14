@@ -311,7 +311,7 @@ public class PaneContentFramePaddingTest {
         // rect. Row 35 is the feed's one default-background row.
         int defaultRowTop = terminal.getTop() + Math.round(terminal.getPaddingRowTop(35));
         assertEquals("behind a default-background cell the slab paints in HyprYou", 0xFF00FF00,
-            drawn.getPixel(FRAME_WIDTH / 2, defaultRowTop + 2)));
+            drawn.getPixel(FRAME_WIDTH / 2, defaultRowTop + 2));
         // The rim itself paints over the slab: its stroke along the left edge (x=2, the
         // stroke's centreline) is full-strength blue.
         assertEquals("the rim stroke still paints its arc", 0xFF0000FF,
@@ -324,7 +324,7 @@ public class PaneContentFramePaddingTest {
         Bitmap unfocused = Bitmap.createBitmap(FRAME_WIDTH, FRAME_HEIGHT, Bitmap.Config.ARGB_8888);
         frame.draw(new Canvas(unfocused));
         assertEquals("behind a default cell the slab still paints unfocused", 0xFF00FF00,
-            unfocused.getPixel(FRAME_WIDTH / 2, defaultRowTop + 2)));
+            unfocused.getPixel(FRAME_WIDTH / 2, defaultRowTop + 2));
         assertEquals("the tip stays clear outside the arc unfocused", 0,
             android.graphics.Color.alpha(unfocused.getPixel(0, 0)));
         int rimPixel = unfocused.getPixel(2, FRAME_HEIGHT / 4);
