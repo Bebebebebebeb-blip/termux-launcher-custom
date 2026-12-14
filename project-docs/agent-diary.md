@@ -9,6 +9,33 @@ commits (noted below when skipped).
 
 ---
 
+## 2026-12-14 (late evening) — Opaque-pane correction landed + verified; Liquid-stock task opened
+
+Opaque-pane arc (`d66293152` + test fixes `eda3ef737`, `0a34326a8`): CI
+`49321533425` compile fail (stray parens), `49324576498` margin-pin fail (band
+paints red over slab on first draw — pins accept either opaque face) plus an
+unrelated Robolectric flake, then `49332475422` SUCCESS at `0a34326a8`.
+Installed `1.3.0+dev.0a34326` (`firstInstallTime=2026-09-16 20:00:16` unchanged,
+pid 25322; transparent-pane build backed up as
+`~/install-final/backup-b06a504.apk`). Device proof in `~/now15b-check.png`
+(mode `hypr_you`, frame x18-1981 y165-1148; crops `~/now15-corner-*.png`):
+inside-rim face opaque slab `(1,4,9)` in margins and behind default-bg text;
+outside-rim wallpaper vivid undimmed (left `(12,39,103)`, top `(55,109,204)`,
+right `(17,62,147)`, bottom `(23,50,110)`); corner tips follow the arc (BR tip
+`(12,127,247)` vs face `(6,7,9)` inside; TL tip `(19,45,116)`; BL tip
+`(24,38,57)` vs face `(4,4,7)`; TR tip matches the black wallpaper tower above
+it, not the slab). Liquid spot-check deferred (tablet in active use).
+
+NEW TASK opened: restore FULL STOCK Liquid Glass on mode entry. User: in
+Liquid mode everything still wears HyprYou (bind pill, no pane blur, panes
+not square). Prime suspect already traced: `onRenderingMode` pins HyprYou
+look+corners+margin into shared slider prefs on HyprYou entry but writes only
+the mode string on Liquid entry, so HyprYou values leak into Liquid. Fix
+direction to settle from git archaeology (pre-HyprYou parents, shipped
+defaults, `748c4e801`): symmetric stock restore on Liquid entry vs per-mode
+slider memory — weigh customs-wipe risk in diary/commit. HyprYou entry pin,
+HyprYou pane model, and stock rim geometry gate must not regress.
+
 ## 2026-12-14 (evening) — CORRECTION: the pane itself must NOT be transparent
 
 User verbatim: «сама панелька не должна быть прозрачной» — the pane itself
