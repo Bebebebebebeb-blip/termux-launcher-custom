@@ -108,7 +108,9 @@ TerminalView/TerminalRenderer starting at grid-left; nothing rounded them.
   expansion"): **fixed on device, user-confirmed gone.** Do not regress:
   `expandedMarkScale` is a hard HyprYou gate.
 - Grid content arc (`dd529630a` + `d5ef45074`): CI-tested
-  (`49270599104` success); on-device verification PENDING (see below).
+  (`49270599104` success), installed 17:40 and visually verified on the
+  live single-pane layout (now7 crops clean); the explicit-bg corner pixel
+  proof on device still owes a same-layout re-shoot (see Remaining).
 - Sessions pill centred: was clean in `now2`; re-check in verification shots.
 
 ### CI
@@ -158,19 +160,37 @@ TerminalView/TerminalRenderer starting at grid-left; nothing rounded them.
 ### Remaining / owing (in order)
 
 1. Install `d5ef45074` — DONE 2026-12-14 17:40, verified (see Install state).
-2. Re-screenshot the SAME 2-pane tiling layout as `now2-check.png` IF the
-   device is free (user was actively using it; layout had already changed to
-   stacked over live video in `now5-check.png`). Do not rearrange the user's
-   live sessions with taps. Corner crops next to `now2-*-zoom.png`: every
-   layer (rim, backdrop, grid cells) must end at its concentric arc,
-   focused AND unfocused. Also confirm bar edges clean (marks fix) and
-   sessions pill centred. If the layout cannot be recreated without
-   disturbing the user, screenshot the current layout and say so honestly.
-3. Secondary, only after corners verified on device: Liquid spot-check
-   (record pref, switch, screenshot top bar incl. clock + one pane, restore
-   `hypr_you` EXACTLY — prefs edit BEFORE any force-stop, never after);
-   focus test (session switch + bind chord via `su input`, no taps);
-   confirm live wallpaper untouched (a backup exists; never change it).
+2. On-device corner verification — DONE PARTIALLY 2026-12-14 ~17:59
+   (`~/now7-check.png`, post-install; pre-fix comparison `~/now6-check.png`
+   17:20). The user's live layout at capture time was a SINGLE full-width
+   pane (frame [18,66][1982,1101], terminal [26,70][1974,1093] — side margin
+   8, top 4, bottom 8, exactly the diagnosed geometry), NOT the `now2`
+   side-by-side 2-pane tiling. Recreating that layout would have required
+   taps into the developer's active session — not done, per the no-input
+   rule. What was verified on the live layout:
+   - Corner crops `~/now7-tl-zoom.png`, `~/now7-bl-zoom.png`,
+     `~/now7-tr-zoom.png`, `~/now7-br-zoom.png` (140px corners, 4x): rim arc
+     rounded at every corner; frost band follows the arc; NO square
+     coloured layer pokes into any corner in focused or unfocused state.
+   - Diagonal pixel profile (frame-rel (t,t) from TL corner): sharp
+     wallpaper outside the rim arc crossing between t=4 and t=8 in now2
+     (pre-fix), now6 (pre-fix) and now7 (post-fix) alike — measured crossing
+     matches R=24 geometry (t ≈ 24 - 24/√2 ≈ 7.0) — then flat frost; no
+     square block inside.
+   - Top bar in now7: edges clean (no place marks — `071f8eaef` holds),
+     sessions pill ("opencode", 1 of 1) centred at the top. No regression.
+   - LIMIT, honestly: the live content at capture (a shortcut-list TUI)
+     has transparent default cell backgrounds at the corners, so no
+     explicit-bg cell corner was present to pixel-prove the cut on device.
+     That proof is the CI full-stack test (run `49270599104`, green). A
+     same-layout 2-pane re-shoot with an explicit-bg program at a corner
+     still owes a device check when the tablet is free.
+3. Secondary items — DEFERRED 2026-12-14 (developer actively using the
+   tablet in com.termux throughout; nothing injected, no prefs touched):
+   Liquid spot-check (needs pref switch + restart), focus chord test
+   (needs `su input` injection into the live session). Wallpaper:
+   confirmed untouched — now7 shows the same anime wallpaper as now2; it
+   was never changed by this task (backup exists).
 4. Do NOT start the quick-settings shade or split-screen work from this
    entry; they are separate queued tasks.
 
