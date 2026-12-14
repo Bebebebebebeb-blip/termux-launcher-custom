@@ -76,6 +76,10 @@ the pane's own edges.
   - Tests: flip the dd529 pins — grid corner cells RED/square at their own
     corners, view bottom corners painted (inside rim arc), frame corner
     tips alpha 0, margin fill inside the arc unchanged (backdrop green).
+- Fix committed: `89ea41ca8` "revert(terminal): stop cutting the grid to a
+  content arc" (PaneContentFrame, PaneShape, both tests). CI dispatch next;
+  install + 2-pane re-shoot after green. Scope (B) still unconfirmed —
+  the band/backdrop arc clips are the seam it flips from.
 
 ---
 
