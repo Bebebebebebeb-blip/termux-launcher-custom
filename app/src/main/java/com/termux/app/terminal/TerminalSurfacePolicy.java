@@ -42,17 +42,23 @@ public final class TerminalSurfacePolicy {
     }
 
     /**
-     * The same ground in a free-window window: transparent, whatever the tint and the wallpaper
-     * dim ask for. In window mode only the floating panes themselves are dimmed (each slab
-     * carries its own veil); the wallpaper showing between and around the windows is the
-     * desktop, and dimming it would darken the whole background for the sake of the little
-     * panes. Tiled mode is the three-argument rule above, exactly as it always was.
+     * The same ground where the panes over it carry no dim of their own: transparent, whatever
+     * the tint and the wallpaper dim ask for. Two arrangements land here. In a free-window
+     * window only the floating panes themselves are dimmed (each slab carries its own veil);
+     * the wallpaper showing between and around the windows is the desktop, and dimming it
+     * would darken the whole background for the sake of the little panes. And in HyprYou,
+     * whose terminal panes wear no slab at all — the backing behind them is transparent by
+     * requirement, wallpaper at full brightness through the whole pane rect — the ground must
+     * not reintroduce the veil the slab's absence removed: neither the wallpaper dim nor a
+     * folded-in tint behind the panes. Every other arrangement is the three-argument rule
+     * above, exactly as it always was (Liquid Glass and legacy Material You included).
      *
-     * @param freeWindows whether the window's panes are arranged as free windows
+     * @param clearGround whether the window's panes are free windows, or HyprYou panes with a
+     *     transparent backing
      */
     public static int wallGround(boolean glassPane, int terminalSurfaceColor, int wallpaperDim,
-                                 boolean freeWindows) {
-        if (freeWindows) return 0;
+                                 boolean clearGround) {
+        if (clearGround) return 0;
         return glassPane ? wallpaperDim : over(terminalSurfaceColor, wallpaperDim);
     }
 

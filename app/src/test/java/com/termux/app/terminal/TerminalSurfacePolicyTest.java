@@ -65,6 +65,23 @@ public class TerminalSurfacePolicyTest {
             TerminalSurfacePolicy.wallGround(false, tint, dim, false));
     }
 
+    /**
+     * HyprYou's panes wear no slab by requirement — the backing behind them is transparent,
+     * wallpaper at full brightness through the whole pane rect — so the ground under them is
+     * clear exactly as free windows' is: neither the wallpaper dim nor a folded-in tint may
+     * veil what the slab's absence was meant to show. The policy sees one clear-ground
+     * answer; which arrangement asked for it is the caller's business. The tiled rule with
+     * the answer off is unchanged (the last assertion).
+     */
+    @Test
+    public void aClearGroundCarriesNoDimForEitherSlabState() {
+        int tint = 0x99101820;
+        int dim = 0xDE000000;
+        assertEquals(0, TerminalSurfacePolicy.wallGround(true, tint, dim, true));
+        assertEquals(0, TerminalSurfacePolicy.wallGround(false, tint, dim, true));
+        assertEquals(dim, TerminalSurfacePolicy.wallGround(true, tint, dim, false));
+    }
+
     @Test
     public void withoutSlabsTheTintIsFoldedIntoTheDim() {
         int ground = TerminalSurfacePolicy.wallGround(false, 0xFF000000, 0x33000000);

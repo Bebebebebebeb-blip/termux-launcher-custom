@@ -3012,10 +3012,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Settled before the panes are dressed: they read this colour for their corner arcs.
             // In free-window mode the ground carries no dim at all: only the floating panes
             // darken, each on its own slab, and the desktop between them shows the wallpaper
-            // untouched. Tiled panes keep the ground above exactly as they always had it.
+            // untouched. In HyprYou the ground is clear for the same reason: its panes wear no
+            // slab, so a dim here would be the only veil left behind them, over the wallpaper
+            // the transparent backing exists to show at full brightness. Tiled panes in every
+            // other mode keep the ground above exactly as they always had it.
             mWallGroundColor = com.termux.app.terminal.TerminalSurfacePolicy.wallGround(glassPane,
                 terminalSurfaceColor, wallpaperDim,
-                mPaneController != null && mPaneController.isFreeWindowsEnabled());
+                (mPaneController != null && mPaneController.isFreeWindowsEnabled())
+                    || HyprYouSurface.isHyprYou(mPreferences));
             mWallGroundPainted = true;
             applyUnifiedBackgroundDim(mWallGroundColor);
             applyTerminalBorderAppearance();
@@ -4129,8 +4133,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int wallGroundColor() {
         if (mWallGroundPainted) return mWallGroundColor;
         // Before the first surface pass the ground is still the tiled one; in free-window mode
-        // the desktop carries no dim, so the unpainted answer is transparent there too.
-        if (mPaneController != null && mPaneController.isFreeWindowsEnabled()
+        // the desktop carries no dim, and in HyprYou the transparent backing carries none
+        // either, so the unpainted answer is transparent in both.
+        if (((mPaneController != null && mPaneController.isFreeWindowsEnabled())
+                || HyprYouSurface.isHyprYou(mPreferences))
                 && shouldUseWallpaperPassthroughMode()) {
             return Color.TRANSPARENT;
         }

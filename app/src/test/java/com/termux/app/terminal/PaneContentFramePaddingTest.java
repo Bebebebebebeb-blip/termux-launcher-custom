@@ -224,9 +224,11 @@ public class PaneContentFramePaddingTest {
         rim.setBounds(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
         frame.setForeground(rim);
 
-        // Every cell carries its own background, as a full-screen program's would: the grid is
-        // larger than the view, so no centring slack intervenes between the cells and the
-        // frame-held margins.
+        // The first thirty rows carry their own background, as a full-screen program's would;
+        // the rows below are default-background, as a shell prompt's are — behind them the
+        // backing must paint nothing either, or the slab would veil the wallpaper under the
+        // text while the margins stayed clear. The grid is larger than the view, so no
+        // centring slack intervenes between the cells and the frame-held margins.
         TerminalEmulator emulator = new TerminalEmulator(new TerminalOutput() {
             @Override public void write(byte[] data, int offset, int count) { }
             @Override public void titleChanged(String oldTitle, String newTitle) { }
@@ -237,13 +239,19 @@ public class PaneContentFramePaddingTest {
         }, false, 80, 80, 10, 20, 200, null);
         StringBuilder red = new StringBuilder();
         for (int row = 0; row < 80; row++) {
-            red.append("\u001b[41m");
+            if (row == 0) red.append("\u001b[41m");
+            else if (row == 30) red.append("\u001b[0m");
             for (int c = 0; c < 80; c++) red.append(' ');
             if (row < 79) red.append("\r\n");
         }
         byte[] bytes = red.toString().getBytes(StandardCharsets.UTF_8);
         emulator.append(bytes, bytes.length);
         terminal.setEmulatorForTest(emulator);
+        // As TermuxActivity dresses the terminal in wallpaper mode: no view background and no
+        // frame overlay of its own, so what shows behind a default cell is only ever the
+        // frame's own layers.
+        terminal.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        terminal.setTransparentFrameOverlayColor(android.graphics.Color.TRANSPARENT);
 
         Bitmap drawn = Bitmap.createBitmap(FRAME_WIDTH, FRAME_HEIGHT, Bitmap.Config.ARGB_8888);
         frame.draw(new Canvas(drawn));
@@ -303,10 +311,78 @@ public class PaneContentFramePaddingTest {
             android.graphics.Color.alpha(drawn.getPixel(5, FRAME_HEIGHT / 2)));
         assertEquals("the bottom margin is transparent in HyprYou", 0,
             android.graphics.Color.alpha(drawn.getPixel(FRAME_WIDTH / 2, FRAME_HEIGHT - 7)));
+        // Behind a default-background cell nothing paints either: the slab is absent under
+        // the text, not only in the margins, so the wallpaper behind shows undimmed through
+        // the pane's whole rect. Row 35 sits past the explicit-background rows.
+        int defaultRowTop = terminal.getTop() + Math.round(terminal.getPaddingRowTop(35));
+        assertEquals("behind a default-background cell is transparent in HyprYou", 0,
+            android.graphics.Color.alpha(
+                drawn.getPixel(FRAME_WIDTH / 2, defaultRowTop + 2)));
         // The rim itself is untouched by the transparent backing: its stroke still paints
         // along the left edge (x=2, the stroke's centreline).
         assertEquals("the rim stroke still paints its arc", 0xFF0000FF,
             drawn.getPixel(2, FRAME_HEIGHT / 4));
+    }
+
+    /**
+     * The mirror image in Liquid Glass, whose backing is the full stock slab: dressed through
+     * the same {@link PaneGlass#apply} with a transparent backing off, the backdrop stays
+     * visible and fills both the margin and the area behind the terminal with the poster —
+     * the fill HyprYou's transparent backing removes. Native graphics: pixels again.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void liquidSlabStillPaintsBehindTheTerminal() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Bitmap poster = Bitmap.createBitmap(FRAME_WIDTH, FRAME_HEIGHT, Bitmap.Config.ARGB_8888);
+        Paint green = new Paint();
+        green.setColor(0xFF00FF00);
+        new Canvas(poster).drawRect(0, 0, FRAME_WIDTH, FRAME_HEIGHT, green);
+        PaneSurfaceStyle style = new PaneSurfaceStyle() {
+            @Override public boolean isPaneGlassActive() { return true; }
+            @Override public Bitmap paneGlassBlurFrame() { return poster; }
+            @Override public Rect paneGlassBlurFrameRect() {
+                return new Rect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
+            }
+            @Override public ColorFilter paneGlassFrostFilter() { return null; }
+            @Override public int paneGlassTintColor() { return android.graphics.Color.TRANSPARENT; }
+            @Override public Drawable paneGlassGrainLayer() { return null; }
+            @Override public int paneGlassGrainStrength() { return 0; }
+            @Override public float paneGlassCornerRadiusPx() { return RADIUS_PX; }
+            @Override public int paneGapDp() { return 10; }
+        };
+
+        FrameLayout root = new FrameLayout(activity);
+        activity.setContentView(root);
+        PaneContentFrame frame = new PaneContentFrame(activity);
+        frame.setClipChildren(false);
+        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
+        TerminalView terminal = new TerminalView(activity, null);
+        terminal.setTextSize(18);
+        terminal.setPaddingFillEnabled(true);
+        terminal.setTerminalSizeUpdatesPaused(true);
+        terminal.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        terminal.setTransparentFrameOverlayColor(android.graphics.Color.TRANSPARENT);
+        frame.addView(backdrop);
+        frame.addView(terminal, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        frame.setPaneContent(terminal);
+        root.addView(frame);
+        assertTrue("Liquid dresses a slab", PaneGlass.apply(style, frame, backdrop, RADIUS_PX, true));
+        assertEquals(View.VISIBLE, backdrop.getVisibility());
+        frame.setBackingTransparent(false);
+        frame.setPaneShape(RADIUS_PX, false);
+        frame.measure(View.MeasureSpec.makeMeasureSpec(FRAME_WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(FRAME_HEIGHT, View.MeasureSpec.EXACTLY));
+        frame.layout(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
+        backdrop.layout(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
+
+        Bitmap drawn = Bitmap.createBitmap(FRAME_WIDTH, FRAME_HEIGHT, Bitmap.Config.ARGB_8888);
+        frame.draw(new Canvas(drawn));
+        assertEquals("the Liquid slab fills the margin", 0xFF00FF00,
+            drawn.getPixel(5, FRAME_HEIGHT / 2));
+        assertEquals("the Liquid slab fills behind the terminal", 0xFF00FF00,
+            drawn.getPixel(FRAME_WIDTH / 2, FRAME_HEIGHT / 2));
     }
 
     private static boolean isCellRed(int pixel) {
