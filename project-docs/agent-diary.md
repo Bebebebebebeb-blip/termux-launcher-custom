@@ -43,6 +43,48 @@ commits (noted below when skipped).
   the tablet in split-screen; toggling `hypr_you` live would disturb their
   session). Re-check when the tablet is idle.
 
+## 2026-12-14 (evening) — REOPENED: remaining veil was the root ground dim, not only the slab
+
+- User on installed `1.3.0+dev.d05f8da` (19:11): «я все еще хочу прозрачный слой позади
+  панелек». Evidence `~/now10-check.png` (19:13, split-screen): inside the pane rect the
+  wallpaper sits muted grey against vivid pink outside the window. B (`754727569`) was
+  necessary but not sufficient. Three distinct veils, pixel-traced:
+  1. **Frame band + slab** — fixed by B. On device the slab is GONE (after1 behind-text
+     pixels equal margin pixels; backdrop dressed GONE in `PaneGlass.apply` for HyprYou
+     terminal panes).
+  2. **Root ground dim — the remaining app-owned veil.** In wallpaper passthrough the root
+     is painted `TerminalSurfacePolicy.wallGround(...)` = the wallpaper dim (device pref
+     `wallpaper_backdrop_dim=87`, i.e. 87% black) uniformly over the whole window. after1's
+     margin flat `(33,12,16)` is raw art `(255,93,124)` × 0.129 — dimmed wallpaper, not raw
+     art; `(33,33,33)` is white × 0.129. Invisible in fullscreen (outside-pane wallpaper is
+     dimmed alike) until split-screen supplied the vivid outside-window reference.
+  3. **System unfocused-split dim — not ours.** In now10 even explicit-bg code blocks are
+     lifted to grey `(75,67,73)` and the tab-bar black to `(88,83,89)`: a layer ABOVE all
+     app content (a slab behind the terminal cannot lift explicit cells). SurfaceFlinger
+     lists `Dim layer#0` / `Primary Divider Dim#0` while YouTube is focused. It lifts when
+     Termux is focused; do not chase it in app code.
+- Fix: `wallGround`'s clear-ground condition (free windows already cleared) now also fires
+  for HyprYou's transparent backing — `TermuxActivity` passes
+  `freeWindows || HyprYouSurface.isHyprYou(mPreferences)`, and `wallGroundColor()`'s
+  unpainted passthrough branch likewise. Root ground is TRANSPARENT in HyprYou: system
+  wallpaper at full brightness behind tiling/lone/float panes and in the margins. Liquid
+  Glass (slabs carry the dim rule as before) and legacy Material You (tint folded into the
+  dim) unchanged; opaque non-passthrough mode does not take this branch.
+- Tests: `PaneContentFramePaddingTest` HyprYou stack now carries default-background rows
+  (30+) with a behind-cell alpha-0 pin and the production terminal dress mirrored
+  (transparent view bg + frame overlay); new `liquidSlabStillPaintsBehindTheTerminal` pins
+  the Liquid slab filling margin + behind-terminal. `TerminalSurfacePolicyTest.
+  aClearGroundCarriesNoDimForEitherSlabState`.
+- NEXT: commit code+tests (explicit paths), this diary entry, push, CI when the queue is
+  clear, install (backup current base.apk -> `~/install-final/backup-d05f8da.apk` FIRST;
+  `backup-d5ef450.apk` already holds the previous one), verify in plain focused tiling
+  (the install relaunch
+  focuses the launcher; screenshot as-is, margins + behind-text vs now10 brightness;
+  split-screen unfocused will still show the SYSTEM dim — expected), then
+  `launcherctl notify --id corners-backing-done` per standing instruction.
+
+---
+
 ## 2026-12-14 (evening) — CI red on the new pin only; sample fix landed; re-dispatch next
 
 - Run `49286216665` at `5637b1ca8` (code `754727569`): FAILED in Run unit tests —
