@@ -216,7 +216,7 @@ public class PaneContentFramePaddingTest {
         frame.draw(new Canvas(drawn));
 
         int gridLeft = terminal.getLeft() + Math.round(terminal.getHorizontalContentOffset());
-        int firstRowTop = terminal.getTop() + terminal.getPaddingRowTop(0);
+        int firstRowTop = terminal.getTop() + Math.round(terminal.getPaddingRowTop(0));
         // The first cell's own top-left corner: inside the rim-inner arc, outside the
         // concentric content arc. The backdrop shows there, not the cell's red.
         assertEquals("the first cell's corner ends at the content arc", 0xFF00FF00,
