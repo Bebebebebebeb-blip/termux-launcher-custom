@@ -1,0 +1,184 @@
+# Agent diary
+
+Living handover for whoever resumes a task mid-flight (sessions die on harness
+compaction/token limits). Newest entries first. Update BEFORE long operations
+(CI waits, install polls, device verification) and after each result. Diary-only
+commits: `git commit --only -- project-docs/agent-diary.md`, pushed with normal
+rebase discipline, separate from code commits. CI may be skipped for diary-only
+commits (noted below when skipped).
+
+---
+
+## 2026-12-14 — Square pane corners in HyprYou tiling (the corners saga)
+
+### User complaint and evidence
+
+- Square corners still visible around panes in real HyprYou tiling on device,
+  despite two earlier fixes. User's words after the marks fix: marks gone, but
+  "the edges of the transparency still not rounded."
+- Evidence (device screenshots, keep these): `~/now-check.png`, `~/now2-check.png`
+  (2000x1200, side-by-side 2-pane tiling, left focused, anime wallpaper),
+  `~/now2-tl-pane.png`, `~/now2-tr-pane.png`, `~/now2-bl-pane.png`,
+  `~/now2-br-pane.png`, `~/now2-tl-zoom.png`, `~/now2-bl-zoom.png`,
+  `~/now2-tr-zoom.png`, `~/now4-check.png`, `~/now4-tl.png`, `~/now4-bl.png`,
+  `~/now4-tr.png`, `~/now5-check.png` (later stacked layout over live-video
+  blue wallpaper; user's live layout changed between captures).
+- Measured in `now2-check.png` (left pane): frame left x=18 (rim 18-19), top
+  y=66 (rim 66-67), bottom y=1100 (rim 1099-1100). Outer arc R=24 (16dp at
+  density 1.5) is ROUNDED at TL/BL/TR/BR (arc centres TL (42,90), BL (42,1076)).
+  Flat colours: maroon (64,31,37) top/upper, grey (64,56,56) lower, terminal
+  black runs (1,4,9), slate (22,27,34). Row0 slate y=79-99; black bar
+  y=100-120 starting x=49 (a col-2 bg run, char pitch 11px). The square corner
+  the user sees is that black bar's corner at abs (49,100) and its siblings:
+  explicit-background cell runs of the GRID, inside the arc, forming the inner
+  edge of the frost "transparency" band around the terminal.
+
+### Hypotheses tested — dead ends (do not repeat)
+
+1. `07dff89f8` "cut the pane backdrop and the notice pill at their own
+   corners" (PaneGlassBackdropView own round clip). Unit-only pass,
+   **FAILED on device**: corners still square. Its pixel test dressed the
+   backdrop directly after layout with the radius in hand, so it never
+   exercised the real dressing seam.
+2. `2c3b993b7` "dress the slab with the requested radius, capped at draw"
+   (PaneGlass.apply uncapped radius handed to backdrop; PaneContentFrame
+   terminal-child clip to the rim-inner arc). Diagnosis was real (dressing at
+   inflation capped radius to 0 at size 0) and the code is correct, but
+   **FAILED on device**: outer rim/backdrop arc was already rounded; the
+   remaining square corners are one layer in. Pixel tests passed but did not
+   reproduce the failing layer.
+3. Seam-gap colours and the diagonal dark strip at the top seam: NOT the bug.
+   The diagonal strip is anime wallpaper art showing through frost (straight
+   ~-1.45px/row line crossing pane interiors); seam-gap colours match dimmed
+   wallpaper behind the transparent divider (`pane_divider.xml` transparent).
+4. `47a9b7250` pinned "bottom corners land on the rim-inner arc and are
+   painted" ((9,890) is ~29px from arc centre (30,870), inside R=30). True
+   geometry, wrong conclusion: inside the rim arc is not the same as inside
+   the CONTENT arc (R-side = 21). That pin was flipped by `dd529630a`.
+
+### Root cause (pixel-proven)
+
+The terminal grid's corner cells sit the layout clearance in from the frame
+edges (`PaneContentFrame.onMeasure`: side margin = `max(contentInsetPx(R),
+ceil(edgeFloor))`, R = `PaneShape.radiusForBounds`). That puts a corner cell
+INSIDE the rim-inner arc (never cut by the `2c3b993b7` clip) but OUTSIDE the
+concentric content arc (same centre, radius R - side). The top is worst: the
+top margin is short by the renderer's first-row headroom
+(`PaneShape.topInsetPx`), so the first cell's corner sits a full inset down
+but the side inset across — dist ~18.6 from centre vs content radius 16 on
+device (R=24, side=8). Explicit-bg cell runs are painted by
+TerminalView/TerminalRenderer starting at grid-left; nothing rounded them.
+
+### Fix
+
+- `dd529630a` "fix(terminal): end the grid at the content arc, not the rim
+  arc": `PaneContentFrame.getContentClipPath()` — content box (side inset on
+  all edges) rounded at new `PaneShape.contentRadiusPx(R, side)` = R - side,
+  concentric with the rim geometry (`radiusForBounds`/`rimInnerRadiusPx`).
+  `drawChild` clips the terminal child to band (rim-inner) AND content arcs.
+  The child's headroom strip above the content box is unioned into the clip
+  path so the straight top edge's slack/padding-fill is not cut (no cell is
+  ever drawn above the side inset: top margin + headroom >= side). Fallback
+  to the band clip when content radius <= 0. Side-inset formula extracted to
+  `sideInsetPx()` shared by `onMeasure` and the clip so they cannot drift.
+  Cache keyed on width/height/requested radius/side/content-top (rebuild
+  only on change, no per-frame allocation).
+- `TerminalView.setEmulatorForTest` widened package-private -> public
+  (@VisibleForTesting) so the app-module test can attach an emulator; the
+  public `attachSession` path spawns a real subprocess via JNI and was
+  rejected for tests.
+- Tests: full-stack native-graphics test in `PaneContentFramePaddingTest`
+  (`theGridsCornerCellsEndAtTheContentArcNotTheRimArc`): PaneGlass.apply
+  dressed BEFORE layout over a green poster + TerminalView with an 80x80
+  emulator, every cell red-bg, clipChildren=false, clipToShape=false.
+  First-cell corner pixel (gridLeft, firstRowTop) and bottom view corners
+  (inside rim arc R=30, outside content arc R=21) must show backdrop green;
+  pre-fix they are palette red. `PaneShapeTest.contentArcIsConcentricWithTheOutline`
+  pins inset + contentRadius = R. Bottom-corner pin in the older no-band test
+  flipped to "cut" with justification.
+- `d5ef45074` "test(terminal): round the row top the content-arc test reads"
+  (float->int compile fix the first CI run caught).
+
+### Status markers
+
+- Backdrop own-clip (`07dff89f8`): unit-only, failed on device.
+- Radius-at-dress (`2c3b993b7`): unit-only, failed on device (code kept, it
+  is correct as far as it goes).
+- Status-bar place marks (`071f8eaef` "draw no place marks in HyprYou at any
+  expansion"): **fixed on device, user-confirmed gone.** Do not regress:
+  `expandedMarkScale` is a hard HyprYou gate.
+- Grid content arc (`dd529630a` + `d5ef45074`): CI-tested
+  (`49270599104` success); on-device verification PENDING (see below).
+- Sessions pill centred: was clean in `now2`; re-check in verification shots.
+
+### CI
+
+- `49268203378` FAILURE (compile: lossy float->int at
+  PaneContentFramePaddingTest line 219) — fixed by `d5ef45074`.
+- `49270599104` SUCCESS at HEAD `d5ef45074` (9m22s, all unit tests +
+  arm64 staging build). This is the run the install APK came from.
+- No local SDK on this tablet and RAM is tight (~900MB free): local gradle
+  cannot configure ("SDK location not found"). CI is the test runner.
+  Dispatch rule: never dispatch `debug_build.yml` while a feat/build-next
+  run is in_progress. Maven 404 flakes = re-dispatch.
+- gh repo slug (exact): `Bebebebebebeb-blip/termux-launcher-custom`
+  (derive from `git remote get-url origin`; upstream remote is
+  PickleHik3/termux-launcher — never push there).
+
+### Install state
+
+- Artifact: `~/install-final/run-49270599104/termux-app_v1.3.0+dev.d5ef450_termux_apt-android-7_arm64-v8a.apk`
+- Backup of the 47a9b72 install: `~/install-final/backup-47a9b72.apk`
+  (copied via su from the old base.apk path).
+- Install etiquette: `pm install -r -t -d` only when foreground
+  (topResumedActivity via su dumpsys) is NOT com.termux; 15-minute poll bound
+  then install once anyway. The 15-min poll elapsed 2026-12-14 ~17:27 with
+  foreground still com.termux, so install proceeds on the bound.
+- Verify after install: versionName `1.3.0+dev.d5ef450`,
+  firstInstallTime must stay `2026-09-16 20:00:16`, `pidof com.termux` alive.
+- Device is the developer's daily-driver tablet, actively in use (YouTube,
+  then terminal). NO taps/input injection. Device ops via `su -c` on the
+  tablet itself (this shell IS the tablet; bare adb sees nothing).
+
+### Device prefs at time of diagnosis (do not change casually)
+
+`surface_rendering_mode=hypr_you`, `surface_material=glass`,
+`terminal_corner_radius=16`, `surface_base_corner_radius=16`,
+`terminal_pane_gap=12`, `terminal_padding_fill=true`,
+`terminal_pane_dim_alpha=0`, `terminal_glass_blur_radius=36`,
+`terminal_glass_grain=8`, `surface_glass_rim=hairline`.
+
+### Remaining / owing (in order)
+
+1. Install `d5ef45074` (above), verify versionName/firstInstallTime/pidof.
+2. Re-screenshot the SAME 2-pane tiling layout as `now2-check.png` IF the
+   device is free (user was actively using it; layout had already changed to
+   stacked over live video in `now5-check.png`). Do not rearrange the user's
+   live sessions with taps. Corner crops next to `now2-*-zoom.png`: every
+   layer (rim, backdrop, grid cells) must end at its concentric arc,
+   focused AND unfocused. Also confirm bar edges clean (marks fix) and
+   sessions pill centred. If the layout cannot be recreated without
+   disturbing the user, screenshot the current layout and say so honestly.
+3. Secondary, only after corners verified on device: Liquid spot-check
+   (record pref, switch, screenshot top bar incl. clock + one pane, restore
+   `hypr_you` EXACTLY — prefs edit BEFORE any force-stop, never after);
+   focus test (session switch + bind chord via `su input`, no taps);
+   confirm live wallpaper untouched (a backup exists; never change it).
+4. Do NOT start the quick-settings shade or split-screen work from this
+   entry; they are separate queued tasks.
+
+### Next steps for whoever continues
+
+- If install/verification was interrupted: check `versionName` first. If it
+  is still `1.3.0+dev.47a9b72`, install the APK path above (backup already
+  exists). If it is `d5ef450`, go straight to step 2 screenshots.
+- If corners STILL look square after `d5ef450`: re-measure `now2-check.png`
+  geometry before touching code — the failing layer identification
+  (rim arc vs content arc vs cell-run interior corner) is the whole game;
+  two fixes already died from clipping the wrong layer.
+- Key files: `app/.../terminal/PaneContentFrame.java` (drawChild,
+  getContentClipPath, sideInsetPx), `PaneShape.java` (contentRadiusPx),
+  `PaneGlassBackdropView.java` (own clip, roundClipPath),
+  `PaneGlass.java` (apply), `TerminalPaneController.java`
+  (applyPaneShape/clipToOutline), `terminal-view/.../TerminalView.java`
+  (grid offsets, drawPaddingFill, setEmulatorForTest).
