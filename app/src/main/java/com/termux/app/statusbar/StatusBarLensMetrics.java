@@ -160,7 +160,7 @@ public final class StatusBarLensMetrics {
         /** The corner the bar's chips wear; negative when the bar has not said. */
         public final float chipRadiusPx;
         /**
-         * HyprYou: the marks dissolve as the bar expands and are gone expanded — see
+         * HyprYou: no marks at any expansion, compact or expanded — see
          * {@link StatusBarLensPolicy#expandedMarkScale(boolean, float)}. False in every other
          * mode, where the marks stand exactly as they always did.
          */
@@ -331,9 +331,10 @@ public final class StatusBarLensMetrics {
      * Every mark the bar shows, in the order the places sit side by side. A place that has left —
      * dissolved past the end it was travelling towards — is simply absent, and nothing on it can be
      * drawn or tapped. A wall of one place — terminal mode — shows no marks at all: there is
-     * nowhere to go, so a mark would be a pager for nothing. The expanded HyprYou bar likewise
-     * shows none: the scale in {@link StatusBarLensPolicy#expandedMarkScale} takes every alpha
-     * to nothing there, so no mark reaches the list and no target survives behind the content.
+     * nowhere to go, so a mark would be a pager for nothing. The HyprYou bar likewise shows
+     * none at any expansion: the scale in {@link StatusBarLensPolicy#expandedMarkScale} takes
+     * every alpha to nothing there, so no mark reaches the list and no target survives behind
+     * the content.
      */
     @NonNull
     public static List<Mark> marks(@NonNull Bar bar, @NonNull List<PaneWallPage> pages,
@@ -381,9 +382,9 @@ public final class StatusBarLensMetrics {
             float t = StatusBarLensPolicy.distance(pages, current, page, offsetPx, wallWidthPx);
             float presence = StatusBarLensPolicy.presence(t);
             // Whole at home only while the bar is expanded; in the compact row the mark at home is
-            // not there, so an arriving mark dissolves over its last stretch. In HyprYou the whole
-            // set dissolves with the expansion instead — gone expanded, where nothing of it may be
-            // drawn or tapped, and whole again compact, where the neighbours still peek.
+            // not there, so an arriving mark dissolves over its last stretch. In HyprYou the
+            // whole set is suppressed at every expansion — nothing of it may be drawn or tapped,
+            // compact or expanded (see StatusBarLensPolicy#expandedMarkScale).
             float alpha = StatusBarLensPolicy.alpha(t) * lerp(presence, 1f, bar.expansion)
                 * StatusBarLensPolicy.expandedMarkScale(bar.hyprYou, bar.expansion);
             if (alpha <= VANISHED_ALPHA) continue;

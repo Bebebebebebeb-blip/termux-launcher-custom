@@ -468,10 +468,10 @@ public final class TopPaneWidgetSlot extends ViewGroup implements TopPaneFeed.Ob
         int gap = Math.round(dp(GAP_DP));
         // The bar's home place icon sits beside the clock, whatever the clock's alignment; the
         // clock and everything else lay out after it. The neighbours peek past the edges behind
-        // the content and take no room. HyprYou's expanded bar carries no place marks at all,
-        // so nothing is kept clear for one: the run starts at the gutter, symmetric with its
-        // trailing edge, which is what lets the pill centre on the bar itself. This slot shows
-        // only expanded (gone compact), so HyprYou here is always the expanded case.
+        // the content and take no room. HyprYou carries no place marks at any expansion
+        // (StatusBarLensPolicy#expandedMarkScale), so nothing is kept clear for one: the run
+        // starts at the gutter, symmetric with its trailing edge, which is what lets the pill
+        // centre on the bar itself. This slot shows only expanded (gone compact).
         int contentStart = mHyprYouMode ? gutter
             : StatusBarLensView.leadingCellWidthPx(getContext());
         int available = Math.max(0, width - gutter - contentStart);

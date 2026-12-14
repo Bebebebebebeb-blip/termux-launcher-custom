@@ -336,19 +336,17 @@ public class StatusBarLensPolicyTest {
             StatusBarLensMetrics.leadingCellWidthPx(DENSITY));
     }
 
-    // ------------------------------------------------- HyprYou: no marks expanded
+    // ------------------------------------------------- HyprYou: no marks anywhere
 
-    @Test public void hyprYouMarksDissolveWithTheExpansionAndNoOtherModeFades() {
-        assertEquals(1f, StatusBarLensPolicy.expandedMarkScale(true, 0f), 0.001f);
-        assertEquals(0.5f, StatusBarLensPolicy.expandedMarkScale(true, 0.5f), 0.001f);
-        assertEquals(0f, StatusBarLensPolicy.expandedMarkScale(true, 1f), 0.001f);
-        assertEquals(0f, StatusBarLensPolicy.expandedMarkScale(true, 1.4f), 0.001f);
-        for (float expansion = 0f; expansion <= 1f; expansion += 0.25f) {
+    @Test public void hyprYouMarksAreSuppressedAtEveryExpansionAndNoOtherModeFades() {
+        // «убери везде»: in HyprYou there is no home tile and no peeking neighbour, compact
+        // or expanded. Liquid Glass (and the legacy Material You) keep the stock marks.
+        for (float expansion = 0f; expansion <= 1.4f; expansion += 0.25f) {
+            assertEquals(0f, StatusBarLensPolicy.expandedMarkScale(true, expansion), 0.001f);
+            assertTrue(StatusBarLensPolicy.expandedMarksSuppressed(true, expansion));
             assertEquals(1f, StatusBarLensPolicy.expandedMarkScale(false, expansion), 0.001f);
+            assertFalse(StatusBarLensPolicy.expandedMarksSuppressed(false, expansion));
         }
-        assertTrue(StatusBarLensPolicy.expandedMarksSuppressed(true, 1f));
-        assertFalse(StatusBarLensPolicy.expandedMarksSuppressed(true, 0.5f));
-        assertFalse(StatusBarLensPolicy.expandedMarksSuppressed(false, 1f));
     }
 
     private static List<Mark> marksAt(float expansion, boolean hyprYou) {
@@ -358,24 +356,20 @@ public class StatusBarLensPolicyTest {
             RING, PaneWallPage.TERMINAL, 0f, BAR_W, true);
     }
 
-    @Test public void theExpandedHyprYouBarCarriesNoMarksAndNoTargets() {
+    @Test public void theHyprYouBarCarriesNoMarksAndNoTargetsAtAnyExpansion() {
         assertTrue("expanded HyprYou: not even the home mark or a peeking neighbour",
             marksAt(1f, true).isEmpty());
-        // Every other mode at rest expanded keeps the full set, targets included.
+        assertTrue("halfway HyprYou: no marks mid-fold either", marksAt(0.5f, true).isEmpty());
+        assertTrue("compact HyprYou: no peers peeking past the edges",
+            marksAt(0f, true).isEmpty());
+        // Every other mode (Liquid Glass included) keeps its marks at rest, targets included:
+        // expanded carries the home mark and both neighbours…
         assertEquals(3, marksAt(1f, false).size());
-        // The compact HyprYou bar peeks exactly as it always did.
+        // …and the compact non-HyprYou bar peeks at both edges, exactly as stock always did.
         List<Mark> compact = StatusBarLensMetrics.marks(
-            new Bar(BAR_W, COMPACT_H, DENSITY, false, false, 0f, 0, 0, -1f, -1f, -1f, true),
+            new Bar(BAR_W, COMPACT_H, DENSITY, false, false, 0f, 0, 0, -1f, -1f, -1f, false),
             RING, PaneWallPage.TERMINAL, 0f, BAR_W, true);
         assertEquals(2, compact.size());
         assertEquals(96f, compact.get(0).target.width(), 0.01f);
-    }
-
-    @Test public void aFoldingHyprYouBarFadesItsMarksTowardTheExpandedForm() {
-        // Halfway open every surviving mark carries half its compact ink: dissolving, not gone.
-        List<Mark> halfway = marksAt(0.5f, true);
-        assertFalse(halfway.isEmpty());
-        Mark neighbour = markFor(halfway, PaneWallPage.WIDGETS);
-        assertEquals(0.425f, neighbour.ink, 0.001f);
     }
 }

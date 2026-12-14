@@ -72,20 +72,21 @@ public final class StatusBarLensPolicy {
     }
 
     /**
-     * How much of every mark survives in HyprYou as the bar unfolds: full in the compact bar —
-     * where the neighbours still peek and still take a tap — and nothing in the expanded bar,
-     * where HyprYou's clock pill and media row own the top area and the places are switched from
-     * the extra-keys row instead. The fade rides the expansion itself, so a fold shows the marks
-     * dissolving out (and back in, closing) rather than snapping at either end. Every other mode
-     * keeps its marks at every expansion, untouched.
+     * How much of every mark survives: nothing at all in HyprYou, at every expansion — compact
+     * and expanded alike. HyprYou draws no home tile beside the clock and no neighbour peeking
+     * past either edge, and leaves no tap target behind where they would have stood; its places
+     * are switched from the extra-keys row instead (see {@code ExtraKeyEligibility}). The
+     * earlier form faded the marks out across the fold and kept the compact peeks; on device
+     * those peeks read as half-drawn tiles at the bar's edges, and the developer asked for the
+     * marks gone everywhere in HyprYou. Every other mode — Liquid Glass and the legacy
+     * Material You alike — keeps its marks at every expansion, untouched: the name is kept so
+     * the metrics seam and its tests stay put.
      */
     public static float expandedMarkScale(boolean hyprYou, float expansion) {
-        if (!hyprYou) return 1f;
-        float clamped = Math.max(0f, Math.min(1f, expansion));
-        return 1f - clamped;
+        return hyprYou ? 0f : 1f;
     }
 
-    /** Whether the expanded HyprYou bar stands with no place marks at all. */
+    /** Whether the HyprYou bar stands with no place marks at all, compact or expanded. */
     public static boolean expandedMarksSuppressed(boolean hyprYou, float expansion) {
         return expandedMarkScale(hyprYou, expansion) <= 0f;
     }
