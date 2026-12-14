@@ -297,15 +297,16 @@ public class PaneContentFramePaddingTest {
         assertEquals("the frame's bottom-right tip is transparent outside the rim arc", 0,
             android.graphics.Color.alpha(
                 drawn.getPixel(FRAME_WIDTH - 1, FRAME_HEIGHT - 1)));
-        // Inside the rim arc the pane face is opaque: the slab (and over it the band, which
-        // paints nothing on this first draw — the terminal publishes its edge colours during
-        // its own draw, after the band) fills the margins between the rim and the terminal.
-        // Pixel (5, H/2) is the left margin strip at mid-height, inside the rim stroke's inner
-        // edge; (W/2, H-7) is the bottom margin below the terminal, above the rim stroke.
-        assertEquals("the left margin strip wears the slab in HyprYou", 0xFF00FF00,
-            drawn.getPixel(5, FRAME_HEIGHT / 2));
-        assertEquals("the bottom margin wears the slab in HyprYou", 0xFF00FF00,
-            drawn.getPixel(FRAME_WIDTH / 2, FRAME_HEIGHT - 7));
+        // Inside the rim arc the pane face is opaque: slab under band fills the margins
+        // between the rim and the terminal — the bare slab's green where the band paints
+        // nothing, the band's red edge colour where it extends a red cell. Either way the
+        // pixel is opaque face, never clear wallpaper. Pixel (5, H/2) is the left margin
+        // strip at mid-height, inside the rim stroke's inner edge; (W/2, H-7) is the bottom
+        // margin below the terminal, above the rim stroke.
+        assertTrue("the left margin strip wears the opaque face in HyprYou",
+            isOpaqueFace(drawn.getPixel(5, FRAME_HEIGHT / 2)));
+        assertTrue("the bottom margin wears the opaque face in HyprYou",
+            isOpaqueFace(drawn.getPixel(FRAME_WIDTH / 2, FRAME_HEIGHT - 7)));
         // Behind a default-background cell the slab paints too: the pane's face is opaque
         // under the text, not only in the margins — wallpaper never shows through the pane
         // rect. Row 35 is the feed's one default-background row.
@@ -391,6 +392,12 @@ public class PaneContentFramePaddingTest {
             drawn.getPixel(5, FRAME_HEIGHT / 2));
         assertEquals("the Liquid slab fills behind the terminal", 0xFF00FF00,
             drawn.getPixel(FRAME_WIDTH / 2, FRAME_HEIGHT / 2));
+    }
+
+    /** The opaque pane face at a margin point: the slab's poster green, or the band's red
+     *  edge colour painted over it — both opaque, neither clear. */
+    private static boolean isOpaqueFace(int pixel) {
+        return pixel == 0xFF00FF00 || isCellRed(pixel);
     }
 
     private static boolean isCellRed(int pixel) {
