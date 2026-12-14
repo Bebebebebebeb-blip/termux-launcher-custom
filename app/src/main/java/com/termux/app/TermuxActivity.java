@@ -3766,6 +3766,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return !isRoundedDockStyle();
             }
 
+            @Override public boolean paneBackingTransparent() {
+                // HyprYou only: the slab fill and the padding band behind a terminal pane
+                // paint nothing, so the wallpaper shows through its margins and corners.
+                // Liquid Glass keeps its stock slab; the legacy Material You its current fill.
+                return HyprYouSurface.isHyprYou(mPreferences);
+            }
+
             @Override public boolean paneRimStockGeometry() {
                 // Liquid Glass keeps its shipped plain-stroke geometry; HyprYou (and the legacy
                 // Material You it migrated from) wear the concentric line. No preferences yet

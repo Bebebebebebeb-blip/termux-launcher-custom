@@ -94,6 +94,16 @@ public interface PaneSurfaceStyle {
      */
     default boolean paneRimStockGeometry() { return false; }
 
+    /**
+     * Whether the backing behind a terminal pane — the glass slab's fill and the padding-fill
+     * band in the margins around the grid — paints nothing at all, so the live wallpaper shows
+     * directly through the margins and corners: HyprYou's correction («рамку за панельками
+     * сделать прозрачной, а не края панельки порезать»). True only under HyprYou; Liquid Glass
+     * keeps its stock slab and the legacy Material You its current fill. The terminal itself is
+     * never cut by this: its grid keeps its square bounds inside the rim arc.
+     */
+    default boolean paneBackingTransparent() { return false; }
+
     /** Whether an attention border may pulse: false under Lazy mode and reduced motion (a static glow). */
     default boolean paneAttentionPulses() { return true; }
     /** True while {@link #paneGlassRim} would answer, so a re-dress asks for a drawable only then. */

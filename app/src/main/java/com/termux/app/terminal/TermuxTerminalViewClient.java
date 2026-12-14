@@ -185,12 +185,16 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     /**
      * Whether a pane paints the empty band around its text grid with the background colour of the
      * nearest edge cell (Ghostty's {@code window-padding-color = extend}). Pure preference, unlike
-     * the cursor trail: nothing about the device's power state should turn this back off.
+     * the cursor trail: nothing about the device's power state should turn this back off — except
+     * the rendering mode: under HyprYou the backing behind a pane is transparent, so neither this
+     * slack nor the frame's band extends an edge colour into the margins. Liquid Glass and the
+     * legacy Material You keep the preference exactly as set.
      */
     public void applyPaddingFillPolicy(TerminalView view) {
         if (view == null)
             return;
-        view.setPaddingFillEnabled(mHost.preferences().isTerminalPaddingFillEnabled());
+        view.setPaddingFillEnabled(mHost.preferences().isTerminalPaddingFillEnabled()
+            && !com.termux.app.chrome.HyprYouSurface.isHyprYou(mHost.preferences()));
     }
 
     /**
