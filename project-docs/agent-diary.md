@@ -9,6 +9,54 @@ commits (noted below when skipped).
 
 ---
 
+## 2026-12-14 (late evening) — Liquid stock restore: archaeology done, symmetric pin chosen
+
+Root cause verified: `SurfaceEditorController.onRenderingMode` pins
+`applyLook(HYPR_YOU)` + corners 16 + margin 12 into SHARED slider prefs on
+HyprYou entry (`358f83578`) but writes only the mode string on Liquid entry.
+Pre-HyprYou (`45099a01d`) the switch wrote only the mode string and Liquid
+wore whatever shared values it already had — HyprYou's pin is the leak. All
+other HY/MY dress is already mode-gated to the glass fallthrough
+(`device-checks-liquid-stock.md` inventory; the one deviation, concentric
+stroke, already gated). Redress on flip is complete: `redressChrome()` clears
+the applied pane style key and re-dresses chrome+panes unconditionally, dock
+icon tint re-resolves, and the bind pill re-dresses live on every notice
+(`AppNoticeHostView.showNext` → `TerminalDress.resolve` from the live
+terminal fill/radius) — so the pill's HyprYou look is purely leaked values,
+no extra seam needed. `applyLook` also re-links every surface to Base, so a
+detached terminal blur override (device `terminal_glass_blur_radius=4`)
+cannot survive a mode-entry restore in either direction.
+
+Decision — SYMMETRIC PIN, not per-mode slider memory: entering Liquid applies
+the stock `liquid` Look whole (`748c4e801`: blur 17, opacity 32, grain 5,
+bend 27/18, light 18, specular 35, dispersion 70, clarity 90, vibrancy 130,
+classic motion) + square corners + stock margin, exactly mirroring HyprYou
+entry. Per-mode memory was rejected: HyprYou entry already wipes Liquid
+customs by design (and must stay unchanged per task), so memory would need
+to change HyprYou entry too — bigger, and it would preserve HyprYou-mode
+tweaks into Liquid, which is the leak the user is complaining about. Wipe
+risk therefore does not grow on a Liquid→HyprYou→Liquid round trip; sliders
+stay live after entry in both modes as before.
+
+Stock shape values: corners **0 (square)** — user verbatim («панельки не
+квадратные» as defect), the tuned-device pre-shipped pin
+`terminal_corner_radius=0` (`4c52a806d`, "the ones a tuned device is actually
+wearing"), and Docked-stock is square by definition
+(`resolveAutoCornerRadiusDp`). Rejected: shipped fresh default 24 (this
+install class always had the key stored, never read it) and the -1 sentinel
+(under Floating it resolves 20dp, not square — contradicts the user).
+Margin: side gap back to shipped `DEFAULT_SURFACE_BASE_SIDE_GAP` (12) via
+`writeMargin`, terminal pane gap to the same tuned pin **1** (HyprYou's
+gaps_out 12 leak removed). Editor Margin label reads side gap only, so the
+decoupled pair displays consistently (it is the pre-HyprYou stock state).
+
+Implementation: extract `SurfacePresets.LIQUID` constant (same instance in
+PRESETS), Liquid branch in `onRenderingMode`, constants+javadoc in the
+controller. Tests: new `RenderingModeStockRestoreTest` driving the real
+controller listener both ways (HyprYou pin → Liquid stock → HyprYou pin,
+detached-override re-link, same-mode no-op), plus a `TerminalDressTest`
+pin that the pill wears the glass dress in glass mode after hypr_you.
+
 ## 2026-12-14 (late evening) — Opaque-pane correction landed + verified; Liquid-stock task opened
 
 Opaque-pane arc (`d66293152` + test fixes `eda3ef737`, `0a34326a8`): CI
