@@ -133,9 +133,16 @@ TerminalView/TerminalRenderer starting at grid-left; nothing rounded them.
 - Install etiquette: `pm install -r -t -d` only when foreground
   (topResumedActivity via su dumpsys) is NOT com.termux; 15-minute poll bound
   then install once anyway. The 15-min poll elapsed 2026-12-14 ~17:27 with
-  foreground still com.termux, so install proceeds on the bound.
-- Verify after install: versionName `1.3.0+dev.d5ef450`,
-  firstInstallTime must stay `2026-09-16 20:00:16`, `pidof com.termux` alive.
+  foreground still com.termux, so install proceeded on the bound.
+- INSTALLED 2026-12-14 17:40 (lastUpdateTime): the pm install client call
+  timed out at 600s on the agent side (then the harness server restarted),
+  but the install had completed server-side. Verified after resume:
+  versionName=`1.3.0+dev.d5ef450`, firstInstallTime still
+  `2026-09-16 20:00:16`, pidof com.termux = 5225, foreground com.termux.
+  Lesson: a timed-out `pm install` client does NOT mean a failed install —
+  always re-read versionName/lastUpdateTime before retrying.
+- Diary seed commit `2fcd3b9d8` was diary-only and skipped CI by the diary
+  rule (code tip remains the CI-green `d5ef45074`).
 - Device is the developer's daily-driver tablet, actively in use (YouTube,
   then terminal). NO taps/input injection. Device ops via `su -c` on the
   tablet itself (this shell IS the tablet; bare adb sees nothing).
@@ -150,7 +157,7 @@ TerminalView/TerminalRenderer starting at grid-left; nothing rounded them.
 
 ### Remaining / owing (in order)
 
-1. Install `d5ef45074` (above), verify versionName/firstInstallTime/pidof.
+1. Install `d5ef45074` — DONE 2026-12-14 17:40, verified (see Install state).
 2. Re-screenshot the SAME 2-pane tiling layout as `now2-check.png` IF the
    device is free (user was actively using it; layout had already changed to
    stacked over live video in `now5-check.png`). Do not rearrange the user's
