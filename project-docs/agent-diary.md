@@ -9,6 +9,40 @@ commits (noted below when skipped).
 
 ---
 
+## 2026-12-14 (evening) — CI red on the new pin only; sample fix landed; re-dispatch next
+
+- Run `49286216665` at `5637b1ca8` (code `754727569`): FAILED in Run unit tests —
+  single failure, `hyprYouBackingIsTransparentAndTheGridStaysSquare` line 256
+  (first-cell pin), 10166 tests / 1 failed. NOT Maven: that flake killed the
+  earlier `49283741963` at `792535ab6`; duplicate dispatches
+  `49286070304`/`49286096832` were cancelled by the repo owner.
+- Diagnosis: the test's rim drawable (stroke 4, centreline r28 — production
+  geometry) paints over the exact corner pixel (~29.7px from the arc centre,
+  inside the 26–30px stroke band): blue over red. Production truth: the rim is
+  the frame foreground and covers the corner tip; the cell is square beneath it.
+- Fix `d05f8da7e` (parallel agent): sample the corner cells a few px inside the
+  cell (+4/−5); points still outside the old content arc (r21), so the pin still
+  guards against a `dd529630a`-style cut. HEAD at this entry: `d05f8da7e`.
+- Install-etiquette foreground poll completed: `bound-expired-still-termux`
+  (Mon Dec 14 18:39:52 +06) — device stayed in Termux ≥15 min, so the
+  install-once condition is met without another wait.
+- Completion notices (orchestrator addendum): when THIS task is fully done
+  (installed + verified on device), send one `launcherctl notify` summary
+  (`--id corners-backing-done`, lands in the shade under com.termux); close it
+  ONLY if the user already acknowledged in chat, otherwise leave it up. Not for
+  intermediate milestones. ALSO OWED (recorded here): a FINAL all-done
+  notification after the queued shade + per-window free-bind work lands —
+  whoever finishes that work sends it.
+- NEXT: re-dispatch CI at this HEAD (only when no feat/build-next run
+  in_progress; Maven flakes re-dispatch). On green: install per etiquette
+  (backup base.apk -> `~/install-final/backup-d5ef450.apk`, arm64 artifact ->
+  `~/install-final/run-<id>/`, `pm install -r -t -d`, verify
+  versionName/`firstInstallTime=2026-09-16 20:00:16`/pidof), device verify in
+  the current 2-pane tiling (screenshot as-is first), secondary Liquid spot-check
+  + focus-chord brief or defer honestly, then the completion notification above.
+
+---
+
 ## 2026-12-14 (evening) — Interpretation B implemented: whole backing transparent in HyprYou
 
 - Orchestrator clarified the correction with the user: cursor in `~/now9-check.png`
