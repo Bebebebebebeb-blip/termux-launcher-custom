@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.os.Build;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -15,6 +17,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 
 /**
  * The pane's content sits the same distance off every edge of its frame: the arc's clearance on
@@ -69,5 +72,50 @@ public class PaneContentFramePaddingTest {
         // The top margin plus the renderer's own headroom is the same band as the other edges.
         assertEquals(inset, terminal.getTop() + Math.min(headroom, inset));
         assertTrue("the top margin never exceeds the sides", terminal.getTop() <= inset);
+    }
+
+    /**
+     * The terminal is held to the rim-inner arc even when no padding-fill band is painted
+     * (padding fill off, or a plain shell's transparent edges): its own square background
+     * corners — the top one above all, where the margin is the short one — used to reach
+     * past the rim arc unclipped, the same square corner one layer above the backdrop.
+     * Native graphics: the assertions are on drawn pixels.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void theTerminalIsClippedToTheArcEvenWithNoBandPainted() {
+        Context context = RuntimeEnvironment.getApplication();
+        TerminalView terminal = new TerminalView(context, null);
+        terminal.setTextSize(30);
+        terminal.setPaddingFillEnabled(false);
+        terminal.setBackgroundColor(0xFFFF0000);
+        PaneContentFrame frame = new PaneContentFrame(context);
+        frame.addView(terminal, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        frame.setPaneContent(terminal);
+        // A tiling pane's frame: shaped, but it does not clip to its outline.
+        frame.setPaneShape(RADIUS_PX, false);
+        frame.measure(View.MeasureSpec.makeMeasureSpec(FRAME_WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(FRAME_HEIGHT, View.MeasureSpec.EXACTLY));
+        frame.layout(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
+
+        Bitmap drawn = Bitmap.createBitmap(FRAME_WIDTH, FRAME_HEIGHT, Bitmap.Config.ARGB_8888);
+        frame.draw(new Canvas(drawn));
+        // The terminal's own top-left square corner lies outside the rim-inner arc (the arc
+        // centre is one radius in from both edges; the corner sits the margin in from the
+        // left and less than that from the top): clipped, nothing of it is drawn there.
+        assertEquals("the terminal's top-left corner is cut at the arc", 0,
+            android.graphics.Color.alpha(drawn.getPixel(terminal.getLeft(), terminal.getTop())));
+        assertEquals("the terminal's top-right corner is cut at the arc", 0,
+            android.graphics.Color.alpha(
+                drawn.getPixel(terminal.getRight() - 1, terminal.getTop())));
+        assertEquals("the terminal's bottom-left corner is cut at the arc", 0,
+            android.graphics.Color.alpha(
+                drawn.getPixel(terminal.getLeft(), terminal.getBottom() - 1)));
+        assertEquals("the terminal's bottom-right corner is cut at the arc", 0,
+            android.graphics.Color.alpha(
+                drawn.getPixel(terminal.getRight() - 1, terminal.getBottom() - 1)));
+        assertEquals("the terminal's middle is painted", 0xFFFF0000,
+            drawn.getPixel(FRAME_WIDTH / 2, FRAME_HEIGHT / 2));
     }
 }

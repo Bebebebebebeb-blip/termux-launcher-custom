@@ -132,14 +132,18 @@ public final class PaneGlass {
             if (terminalPane && style != null) measureBarePane(style, frame);
             return false;
         }
-        // Against the frame's own size, not the window's: after four or five splits a pane is a
-        // few rows tall and the window's radius would be half of it.
-        float radiusPx = PaneShape.radiusForBounds(requestedRadiusPx,
-            frame.getWidth(), frame.getHeight());
+        // The requested radius, uncapped. Capping it here against the frame's size at dress
+        // time was the square-corner defect: a frame is dressed when it is inflated, before
+        // its first layout, so the cap read 0 — and nothing re-dresses it after layout (the
+        // activity's style-key memo sees no style change), so the slab kept radius 0 and
+        // drew its square corners past the rim arc for its whole life. The backdrop caps
+        // the radius against its live bounds on every draw instead
+        // (PaneGlassBackdropView#roundClipPath, and the refraction program's own rect cap),
+        // which is also what a pane shrunk by a later split needs.
         backdrop.setGlass(style.paneGlassBlurFrame(), style.paneGlassBlurFrameRect(),
             style.paneGlassTintColor(), style.paneGlassGrainLayer(),
-            style.paneGlassGrainStrength(), radiusPx, style.paneGlassFrostFilter(),
-            style.paneGlassCrossfade());
+            style.paneGlassGrainStrength(), Math.max(0f, requestedRadiusPx),
+            style.paneGlassFrostFilter(), style.paneGlassCrossfade());
         // The border is one drawable on the frame (PaneRim), so the slab draws none of its own: a
         // gradient rim here as well would put two borders on a lone pane.
         backdrop.setRim(NO_RIM, style);

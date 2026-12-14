@@ -471,6 +471,80 @@ public class PaneGlassBackdropViewTest {
     }
 
     /**
+     * The real tiling seam, which the isolation test above never exercised: it dressed the
+     * backdrop after layout, with the radius already in hand. A pane frame is dressed through
+     * {@link PaneGlass#apply} when it is inflated — before its first layout, at size 0 — and
+     * the activity's style-key memo then never re-dresses it, because no style answer moved.
+     * Capping the radius against the frame's size at that moment stored 0 for the pane's
+     * whole life, so the own-clip above never engaged and the square frost corners stood
+     * past the rim arc in tiling, focused and unfocused alike. Dressed before layout, laid
+     * out after, drawn through a clipChildren=false frame: the corners are cut at the rim's
+     * radius, clipToShape or not. Native graphics: the assertions are on drawn pixels.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void aPaneDressedBeforeLayoutCutsItsCornersAtTheRimsRadius() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Bitmap poster = Bitmap.createBitmap(410, 120, Bitmap.Config.ARGB_8888);
+        android.graphics.Paint red = new android.graphics.Paint();
+        red.setColor(0xFFFF0000);
+        new Canvas(poster).drawRect(0, 0, 410, 120, red);
+        PaneSurfaceStyle style = new PaneSurfaceStyle() {
+            @Override public boolean isPaneGlassActive() { return true; }
+            @Override public Bitmap paneGlassBlurFrame() { return poster; }
+            @Override public Rect paneGlassBlurFrameRect() { return new Rect(0, 0, 410, 120); }
+            @Override public ColorFilter paneGlassFrostFilter() { return null; }
+            @Override public int paneGlassTintColor() { return android.graphics.Color.TRANSPARENT; }
+            @Override public Drawable paneGlassGrainLayer() { return null; }
+            @Override public int paneGlassGrainStrength() { return 0; }
+            @Override public float paneGlassCornerRadiusPx() { return 30f; }
+            @Override public int paneGapDp() { return 10; }
+        };
+
+        FrameLayout root = new FrameLayout(activity);
+        activity.setContentView(root);
+        // Two tiling panes side by side, as view_terminal_pane.xml inflates them: the frame
+        // does not clip its children, one clips to its outline (glass) and one does not.
+        PaneContentFrame[] frames = new PaneContentFrame[2];
+        boolean[] clipToShape = {true, false};
+        for (int i = 0; i < frames.length; i++) {
+            PaneContentFrame frame = new PaneContentFrame(activity);
+            frame.setClipChildren(false);
+            PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
+            frame.addView(backdrop);
+            root.addView(frame);
+            frames[i] = frame;
+            // Dressed now — inflated, never laid out, width 0 — exactly as paneFrameFor does.
+            assertEquals(0, frame.getWidth());
+            assertTrue(PaneGlass.apply(style, frame, backdrop, 30f, true));
+            frame.setPaneShape(30f, clipToShape[i]);
+        }
+        root.measure(0, 0);
+        root.layout(0, 0, 410, 120);
+        frames[0].layout(0, 0, 200, 120);
+        frames[1].layout(210, 0, 410, 120);
+        for (PaneContentFrame frame : frames)
+            frame.getChildAt(0).layout(0, 0, 200, 120);
+
+        Bitmap drawn = Bitmap.createBitmap(410, 120, Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(drawn));
+        int[][] corners = {{0, 0}, {199, 0}, {0, 119}, {199, 119}};
+        for (int f = 0; f < frames.length; f++) {
+            int originX = f * 210;
+            for (int[] corner : corners) {
+                assertEquals("pane " + f + " corner (" + corner[0] + "," + corner[1]
+                        + ") is cut past its rim arc", 0,
+                    android.graphics.Color.alpha(
+                        drawn.getPixel(originX + corner[0], corner[1])));
+            }
+            assertEquals("pane " + f + " centre is painted", 0xFFFF0000,
+                drawn.getPixel(originX + 100, 60));
+            assertEquals("pane " + f + " top straight edge reaches the frame edge", 0xFFFF0000,
+                drawn.getPixel(originX + 100, 0));
+        }
+    }
+
+    /**
      * Over the pinned desktop behind the free windows the slab lets the desktop itself show
      * through, exactly as over live video: the frost and the grain stand down, and the Pane
      * dim's veil is drawn over the desktop — at 0 nothing at all of the slab stands there.

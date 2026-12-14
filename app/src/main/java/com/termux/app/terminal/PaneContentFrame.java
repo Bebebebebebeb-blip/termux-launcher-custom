@@ -295,8 +295,8 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
      * <p>A plain shell leaves every edge colour transparent (its default background is never
      * painted), so this draws nothing and the glass or wallpaper behind the pane keeps showing.
      *
-     * @return whether a band was painted, which is when the grid's own corners have to be held to
-     *     the same clip (see {@link #drawChild})
+     * @return whether a band was painted; {@link #drawChild} clips the grid to the same arc
+     *     whether or not one was
      */
     private boolean drawPaddingFillBand(Canvas canvas) {
         if (!(mContent instanceof TerminalView)) return false;
@@ -394,15 +394,22 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
      * Draw the padding-fill band right before the terminal child is drawn, so it lands after the
      * glass backdrop (drawn in an earlier call, for the child added first) and under the grid.
      *
-     * <p>While a band is painted the grid is drawn under the band's own clip too. The terminal's
-     * box is inset to clear the outline's arc, not the stroke's inner arc, so a corner cell's own
-     * background can still reach a couple of pixels under the rim's inner half on the diagonal —
-     * fill and grid are one surface there, and cutting both at the same edge is what keeps that
-     * corner from being the one place the rim reads darker.
+     * <p>The grid is drawn under the band's own clip whenever the pane wears a radius, band
+     * painted or not. The terminal's box is inset to clear the outline's arc, not the stroke's
+     * inner arc, so a corner cell's own background can still reach a couple of pixels under the
+     * rim's inner half on the diagonal — fill and grid are one surface there, and cutting both
+     * at the same edge is what keeps that corner from being the one place the rim reads darker.
+     * And with no band painted — padding fill off, or a plain shell's transparent edges — the
+     * terminal's own square background corners (its top margin is the short one) reached past
+     * the rim arc unclipped, which is the same square-corner defect in the layer above the
+     * backdrop. A non-terminal content (a wall page's grid, the X display surface) is left to
+     * its host's own clip, exactly as before.
      */
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-        if (child != mContent || !drawPaddingFillBand(canvas))
+        if (child != mContent) return super.drawChild(canvas, child, drawingTime);
+        boolean band = drawPaddingFillBand(canvas);
+        if (!band && !clipsTerminalToShape())
             return super.drawChild(canvas, child, drawingTime);
         int save = canvas.save();
         canvas.clipPath(getBandClipPath());
@@ -411,6 +418,12 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         } finally {
             canvas.restoreToCount(save);
         }
+    }
+
+    /** Whether the terminal child owes the rim-inner arc a clip on this draw (see {@link #drawChild}). */
+    private boolean clipsTerminalToShape() {
+        return mContent instanceof TerminalView
+            && PaneShape.radiusForBounds(mRequestedRadiusPx, getWidth(), getHeight()) > 0f;
     }
 
     /** Where the terminal child's first row of cells starts below its own top edge, if it is one. */

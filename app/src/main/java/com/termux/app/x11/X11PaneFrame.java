@@ -1372,8 +1372,9 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
         }
         // The frame must not clip to its shape here: the mask's arcs lie exactly outside the
         // rounded outline, so a clipping frame cut away the very paint that rounds the surface,
-        // which no clip reaches. The slab is square for the same reason and the mask rounds it,
-        // and the rim draws the rounded edge whichever way the frame is set.
+        // which no clip reaches. The mask rounds the display surface (the slab now clips to
+        // its own rounded rect besides, which changes nothing the mask paints over), and the
+        // rim draws the rounded edge whichever way the frame is set.
         setPaneShape(radiusPx, false);
         // Nothing keeps X windows out of the arcs: like any rounded desktop, the display clips
         // and a terminal that minds its corners pads its own window (kitty's
