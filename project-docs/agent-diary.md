@@ -43,6 +43,30 @@ commits (noted below when skipped).
   the tablet in split-screen; toggling `hypr_you` live would disturb their
   session). Re-check when the tablet is idle.
 
+## 2026-12-14 (evening) — DEDUPE / STAND-DOWN: parallel corners arc already landed; do not duplicate
+
+- The parallel corners agent (`ses_d8c1b3d29ffeTXDsr9fIddC8fg`) completed the whole arc —
+  grid-square revert `89ea41ca8`, backing-transparent B `754727569`, test pin
+  `d05f8da7e` — installed as `1.3.0+dev.d05f8da` and device-verified (entry below,
+  `0d5daa574`; completion notice `corners-backing-done` already sent and left up).
+  Orchestrator independently re-shot `~/now13-check.png` (19:46, 2-pane tiling):
+  wallpaper vivid through margins and behind text, no grey veil, rim intact.
+- Overlap disclosure: before the stand-down reached this agent, it pushed two commits on
+  top of `0d5daa574` from the reopen premise (`~/now10-check.png` split-screen evidence):
+  `b1117cf7d` (root ground dim cleared in HyprYou via `TerminalSurfacePolicy.wallGround`
+  + tests) and `4e5ef0366` (the REOPENED diary entry below). Per stand-down they are
+  reported, not undone. `b1117cf7d` is NOT installed (no duplicate reinstall); CI
+  `49299663860` failed on Maven 429 before compiling, so its code/tests have never run.
+- OWED DECISION (next agent / orchestrator): keep `b1117cf7d` (re-dispatch CI when Maven
+  recovers; test pins must pass; only then consider installing) or revert it as a
+  duplicate of the landed B semantics. Do not install it over `d05f8da` on the withdrawn
+  premise alone.
+- Tree verified clean and synced at this entry. Secondary items from the original task
+  (Liquid spot-check, focus-chord) remain deferred honestly — see the `0d5daa574`
+  entry below; not covered by either agent.
+
+---
+
 ## 2026-12-14 (evening) — REOPENED: remaining veil was the root ground dim, not only the slab
 
 - User on installed `1.3.0+dev.d05f8da` (19:11): «я все еще хочу прозрачный слой позади
