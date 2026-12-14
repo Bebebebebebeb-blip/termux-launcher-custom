@@ -252,15 +252,20 @@ public class PaneContentFramePaddingTest {
         int firstRowTop = terminal.getTop() + Math.round(terminal.getPaddingRowTop(0));
         // The first cell's own top-left corner: inside the rim-inner arc, so it is the
         // pane's own square corner and keeps the cell's colour — the grid is not cut to
-        // any inner arc.
+        // any inner arc. Asserted a few pixels inside the cell rather than on its exact
+        // corner: in this geometry the corner lands ~29.7px from the arc centre, under
+        // the test rim's stroke (band 26-30px), which as the frame's foreground paints
+        // over the exact corner pixel. The offset points are still outside the old
+        // content arc (radius 21), so a content-arc cut would clear them too.
         assertTrue("the first cell's corner stays square",
-            isCellRed(drawn.getPixel(gridLeft, firstRowTop)));
+            isCellRed(drawn.getPixel(gridLeft + 4, firstRowTop + 4)));
         // The last row's bottom corners against the view's bottom edge, where the grid
-        // runs past the view: square and painted there too, inside the rim arc.
+        // runs past the view: square and painted there too, inside the rim arc (offset
+        // inside the cell for the same rim-stroke reason as above).
         assertTrue("the bottom-left cell stays square",
-            isCellRed(drawn.getPixel(terminal.getLeft(), terminal.getBottom() - 1)));
+            isCellRed(drawn.getPixel(terminal.getLeft() + 4, terminal.getBottom() - 5)));
         assertTrue("the bottom-right cell stays square",
-            isCellRed(drawn.getPixel(terminal.getRight() - 1, terminal.getBottom() - 1)));
+            isCellRed(drawn.getPixel(terminal.getRight() - 5, terminal.getBottom() - 5)));
         // A point on the old content arc's own diagonal, inside the rim arc, keeps the
         // cell's colour.
         int inset = PaneShape.contentInsetPx(RADIUS_PX);
