@@ -224,11 +224,12 @@ public class PaneContentFramePaddingTest {
         rim.setBounds(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
         frame.setForeground(rim);
 
-        // The first thirty rows carry their own background, as a full-screen program's would;
-        // the rows below are default-background, as a shell prompt's are — behind them the
-        // backing must paint nothing either, or the slab would veil the wallpaper under the
-        // text while the margins stayed clear. The grid is larger than the view, so no
-        // centring slack intervenes between the cells and the frame-held margins.
+        // Row 35 alone is default-background, as a shell prompt's rows are — behind it the
+        // backing must paint nothing either, or a slab would veil the wallpaper under the
+        // text while the margins stayed clear. Every other row carries its own background,
+        // as a full-screen program's would, so the corner and middle pins below keep reading
+        // explicit cells. The grid is larger than the view, so no centring slack intervenes
+        // between the cells and the frame-held margins.
         TerminalEmulator emulator = new TerminalEmulator(new TerminalOutput() {
             @Override public void write(byte[] data, int offset, int count) { }
             @Override public void titleChanged(String oldTitle, String newTitle) { }
@@ -240,7 +241,8 @@ public class PaneContentFramePaddingTest {
         StringBuilder red = new StringBuilder();
         for (int row = 0; row < 80; row++) {
             if (row == 0) red.append("\u001b[41m");
-            else if (row == 30) red.append("\u001b[0m");
+            else if (row == 35) red.append("\u001b[0m");
+            else if (row == 36) red.append("\u001b[41m");
             for (int c = 0; c < 80; c++) red.append(' ');
             if (row < 79) red.append("\r\n");
         }
@@ -313,7 +315,7 @@ public class PaneContentFramePaddingTest {
             android.graphics.Color.alpha(drawn.getPixel(FRAME_WIDTH / 2, FRAME_HEIGHT - 7)));
         // Behind a default-background cell nothing paints either: the slab is absent under
         // the text, not only in the margins, so the wallpaper behind shows undimmed through
-        // the pane's whole rect. Row 35 sits past the explicit-background rows.
+        // the pane's whole rect. Row 35 is the feed's one default-background row.
         int defaultRowTop = terminal.getTop() + Math.round(terminal.getPaddingRowTop(35));
         assertEquals("behind a default-background cell is transparent in HyprYou", 0,
             android.graphics.Color.alpha(
