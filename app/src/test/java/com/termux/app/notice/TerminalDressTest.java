@@ -167,6 +167,34 @@ public class TerminalDressTest {
         assertFalse(TerminalDress.stored(activity).materialYou);
     }
 
+    /**
+     * HyprYou is not Material You: the pill wears the glass dress there too, borrowed
+     * from the terminal's fill — so what makes binds read HyprYou under that name is
+     * only the values the mode pinned into the shared sliders, and entering Liquid
+     * Glass (which restores the stock ones) leaves the dress itself untouched.
+     */
+    @Test
+    public void hyprYouAndGlassBothDressThePillAsGlass() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(activity);
+        org.junit.Assume.assumeNotNull(preferences);
+        try {
+            preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
+            TerminalDress hyprYou = TerminalDress.stored(activity);
+            assertFalse(hyprYou.materialYou);
+            assertEquals(TerminalDress.FILL_ALPHA, Color.alpha(hyprYou.fillColor));
+            assertEquals(TerminalDress.STROKE_ALPHA, Color.alpha(hyprYou.strokeColor));
+
+            preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_GLASS);
+            TerminalDress glass = TerminalDress.stored(activity);
+            assertFalse(glass.materialYou);
+            assertEquals(hyprYou.fillColor, glass.fillColor);
+            assertEquals(hyprYou.strokeColor, glass.strokeColor);
+        } finally {
+            preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_GLASS);
+        }
+    }
+
     /** The hairline is the one the hint cards are edged with, not a fresh number. */
     @Test
     public void theHairlineIsTheHintSurfacesOwn() {

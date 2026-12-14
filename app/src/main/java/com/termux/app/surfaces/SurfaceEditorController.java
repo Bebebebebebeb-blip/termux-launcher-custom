@@ -363,6 +363,19 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     private static final long PANEL_MS = 240L;
 
     /**
+     * Stock Liquid Glass entry shape, written by the rendering-mode switch beside the
+     * {@link SurfacePresets#LIQUID} recipe. Corners 0 — square panes, the developer's stock
+     * («панельки не квадратные» was the complaint with HyprYou's 16 left standing) and the
+     * tuned device's pre-shipped pin alike ({@code terminal_corner_radius} 0 in
+     * {@code TermuxAppSharedPreferences.PRE_SHIPPED_DEFAULTS}). The pane gap 1 is that same
+     * tuned pin; HyprYou's entry writes its gaps_out 12 over the shared Margin, and Liquid
+     * entry puts the stock pair back (the shipped side gap through {@link #writeMargin},
+     * this gap over the margin-derived write).
+     */
+    private static final int LIQUID_CORNERS_DP = 0;
+    private static final int LIQUID_PANE_GAP_DP = 1;
+
+    /**
      * The activity resumed with the editor open: the status pane keeps the shape the editor is
      * holding it in (expanded on the Look page) until the editor closes and hands it back.
      */
@@ -2171,11 +2184,14 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
          * The rendering mode switch, above the Look slider. Like Style it writes through live and
          * re-dresses whole, so the frame previews the other paint at once; the entry snapshot
          * carries the mode, so Undo and Discard put it back and it counts as unsaved changes.
-         * Between Liquid Glass and HyprYou the Looks and sliders keep their values either
-         * way, and no other control is disabled. Entering HyprYou is the one switch that
-         * writes more: its mode is a pinned desktop recipe, so it applies whole (the flat
-         * frost, its motion, its vibrancy) with its Corners and Margin, and the sliders stay
-         * live from there exactly as HyprYou's own settings stay adjustable on the desktop.
+         * Either entry writes the entered mode's recipe whole, because the Looks and sliders
+         * are shared: entering HyprYou applies its pinned desktop recipe (the flat frost, its
+         * motion, its vibrancy) with Corners 16 and Margin 12, and entering Liquid Glass
+         * restores the stock Liquid recipe ({@link SurfacePresets#LIQUID}) with square corners
+         * and the stock margin — a switch that wrote nothing would leave every surface wearing
+         * the other mode's values under this mode's name. No other control is disabled, and
+         * the sliders stay live from there in both modes, exactly as HyprYou's own settings
+         * stay adjustable on the desktop.
          */
         @Override public void onRenderingMode(int segment) {
             TermuxAppSharedPreferences prefs = prefs();
@@ -2191,6 +2207,15 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 SurfacePresets.applyLook(prefs, SurfacePresets.HYPR_YOU);
                 writeCorners(HyprYouSurface.CORNERS_DP);
                 writeMargin(HyprYouSurface.MARGIN_DP);
+            } else {
+                // Entering Liquid Glass restores the stock recipe whole, symmetric to
+                // HyprYou above: without it the pinned HyprYou values in the shared
+                // sliders keep dressing every glass surface — flat panes, HyprYou binds,
+                // rounded corners — under the Liquid name.
+                SurfacePresets.applyLook(prefs, SurfacePresets.LIQUID);
+                writeCorners(LIQUID_CORNERS_DP);
+                writeMargin(TERMUX_APP.DEFAULT_SURFACE_BASE_SIDE_GAP);
+                prefs.setTerminalPaneGap(LIQUID_PANE_GAP_DP);
             }
             // The same dress a launch gives, as for Style: nothing decided under the old mode is
             // carried over, and every dock-path rebuild reads the mode fresh from the factory.

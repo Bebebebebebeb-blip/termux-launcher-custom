@@ -95,6 +95,23 @@ public final class SurfacePresets {
         }
     }
 
+    /**
+     * The stock Liquid Glass recipe: the HyprYou frosted recipe carried over as a Look —
+     * blur voted by Glass 55, a face at opacity 32 so the picture stays alive under it,
+     * grain 5 (HyprYou's noise 0.05), the frame saturated to 130 (its vibrancy 0.3,
+     * darkness-eased in the bake), Clear's deepest bend (27/18) bent nearly clear
+     * (clarity 90) with the bold chromatic edge past Glint (dispersion 70), the edge
+     * light a touch over the tuned point (18) and a resting specular glint (35) under
+     * the fixed key light, so the slab reads as wet glass before it ever moves.
+     * Untinted, as Clear. It is in {@link #PRESETS} like every Look, and named here
+     * because entering Liquid Glass mode applies it whole, symmetric to
+     * {@link #HYPR_YOU} — see the rendering-mode switch in the editor.
+     */
+    public static final Preset LIQUID = preset("liquid", R.string.termux_surface_preset_liquid,
+        TERMUX_APP.SURFACE_MATERIAL_GLASS, 50, GlassControls.blurForGlass(55),
+        32, GlassControls.grainForGlass(55), 0, 27, 18, 18, 35, 70, 90,
+        look -> look.put(TERMUX_APP.KEY_SURFACE_GLASS_VIBRANCY, 130));
+
     private static final List<Preset> PRESETS = Collections.unmodifiableList(Arrays.asList(
         // Clear (id minimal): the most transparent glass, wallpaper forward. Glass 20 (blur 7,
         // grain 3), opacity 10 on every surface (the terminal follows Base, no detached
@@ -141,17 +158,8 @@ public final class SurfacePresets {
         preset("solid", R.string.termux_surface_preset_solid,
             TERMUX_APP.SURFACE_MATERIAL_SOLID, 78, 0, 92, 0, 0, 0, 1, 0, 0, 0, 0,
             look -> { }),
-        // Liquid: the HyprYou (hyprland-material-you) frosted recipe carried over — blur voted
-        // by Glass 55, a face at opacity 32 so the picture stays alive under it, grain 5
-        // (HyprYou's noise 0.05), the frame saturated to 130 (its vibrancy 0.3, darkness-eased
-        // in the bake), Clear's deepest bend (27/18) bent nearly clear (clarity 90) with the
-        // bold chromatic edge past Glint (dispersion 70), the edge light a touch over the
-        // tuned point (18) and a resting specular glint (35) under the fixed key light, so
-        // the slab reads as wet glass before it ever moves. Untinted, as Clear.
-        preset("liquid", R.string.termux_surface_preset_liquid,
-            TERMUX_APP.SURFACE_MATERIAL_GLASS, 50, GlassControls.blurForGlass(55),
-            32, GlassControls.grainForGlass(55), 0, 27, 18, 18, 35, 70, 90,
-            look -> look.put(TERMUX_APP.KEY_SURFACE_GLASS_VIBRANCY, 130))
+        // Liquid: {@link #LIQUID}, the stock Liquid Glass recipe.
+        LIQUID
     ));
 
     /**
