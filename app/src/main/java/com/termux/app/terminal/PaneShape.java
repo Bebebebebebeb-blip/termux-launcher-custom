@@ -62,6 +62,16 @@ public final class PaneShape {
         return contentInsetPx(radiusForBounds(requestedRadiusPx, widthPx, heightPx));
     }
 
+    /**
+     * The radius content held {@code insetPx} off every edge turns at, concentric with a pane
+     * wearing {@code radiusPx}: inset plus this radius makes the pane's radius on both axes, so
+     * the content arc shares the outline's centre and runs parallel to it. 0 once the inset
+     * reaches the radius, where no concentric arc is left to turn at.
+     */
+    public static float contentRadiusPx(float radiusPx, int insetPx) {
+        return Math.max(0f, radiusPx - Math.max(0, insetPx));
+    }
+
     // --- rim stroke geometry -------------------------------------------------------------
 
     /**

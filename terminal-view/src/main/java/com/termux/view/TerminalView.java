@@ -811,7 +811,7 @@ public final class TerminalView extends View {
 
     /** Show an emulator without a session behind it, for tests that drive the view's input. */
     @androidx.annotation.VisibleForTesting
-    void setEmulatorForTest(TerminalEmulator emulator) {
+    public void setEmulatorForTest(TerminalEmulator emulator) {
         mEmulator = emulator;
     }
 

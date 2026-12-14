@@ -59,6 +59,15 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
      *  clipping the band to it costs nothing on the frames it does not. */
     private final Path mBandClipPath = new Path();
     private boolean mBandClipPathDirty = true;
+    /** The content arc the terminal grid ends at, rebuilt only when the inputs it derives from
+     *  move — the same discipline as {@link #mBandClipPath}, keyed on its own inputs because the
+     *  child's top margin is one of them and it settles after measure. */
+    private final Path mContentClipPath = new Path();
+    private int mContentClipWidth = -1;
+    private int mContentClipHeight = -1;
+    private float mContentClipRequestedRadiusPx = -1f;
+    private int mContentClipSideInsetPx = -1;
+    private int mContentClipContentTopPx = -1;
 
     /**
      * How far above its laid-out bottom this frame's visible bottom stands, while the wall's
@@ -288,6 +297,69 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
     }
 
     /**
+     * How far off every edge the content is held — the side margin {@link #onMeasure} lays the
+     * terminal out with, shared here so the clip below turns at exactly the inset the layout
+     * used. Along a straight edge the rim's stroke is what holds the text off the border, plus
+     * a hair, so the margin is floored there; the floor only ever bites at a radius too small
+     * for its own arc to clear the stroke.
+     */
+    private int sideInsetPx(float radius) {
+        float edgeFloor = mRimStrokePx > 0f
+            ? mRimStrokePx + EDGE_GAP_DP * getResources().getDisplayMetrics().density : 0f;
+        return Math.max(PaneShape.contentInsetPx(radius), (int) Math.ceil(edgeFloor));
+    }
+
+    /**
+     * The content arc the terminal grid ends at, in this frame's own bounds: the content box
+     * {@link #onMeasure} lays out — held {@code side} off every edge — rounded at
+     * {@link PaneShape#contentRadiusPx}, concentric with the pane's outline ({@code side} plus
+     * that radius makes the pane's radius, on both axes). A corner cell's square corner lands
+     * inside the rim-inner arc but outside this one — the top's above all, where the renderer's
+     * headroom spends part of the clearance and the first cell stands its full inset down —
+     * so ending the grid here is what rounds the inner edge of the frost band around the
+     * terminal instead of leaving the cells' corners square in it.
+     *
+     * <p>The strip of the child above the content box is unioned back in: no cell is ever
+     * drawn there (the first row starts at or below the side inset — margin plus headroom),
+     * but the headroom slack along the straight top edge is, in the edge colours the frame's
+     * band outside the child continues, and cutting it at the content box's top edge would
+     * open a frost line along that edge. The rim-inner clip applied alongside this one still
+     * bounds the strip at the corners, where it meets the arc.
+     *
+     * <p>Where the inset reaches the radius there is no concentric arc left, and the band
+     * clip itself is returned — the rim-inner arc is the only bound such a pane has.
+     */
+    private Path getContentClipPath() {
+        int width = getWidth();
+        int height = getHeight();
+        float radius = PaneShape.radiusForBounds(mRequestedRadiusPx, width, height);
+        int side = sideInsetPx(radius);
+        float contentRadius = PaneShape.contentRadiusPx(radius, side);
+        if (contentRadius <= 0f || width <= side * 2 || height <= side * 2)
+            return getBandClipPath();
+        int contentTop = mContent != null ? mContent.getTop() : side;
+        if (mContentClipWidth == width && mContentClipHeight == height
+            && mContentClipRequestedRadiusPx == mRequestedRadiusPx
+            && mContentClipSideInsetPx == side && mContentClipContentTopPx == contentTop)
+            return mContentClipPath;
+        mContentClipPath.reset();
+        mContentClipPath.setFillType(Path.FillType.WINDING);
+        mContentClipPath.addRoundRect(side, side, width - side, height - side,
+            contentRadius, contentRadius, Path.Direction.CW);
+        if (mContent != null && contentTop < side
+            && mContent.getRight() > mContent.getLeft()) {
+            mContentClipPath.addRect(mContent.getLeft(), contentTop, mContent.getRight(), side,
+                Path.Direction.CW);
+        }
+        mContentClipWidth = width;
+        mContentClipHeight = height;
+        mContentClipRequestedRadiusPx = mRequestedRadiusPx;
+        mContentClipSideInsetPx = side;
+        mContentClipContentTopPx = contentTop;
+        return mContentClipPath;
+    }
+
+    /**
      * Paint the arc's own clearance — the margin {@link #onMeasure} held the terminal off the edge
      * by — with the same edge colours the terminal itself extends into its in-view slack. Drawn
      * just before the terminal child, so it lands over the glass backdrop and under the grid.
@@ -295,7 +367,7 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
      * <p>A plain shell leaves every edge colour transparent (its default background is never
      * painted), so this draws nothing and the glass or wallpaper behind the pane keeps showing.
      *
-     * @return whether a band was painted; {@link #drawChild} clips the grid to the same arc
+     * @return whether a band was painted; {@link #drawChild} clips the grid to the same arcs
      *     whether or not one was
      */
     private boolean drawPaddingFillBand(Canvas canvas) {
@@ -402,8 +474,15 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
      * And with no band painted — padding fill off, or a plain shell's transparent edges — the
      * terminal's own square background corners (its top margin is the short one) reached past
      * the rim arc unclipped, which is the same square-corner defect in the layer above the
-     * backdrop. A non-terminal content (a wall page's grid, the X display surface) is left to
-     * its host's own clip, exactly as before.
+     * backdrop.
+     *
+     * <p>Inside that outer bound the grid ends at the content arc
+     * ({@link #getContentClipPath}) as well: a corner cell sits the clearance in from the
+     * frame's edges, inside the rim-inner arc but outside the concentric arc through the
+     * content box's own corner, so the rim clip alone left every cell corner square in the
+     * frost band around the terminal — the inner edge of that band following the cells'
+     * corners, not the pane's arc. A non-terminal content (a wall page's grid, the X display
+     * surface) is left to its host's own clip, exactly as before.
      */
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
@@ -412,7 +491,10 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         if (!band && !clipsTerminalToShape())
             return super.drawChild(canvas, child, drawingTime);
         int save = canvas.save();
-        canvas.clipPath(getBandClipPath());
+        Path bandClip = getBandClipPath();
+        canvas.clipPath(bandClip);
+        Path contentClip = getContentClipPath();
+        if (contentClip != bandClip) canvas.clipPath(contentClip);
         try {
             return super.drawChild(canvas, child, drawingTime);
         } finally {
@@ -457,9 +539,7 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
             int width = MeasureSpec.getSize(widthMeasureSpec);
             int height = MeasureSpec.getSize(heightMeasureSpec);
             float radius = PaneShape.radiusForBounds(mRequestedRadiusPx, width, height);
-            float edgeFloor = mRimStrokePx > 0f
-                ? mRimStrokePx + EDGE_GAP_DP * getResources().getDisplayMetrics().density : 0f;
-            int side = Math.max(PaneShape.contentInsetPx(radius), (int) Math.ceil(edgeFloor));
+            int side = sideInsetPx(radius);
             int top = PaneShape.topInsetPx(side, contentHeadroomPx());
             MarginLayoutParams params = (MarginLayoutParams) mContent.getLayoutParams();
             if (params.leftMargin != side || params.topMargin != top
