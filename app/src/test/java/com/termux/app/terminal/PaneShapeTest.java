@@ -79,21 +79,6 @@ public class PaneShapeTest {
     }
 
     @Test
-    public void contentArcIsConcentricWithTheOutline() {
-        // Content held the arc's clearance in turns at the radius less that clearance: inset
-        // plus content radius makes the pane's radius, so both arcs share a centre and the
-        // frost band between them keeps one width around the corner.
-        for (float radius = 1f; radius <= 200f; radius += 0.5f) {
-            int inset = PaneShape.contentInsetPx(radius);
-            assertEquals(radius, inset + PaneShape.contentRadiusPx(radius, inset), EPS);
-        }
-        // An inset that reaches the radius leaves no arc to turn at, never a negative one.
-        assertEquals(0f, PaneShape.contentRadiusPx(30f, 30), EPS);
-        assertEquals(0f, PaneShape.contentRadiusPx(30f, 41), EPS);
-        assertEquals(30f, PaneShape.contentRadiusPx(30f, -3), EPS);
-    }
-
-    @Test
     public void topClearanceSpendsTheHeadroomTheGridAlreadyLeaves() {
         // The 24dp default at 2.625 density: the sides owe 19px, and with the first row of cells
         // starting 7px down its own view the top owes 12px — the first cell then sits the same

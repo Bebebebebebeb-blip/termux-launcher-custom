@@ -85,15 +85,17 @@ public class PaneContentFramePaddingTest {
     }
 
     /**
-     * The terminal is held to the rim-inner arc even when no padding-fill band is painted
-     * (padding fill off, or a plain shell's transparent edges): its own square background
-     * corners — the top one above all, where the margin is the short one — used to reach
-     * past the rim arc unclipped, the same square corner one layer above the backdrop.
-     * Native graphics: the assertions are on drawn pixels.
+     * The terminal view is held inside the rim-inner arc even when no padding-fill band is
+     * painted (padding fill off, or a plain shell's transparent edges): the view's own square
+     * background corners — the top ones above all, where the margin is the short one — reach
+     * past that arc, and painting them there put a square tip in the corner triangle outside
+     * the rim, one layer above the backdrop. Inside the arc the view's corners are its own:
+     * the bottom ones lie inside the rim-inner arc and stay square and painted. Native
+     * graphics: the assertions are on drawn pixels.
      */
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    public void theTerminalIsClippedToTheArcEvenWithNoBandPainted() {
+    public void theTerminalViewStaysInsideTheRimArcEvenWithNoBandPainted() {
         Context context = RuntimeEnvironment.getApplication();
         TerminalView terminal = new TerminalView(context, null);
         terminal.setTextSize(30);
@@ -119,18 +121,16 @@ public class PaneContentFramePaddingTest {
         assertEquals("the terminal's top-right corner is cut at the arc", 0,
             android.graphics.Color.alpha(
                 drawn.getPixel(terminal.getRight() - 1, terminal.getTop())));
-        // The bottom corners are cut too: (9, 890) is ~29px from the pane's arc centre
-        // (30, 870), inside the 30px rim radius but outside the concentric content arc
-        // (radius 30 - 9 = 21 about the same centre) that the grid now ends at — the
-        // layout's clearance puts the corner cell on the outline's arc, not inside the
-        // content arc, and leaving it standing was the square inner edge the frost band
-        // around the terminal wore in tiling.
-        assertEquals("the terminal's bottom-left corner is cut at the content arc", 0,
-            android.graphics.Color.alpha(
-                drawn.getPixel(terminal.getLeft(), terminal.getBottom() - 1)));
-        assertEquals("the terminal's bottom-right corner is cut at the content arc", 0,
-            android.graphics.Color.alpha(
-                drawn.getPixel(terminal.getRight() - 1, terminal.getBottom() - 1)));
+        // The bottom corners lie inside the rim arc ((9, 890) is ~29px from the pane's arc
+        // centre (30, 870), inside the 30px radius), so the view's own square corners stay
+        // painted there: the rim arc is the outer bound, not a shape the pane is cut to
+        // inside it.
+        assertEquals("the terminal's bottom-left corner stays square inside the rim arc",
+            0xFFFF0000,
+            drawn.getPixel(terminal.getLeft(), terminal.getBottom() - 1));
+        assertEquals("the terminal's bottom-right corner stays square inside the rim arc",
+            0xFFFF0000,
+            drawn.getPixel(terminal.getRight() - 1, terminal.getBottom() - 1));
         assertEquals("the terminal's middle is painted", 0xFFFF0000,
             drawn.getPixel(FRAME_WIDTH / 2, FRAME_HEIGHT / 2));
     }
@@ -139,15 +139,16 @@ public class PaneContentFramePaddingTest {
      * The full tiling stack: a glass backdrop dressed through {@link PaneGlass#apply} before
      * layout, then a terminal whose cells carry their own red background. The grid's corner
      * cells sit the arc's clearance in from the frame's edges, which lands them inside the
-     * rim-inner arc but outside the concentric arc through the content box's own corner — so
-     * the rim clip alone left their square corners standing in the frost band around the
-     * terminal, the visible square corners in HyprYou tiling. The cells must end at the
-     * content arc, with the backdrop's green showing in the cut triangles. Native graphics:
-     * the assertions are on drawn pixels.
+     * rim-inner arc — so they are the pane's own square corners, kept square: the pane is
+     * not cut to a second, inner arc. What must never paint is the backing behind the pane
+     * in the corner triangles outside the rim arc: there the stack stays transparent and
+     * the wallpaper behind the pane shows clean. Inside the arc the backing is unchanged —
+     * the backdrop's green fills the margin around the grid. Native graphics: the
+     * assertions are on drawn pixels.
      */
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    public void theGridsCornerCellsEndAtTheContentArcNotTheRimArc() {
+    public void theGridsCornerCellsStaySquareInsideTheRimArc() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         Bitmap poster = Bitmap.createBitmap(FRAME_WIDTH, FRAME_HEIGHT, Bitmap.Config.ARGB_8888);
         Paint green = new Paint();
@@ -217,28 +218,48 @@ public class PaneContentFramePaddingTest {
 
         int gridLeft = terminal.getLeft() + Math.round(terminal.getHorizontalContentOffset());
         int firstRowTop = terminal.getTop() + Math.round(terminal.getPaddingRowTop(0));
-        // The first cell's own top-left corner: inside the rim-inner arc, outside the
-        // concentric content arc. The backdrop shows there, not the cell's red.
-        assertEquals("the first cell's corner ends at the content arc", 0xFF00FF00,
-            drawn.getPixel(gridLeft, firstRowTop));
-        // The last row's bottom-left corner against the view's bottom edge, where the grid
-        // runs past the view: the cell background ends at the content arc there too.
-        assertEquals("the bottom-left cell ends at the content arc", 0xFF00FF00,
-            drawn.getPixel(terminal.getLeft(), terminal.getBottom() - 1));
-        assertEquals("the bottom-right cell ends at the content arc", 0xFF00FF00,
-            drawn.getPixel(terminal.getRight() - 1, terminal.getBottom() - 1));
-        // A point on the content arc's own diagonal, inside it, keeps the cell's colour.
+        // The first cell's own top-left corner: inside the rim-inner arc, so it is the
+        // pane's own square corner and keeps the cell's colour — the grid is not cut to
+        // any inner arc.
+        assertTrue("the first cell's corner stays square",
+            isCellRed(drawn.getPixel(gridLeft, firstRowTop)));
+        // The last row's bottom corners against the view's bottom edge, where the grid
+        // runs past the view: square and painted there too, inside the rim arc.
+        assertTrue("the bottom-left cell stays square",
+            isCellRed(drawn.getPixel(terminal.getLeft(), terminal.getBottom() - 1)));
+        assertTrue("the bottom-right cell stays square",
+            isCellRed(drawn.getPixel(terminal.getRight() - 1, terminal.getBottom() - 1)));
+        // A point on the old content arc's own diagonal, inside the rim arc, keeps the
+        // cell's colour.
         int inset = PaneShape.contentInsetPx(RADIUS_PX);
-        int contentRadius = (int) (RADIUS_PX - inset);
-        int diagonal = (int) (contentRadius / Math.sqrt(2d)) - 2;
+        int innerRadius = (int) (RADIUS_PX - inset);
+        int diagonal = (int) (innerRadius / Math.sqrt(2d)) - 2;
         int insideX = (int) RADIUS_PX - diagonal;
         int insideY = FRAME_HEIGHT - (int) RADIUS_PX + diagonal;
-        assertTrue("a cell inside the content arc keeps its colour",
+        assertTrue("a cell inside the rim arc keeps its colour",
             isCellRed(drawn.getPixel(insideX, insideY)));
         assertTrue("the middle keeps the cell colour",
             isCellRed(drawn.getPixel(FRAME_WIDTH / 2, FRAME_HEIGHT / 2)));
-        assertEquals("the frame's own corner stays cut at the rim arc", 0,
+        // The backing behind the pane paints nothing in the corner triangles outside the
+        // rim arc: backdrop, band and terminal are all transparent there, at every corner
+        // and just outside the arc's diagonal.
+        assertEquals("the frame's top-left tip is transparent outside the rim arc", 0,
             android.graphics.Color.alpha(drawn.getPixel(0, 0)));
+        assertEquals("just outside the top-left arc is transparent", 0,
+            android.graphics.Color.alpha(drawn.getPixel(10, 4)));
+        assertEquals("the frame's top-right tip is transparent outside the rim arc", 0,
+            android.graphics.Color.alpha(drawn.getPixel(FRAME_WIDTH - 1, 0)));
+        assertEquals("the frame's bottom-left tip is transparent outside the rim arc", 0,
+            android.graphics.Color.alpha(drawn.getPixel(0, FRAME_HEIGHT - 1)));
+        assertEquals("the frame's bottom-right tip is transparent outside the rim arc", 0,
+            android.graphics.Color.alpha(
+                drawn.getPixel(FRAME_WIDTH - 1, FRAME_HEIGHT - 1)));
+        // Inside the arc the backing fill is unchanged: the backdrop's green fills the
+        // margin along the straight top and left edges, outside the grid.
+        assertEquals("the backdrop still fills the top margin inside the arc", 0xFF00FF00,
+            drawn.getPixel(FRAME_WIDTH / 2, 2));
+        assertEquals("the backdrop still fills the side margin inside the arc", 0xFF00FF00,
+            drawn.getPixel(2, FRAME_HEIGHT / 2));
     }
 
     private static boolean isCellRed(int pixel) {
