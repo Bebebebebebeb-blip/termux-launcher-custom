@@ -1472,9 +1472,11 @@ public class TerminalPaneControllerTest {
         assertEquals(4, restored.floating.size());
         assertEquals(fixture.sessions.get(2), restored.active.session);
 
-        // The restoring controller is in tiled mode, so showing the window converts it back and
-        // the snapshot tree — weights and all — comes back around the same shells.
+        // The window is shown exactly as it was left — free — and only a toggle converts it
+        // back, bringing the snapshot tree — weights and all — around the same shells.
         restoredController.showWindow(restored);
+        assertTrue(restoredController.isWindowFree(restored));
+        assertFalse(restoredController.toggleFreeWindows());
         assertFalse(restoredController.isWindowFree(restored));
         assertTrue(restored.floating.isEmpty());
         assertEquals(fixture.sessions, sessionsInTree(restored.root));
