@@ -1,29 +1,21 @@
 package com.termux.app.terminal;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 /**
- * The free-window mode's pure rules: how the persisted mode reads back, what a window must do to
- * match it, and where a freshly freed pane lands.
+ * Free windows' pure rules: what a window must do to reach the arrangement it is toggled to, and
+ * where a freshly freed pane lands.
  *
- * <p>Two arrangements share one set of panes. In <b>tiled</b> mode the panes live in the window's
- * split tree, exactly as they always have. In <b>free</b> mode every pane is a floating window of
+ * <p>Two arrangements share one set of panes. In <b>tiled</b> the panes live in the window's
+ * split tree, exactly as they always have. In <b>free</b> every pane is a floating window of
  * the kind {@code pane.toggle_float} already creates — dragged by its handle, resized at its
  * corner, clamped on screen by {@code TerminalPaneController.clampFloatFractions} — and the split
  * tree is kept aside as a snapshot so returning to tiled restores the geometry the user had, rather
- * than recomputing a fresh one. Nothing here knows about leaves, views or sessions; the controller
- * applies the answers.
- *
- * <p>Fail-safe first: anything unrecognised in the stored mode reads back as tiled, so a corrupt or
- * hand-edited preference can never strand the home screen in a mode its panes cannot render.
+ * than recomputing a fresh one. The arrangement is per window and never persisted as a mode:
+ * a window is free exactly while it carries its snapshot, and shows again as it was left.
+ * Nothing here knows about leaves, views or sessions; the controller applies the answers.
  */
 public final class FreeWindowPolicy {
-
-    /** Stored value for the shipped arrangement: panes in a split tree. */
-    public static final String STORED_TILED = "tiled";
-    /** Stored value for free windows: every pane a movable, resizable floating window. */
-    public static final String STORED_FREE = "free";
 
     /** Which arrangement the panes of a window are in. */
     public enum Mode {
@@ -43,30 +35,18 @@ public final class FreeWindowPolicy {
 
     private FreeWindowPolicy() {}
 
-    /** The mode a stored preference names; null or anything unknown is tiled, today's behaviour. */
-    @NonNull
-    public static Mode modeFromStored(@Nullable String stored) {
-        return STORED_FREE.equals(stored) ? Mode.FREE : Mode.TILED;
-    }
-
-    /** The stored spelling of {@code mode}, for the preference the next start reads back. */
-    @NonNull
-    public static String storedFor(@NonNull Mode mode) {
-        return mode == Mode.FREE ? STORED_FREE : STORED_TILED;
-    }
-
-    /** The other arrangement: the one a mode-switch keypress asks for. */
+    /** The other arrangement: the one a toggle on the window on screen asks for. */
     @NonNull
     public static Mode opposite(@NonNull Mode mode) {
         return mode == Mode.FREE ? Mode.TILED : Mode.FREE;
     }
 
     /**
-     * What one window must do to match {@code mode}. A window is free exactly while it carries the
+     * What one window must do to reach {@code mode}. A window is free exactly while it carries the
      * snapshot its tiled tree was kept as, so the same question answers the same way however the
-     * window got there — toggled directly, or shown later while the mode had already changed. An
-     * empty window is never converted: there is nothing to free, and converting it would only
-     * manufacture the one arrangement (no panes at all) nothing downstream expects.
+     * window got there. An empty window is never converted: there is nothing to free, and
+     * converting it would only manufacture the one arrangement (no panes at all) nothing
+     * downstream expects.
      */
     @NonNull
     public static Reconcile reconcile(@NonNull Mode mode, boolean windowFree, int leafCount) {

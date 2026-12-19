@@ -1381,16 +1381,6 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_FOCUSED_PANE_GROWS = "pane_focus_grows";
         public static final boolean DEFAULT_FOCUSED_PANE_GROWS = false;
 
-        /**
-         * How a window's panes are arranged: {@link #PANE_WINDOW_MODE_TILED} (in a split tree, the
-         * shipped arrangement) or {@link #PANE_WINDOW_MODE_FREE} (each pane a movable window).
-         * Anything else reads back as tiled.
-         */
-        public static final String KEY_PANE_WINDOW_MODE = "pane_window_mode";
-        public static final String PANE_WINDOW_MODE_TILED = "tiled";
-        public static final String PANE_WINDOW_MODE_FREE = "free";
-        public static final String DEFAULT_PANE_WINDOW_MODE = PANE_WINDOW_MODE_TILED;
-
         /** Whether the local API (`launcherctl pane`, /v1/panes) may open and drive panes. */
         public static final String KEY_AGENT_PANES_ENABLED = "pane_agent_api";
         public static final boolean DEFAULT_AGENT_PANES_ENABLED = true;

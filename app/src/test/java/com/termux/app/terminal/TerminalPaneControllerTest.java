@@ -1336,7 +1336,6 @@ public class TerminalPaneControllerTest {
         controller.showWindow(window);
 
         assertTrue(controller.toggleFreeWindows());
-        assertTrue(controller.isFreeWindowsEnabled());
         assertTrue(controller.isWindowFree(window));
         assertNull(window.root);
         assertEquals(Collections.singletonList(only), sessionsInLeaves(window.floating));
@@ -1486,20 +1485,57 @@ public class TerminalPaneControllerTest {
     }
 
     @Test
-    public void freeWindows_windowShownAfterTheModeChangedConvertsLazily() {
+    public void freeWindows_togglingOneWindowNeverConvertsAnother() {
+        // Free arrangement is this window's own state, not a mode other windows catch on
+        // show: toggling the window on screen frees it alone, and every other window is
+        // shown exactly as it was left.
         FrameLayout host = new FrameLayout(RuntimeEnvironment.getApplication());
         TerminalPaneController controller = newSplittingController(host);
         layoutHost(host, 600, 1000);
-        controller.setFreeWindowsEnabled(true);
+        PaneFixture fixture = fourPaneFixture(controller);
+        TerminalPaneController.Window window = fixture.window;
+        TerminalPaneController.Window other = controller.newWindow(terminal());
+        assertTrue(other.root instanceof TerminalPaneController.Leaf);
 
-        TerminalSession only = terminal();
-        TerminalPaneController.Window window = controller.newWindow(only);
-        assertTrue(window.root instanceof TerminalPaneController.Leaf);
+        assertTrue(controller.toggleFreeWindows());
+        assertTrue(controller.isWindowFree(window));
+
+        controller.showWindow(other);
+        assertFalse("shown afterwards, the other window stayed tiled",
+            controller.isWindowFree(other));
+        assertTrue(other.root instanceof TerminalPaneController.Leaf);
 
         controller.showWindow(window);
-        assertTrue(controller.isWindowFree(window));
-        assertNull(window.root);
-        assertEquals(Collections.singletonList(only), sessionsInLeaves(window.floating));
+        assertTrue("the free window is still free when returned to",
+            controller.isWindowFree(window));
+        assertFalse(controller.toggleFreeWindows());
+        controller.showWindow(other);
+        assertFalse(controller.isWindowFree(other));
+    }
+
+    @Test
+    public void floatToggle_freesOnlyTheFocusedPaneAndLeavesSiblingsTiled() {
+        // The per-pane path (Ctrl+Alt+F / Ctrl+Alt+Shift+F): the focused pane floats, its
+        // siblings keep the tiled tree, the window is not a free window, and running it
+        // again docks the pane back among them.
+        FrameLayout host = new FrameLayout(RuntimeEnvironment.getApplication());
+        TerminalPaneController controller = newSplittingController(host);
+        layoutHost(host, 600, 1000);
+        PaneFixture fixture = fourPaneFixture(controller);
+        TerminalPaneController.Window window = fixture.window;
+        TerminalSession focused = controller.getActiveSession();
+
+        assertEquals(TerminalPaneController.FLOAT_TOGGLE_FLOATED,
+            controller.toggleFloatActivePane());
+        assertFalse("one floating pane is not a free window", controller.isWindowFree(window));
+        assertTrue(window.root instanceof TerminalPaneController.Split);
+        assertEquals(Collections.singletonList(focused), sessionsInLeaves(window.floating));
+        assertEquals(4, controller.shellsOf(window).size());
+
+        assertEquals(TerminalPaneController.FLOAT_TOGGLE_DOCKED,
+            controller.toggleFloatActivePane());
+        assertTrue(window.floating.isEmpty());
+        assertEquals(4, controller.shellsOf(window).size());
     }
 
     @Test
@@ -2246,7 +2282,7 @@ public class TerminalPaneControllerTest {
     public void paneDimReachesAFreeWindowsSlab() {
         PaneFixture fixture = fourPaneFixture();
         fixture.controller.setSurfaceStyle(new FakePaneSurfaceStyle(12f, 88));
-        fixture.controller.setFreeWindowsEnabled(true);
+        assertTrue(fixture.controller.toggleFreeWindows());
         assertTrue(fixture.controller.isActiveWindowFree());
 
         Map<TerminalSession, PaneContentFrame> frames =
@@ -2274,7 +2310,7 @@ public class TerminalPaneControllerTest {
     public void thePinnedDesktopPassthroughReachesAFreeWindowsSlab() {
         PaneFixture fixture = fourPaneFixture();
         fixture.controller.setSurfaceStyle(new FakePaneSurfaceStyle(12f, 88));
-        fixture.controller.setFreeWindowsEnabled(true);
+        assertTrue(fixture.controller.toggleFreeWindows());
         assertTrue(fixture.controller.isActiveWindowFree());
 
         Map<TerminalSession, PaneContentFrame> frames =

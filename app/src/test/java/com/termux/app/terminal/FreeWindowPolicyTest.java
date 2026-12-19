@@ -3,42 +3,14 @@ package com.termux.app.terminal;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
-
 import org.junit.Test;
 
 /**
- * The free-window mode's pure rules: the stored mode always reads back as a mode the launcher can
- * render, a window is only ever asked to change arrangement when it has panes to arrange, and a
- * freshly freed pane always lands wholly inside the host it will be clamped against.
+ * Free windows' pure rules: a window is only ever asked to change arrangement when it has panes
+ * to arrange, the toggle always asks for the opposite arrangement, and a freshly freed pane
+ * always lands wholly inside the host it will be clamped against.
  */
 public class FreeWindowPolicyTest {
-
-    @Test
-    public void storedModeRoundTripsAndUnknownValuesFallBackToTiled() {
-        assertEquals(FreeWindowPolicy.Mode.TILED,
-            FreeWindowPolicy.modeFromStored(FreeWindowPolicy.storedFor(FreeWindowPolicy.Mode.TILED)));
-        assertEquals(FreeWindowPolicy.Mode.FREE,
-            FreeWindowPolicy.modeFromStored(FreeWindowPolicy.storedFor(FreeWindowPolicy.Mode.FREE)));
-        // The shipped mode, an absent preference, and anything hand-edited all mean tiled: the
-        // arrangement every existing install already runs on, so a bad value can never strand a
-        // pane in a mode nothing renders.
-        assertEquals(FreeWindowPolicy.Mode.TILED, FreeWindowPolicy.modeFromStored(null));
-        assertEquals(FreeWindowPolicy.Mode.TILED, FreeWindowPolicy.modeFromStored(""));
-        assertEquals(FreeWindowPolicy.Mode.TILED, FreeWindowPolicy.modeFromStored("floaty"));
-        assertEquals(FreeWindowPolicy.Mode.TILED,
-            FreeWindowPolicy.modeFromStored(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_PANE_WINDOW_MODE));
-    }
-
-    @Test
-    public void storedSpellingsMatchThePreferenceConstants() {
-        // The preference is written through TermuxPreferenceConstants and read through this policy;
-        // the two spellings drifting apart would silently pin every install to tiled.
-        assertEquals(TermuxPreferenceConstants.TERMUX_APP.PANE_WINDOW_MODE_TILED,
-            FreeWindowPolicy.storedFor(FreeWindowPolicy.Mode.TILED));
-        assertEquals(TermuxPreferenceConstants.TERMUX_APP.PANE_WINDOW_MODE_FREE,
-            FreeWindowPolicy.storedFor(FreeWindowPolicy.Mode.FREE));
-    }
 
     @Test
     public void oppositeSwapsTheTwoArrangements() {

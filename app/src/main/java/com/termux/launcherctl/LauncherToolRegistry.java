@@ -745,8 +745,10 @@ public final class LauncherToolRegistry {
             CATEGORY_PANE, R.string.tool_pane_toggle_float, R.string.tool_desc_pane_toggle_float,
             Collections.singletonList(Binding.of("ctrl+alt+f", BindingCondition.SPLITS_ON)),
             REQUIRES_SPLITS);
+        // Ctrl+Alt+Shift+F switches the current window between free windows and tiling — and
+        // only that window; other windows keep the arrangement they were left in.
         addUi(map, TOOL_PANE_TOGGLE_FREE_WINDOWS,
-            "Switch every pane of the window between free windows you can move and resize, and the tiled layout.",
+            "Switch every pane of the current window between free windows you can move and resize, and the tiled layout. Other windows keep their arrangement.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_PANE, R.string.tool_pane_toggle_free_windows,

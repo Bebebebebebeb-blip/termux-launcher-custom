@@ -3018,7 +3018,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // ground above exactly as they always had it.
             mWallGroundColor = com.termux.app.terminal.TerminalSurfacePolicy.wallGround(glassPane,
                 terminalSurfaceColor, wallpaperDim,
-                (mPaneController != null && mPaneController.isFreeWindowsEnabled())
+                (mPaneController != null && mPaneController.isActiveWindowFree())
                     || HyprYouSurface.isHyprYou(mPreferences));
             mWallGroundPainted = true;
             applyUnifiedBackgroundDim(mWallGroundColor);
@@ -3429,13 +3429,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether free windows own the arrangement now. Mode-level, like the wall ground it
-     * pairs with ({@link TerminalSurfacePolicy#wallGround}): the free-windows toggle flips
-     * the mode and repaints ground, backdrop and this gate in the same pass, and flipping
-     * back restores all three together.
+     * Whether the window on screen is arranged as free windows. Window-level, like the wall
+     * ground it pairs with ({@link TerminalSurfacePolicy#wallGround}): the free-windows toggle
+     * converts this window and repaints ground, backdrop and this gate in the same pass, and
+     * flipping back — or switching to a tiled window — restores all three together.
      */
     private boolean isFreeWindowsMode() {
-        return mPaneController != null && mPaneController.isFreeWindowsEnabled();
+        return mPaneController != null && mPaneController.isActiveWindowFree();
     }
 
     /**
@@ -4128,7 +4128,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Before the first surface pass the ground is still the tiled one; in free-window mode
         // the desktop carries no dim, and in HyprYou the panes carry none either, so the
         // unpainted answer is transparent in both.
-        if (((mPaneController != null && mPaneController.isFreeWindowsEnabled())
+        if (((mPaneController != null && mPaneController.isActiveWindowFree())
                 || HyprYouSurface.isHyprYou(mPreferences))
                 && shouldUseWallpaperPassthroughMode()) {
             return Color.TRANSPARENT;
@@ -20492,9 +20492,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Stand the real Home desktop behind the free windows, or take it away. Keyed on the
      * window on screen being a free window — never on a pane merely floating in a tiled
-     * one — and called from every pane render and from the free-mode switch itself, which
-     * together cover the toggle, a window converting lazily as it is shown, a window
-     * switching, and the persisted mode adopted at start-up. The wall's record stays on
+     * one — and called from every pane render and from the free-windows switch itself, which
+     * together cover the toggle on this window and a window switching (a restored free
+     * window arrives through the same render). The wall's record stays on
      * the Terminal page throughout, so the terminal's keyboard, dock and focus geometry
      * are exactly as they were; only what shows in the gaps between the panes changes, and
      * what shows through a pane's own slab at a Pane dim of 0 (see the push below). Without a
@@ -24651,7 +24651,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneController.setDefaultLayoutPolicy(getPreferences().isDwindleDefaultLayoutEnabled()
             ? com.termux.app.terminal.TerminalPaneController.LAYOUT_DWINDLE : null);
         mPaneController.setFocusGrowEnabled(getPreferences().isFocusedPaneGrowsEnabled());
-        mPaneController.setFreeWindowsEnabled(getPreferences().isFreeWindowModeEnabled());
     }
 
     /** Split the focused pane along its longer side (Ctrl+Alt+Enter): a new terminal, no axis asked. */
@@ -25138,13 +25137,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void onFreeWindowsChanged(boolean enabled) {
-            // The switch with no window on screen renders nothing, so the desktop follows
-            // the mode here as well as on the render the toggle itself drives.
+            // The desktop follows the arrangement here as well as on the render the toggle
+            // itself drives. Nothing is persisted: free is this window's own state, carried
+            // across a restart by its saved snapshot, never a mode other windows inherit.
             syncFreeDesktopBehindWindows();
-            if (getPreferences() == null) return;
-            getPreferences().setPaneWindowMode(enabled
-                ? TermuxPreferenceConstants.TERMUX_APP.PANE_WINDOW_MODE_FREE
-                : TermuxPreferenceConstants.TERMUX_APP.PANE_WINDOW_MODE_TILED);
             // The desktop ground follows the mode: undimmed between free windows, the tiled
             // ground back the moment the panes dock. Neither the render the toggle already
             // asked for nor a later chrome pass is guaranteed to re-ask, so repaint it here.

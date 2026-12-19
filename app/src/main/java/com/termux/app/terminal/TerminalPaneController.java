@@ -212,7 +212,7 @@ public class TerminalPaneController {
         default void openSettings() {}
         /** The corner tab turned automatic tiling (and focus growth with it) on or off; the host keeps both settings. */
         default void onAutoTilingChanged(boolean enabled) {}
-        /** The free-windows mode switched; the host persists it and says so. */
+        /** The window on screen switched between tiled and free windows; the host says so. */
         default void onFreeWindowsChanged(boolean enabled) {}
         /** Whether the terminal place is in minimal mode, which the corner tab's glyph shows. */
         default boolean isMinimalMode() { return false; }
@@ -759,22 +759,16 @@ public class TerminalPaneController {
         return mFocusGrowEnabled;
     }
 
-    // --- Free-window mode ---
+    // --- Free windows, per window ---
     //
-    // The mode is global and persisted by the host; each window converts lazily, when it is
-    // toggled while on screen or next shown. A window is free exactly while it carries the
-    // snapshot of its tiled tree (Window.freeSnapshot), which is also the state reconcile()
-    // reads, so a window can never be half-converted. Entering free mode floats every tiled pane
-    // through the same machinery pane.toggle_float uses; leaving it rebuilds the snapshot's tree
-    // around whichever panes survived and docks the rest. No session is ever created or killed by
-    // a conversion: only the arrangement changes.
-
-    /** Whether panes open and arrange as free windows rather than tiles. Off is today's behaviour. */
-    private boolean mFreeWindowsEnabled;
-
-    public boolean isFreeWindowsEnabled() {
-        return mFreeWindowsEnabled;
-    }
+    // Free arrangement is a per-window state, never an app-wide mode: a window is free exactly
+    // while it carries the snapshot of its tiled tree (Window.freeSnapshot), which is also the
+    // state reconcile() reads, so a window can never be half-converted. Toggling floats every
+    // tiled pane of the window on screen — and only that window: no other window converts, on
+    // show or ever, until it is itself toggled while on screen. Entering free mode floats every
+    // tiled pane through the same machinery pane.toggle_float uses; leaving it rebuilds the
+    // snapshot's tree around whichever panes survived and docks the rest. No session is ever
+    // created or killed by a conversion: only the arrangement changes.
 
     /** Whether {@code window} is currently arranged as free windows (its tiled tree is set aside). */
     public boolean isWindowFree(@Nullable Window window) {
@@ -792,43 +786,34 @@ public class TerminalPaneController {
     }
 
     /**
-     * Adopt the persisted mode, e.g. at start-up. Converts the window on screen now and leaves
-     * the rest to {@link #showWindow}; fires no {@link Host#onFreeWindowsChanged}, because the
-     * host is the one calling this with the value it already persisted.
-     */
-    public void setFreeWindowsEnabled(boolean enabled) {
-        mFreeWindowsEnabled = enabled;
-        if (mActiveWindow != null && reconcileWindowMode(mActiveWindow)) {
-            render();
-            mHost.onTreesChanged();
-        }
-    }
-
-    /**
-     * Switch between tiled and free arrangement for the window on screen (and, by lazily
-     * converting on show, for every window after it). The host persists the new mode through
-     * {@link Host#onFreeWindowsChanged}; that callback also fires with no window on screen, where
-     * the switch simply applies to the next window shown. Returns the mode now in effect.
+     * Switch the window on screen between its tiled tree and free windows. Only that window
+     * converts: every other window keeps the arrangement it was left in, however often it is
+     * shown afterwards. The host hears about the switch through
+     * {@link Host#onFreeWindowsChanged} (notice and desktop ground; nothing is persisted —
+     * a free window survives a restart through its saved snapshot). Returns whether the window
+     * on screen is arranged as free windows afterwards.
      */
     public boolean toggleFreeWindows() {
-        boolean enable = !mFreeWindowsEnabled;
-        mFreeWindowsEnabled = enable;
-        boolean changed = mActiveWindow != null && reconcileWindowMode(mActiveWindow);
-        if (changed) render();
-        mHost.onFreeWindowsChanged(enable);
-        if (changed) mHost.onTreesChanged();
-        return enable;
+        Window window = mActiveWindow;
+        if (window == null) return false;
+        FreeWindowPolicy.Mode target = FreeWindowPolicy.opposite(
+            isWindowFree(window) ? FreeWindowPolicy.Mode.FREE : FreeWindowPolicy.Mode.TILED);
+        boolean changed = reconcileWindowMode(window, target);
+        if (changed) {
+            render();
+            mHost.onFreeWindowsChanged(isWindowFree(window));
+            mHost.onTreesChanged();
+        }
+        return isWindowFree(window);
     }
 
     /**
-     * Bring {@code window} in line with the current mode. Returns whether its arrangement changed,
-     * so the caller knows whether a render is owed. Only ever called on the window being shown or
-     * toggled; other windows convert when they are next shown.
+     * Bring {@code window} to {@code target}. Returns whether its arrangement changed, so the
+     * caller knows whether a render is owed. Only ever called on the window being toggled;
+     * windows are shown exactly as they were left.
      */
-    private boolean reconcileWindowMode(@NonNull Window window) {
-        FreeWindowPolicy.Mode mode = mFreeWindowsEnabled
-            ? FreeWindowPolicy.Mode.FREE : FreeWindowPolicy.Mode.TILED;
-        switch (FreeWindowPolicy.reconcile(mode, isWindowFree(window), allLeavesOf(window).size())) {
+    private boolean reconcileWindowMode(@NonNull Window window, @NonNull FreeWindowPolicy.Mode target) {
+        switch (FreeWindowPolicy.reconcile(target, isWindowFree(window), allLeavesOf(window).size())) {
             case ENTER_FREE:
                 enterFreeWindow(window);
                 return true;
@@ -1426,10 +1411,9 @@ public class TerminalPaneController {
             mSuppressNextCursorFlight = true;
         }
         boolean switched = mActiveWindow != w;
+        // A window is shown exactly as it was left — tiled or free — and converts only when
+        // toggled while on screen; the stack/maximized logic below reads its tree as it stands.
         mActiveWindow = w;
-        // A window converts lazily: whatever the mode was when it was last left, it is brought in
-        // line now, before the stack/maximized logic below reads its layout policy or tree.
-        reconcileWindowMode(w);
         if (LAYOUT_STACK.equals(w.layoutPolicy) && w.active != null) {
             // Stack lives in the foreground-presentation field, not the tree, so re-entering a
             // stacked window must re-establish it or the policy silently shows every pane.

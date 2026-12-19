@@ -860,18 +860,21 @@ public class TerminalActionDispatcherTest {
         };
         attachedHost = host;
         dispatcher.attach(host);
+        // The toggle converts the window on screen — and only that window.
+        controller.showWindow(controller.newWindow(
+            new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null)));
 
         JSONObject on = dispatcher.execute("pane.toggle_free_windows", new JSONObject());
         assertTrue(on.getBoolean("ok"));
         assertTrue(on.getBoolean("free"));
         assertEquals("free", on.getString("mode"));
-        assertTrue(controller.isFreeWindowsEnabled());
+        assertTrue(controller.isActiveWindowFree());
 
         JSONObject off = dispatcher.execute("pane.toggle_free_windows", new JSONObject());
         assertTrue(off.getBoolean("ok"));
         assertFalse(off.getBoolean("free"));
         assertEquals("tiled", off.getString("mode"));
-        assertFalse(controller.isFreeWindowsEnabled());
+        assertFalse(controller.isActiveWindowFree());
     }
 
     // --- Windows ---

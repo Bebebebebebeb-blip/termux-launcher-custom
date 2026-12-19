@@ -132,9 +132,10 @@ Inside the pane, touch works as usual: a hold-and-drag still goes to the running
 
 ## Free windows
 
-**Free windows** in the palette turns every pane in the window into a movable, resizable
-window (move it by its top-left corner, resize it from its bottom-right). Turn it off and the
-panes go back to the tiles they were, just as you left them.
+**Free windows** (`Ctrl+Alt+Shift+F`, also in the palette) turns every pane in the current
+window into a movable, resizable window (move it by its top-left corner, resize it from its
+bottom-right). Other windows are not touched. Turn it off and the panes go back to the tiles
+they were, just as you left them.
 
 Behind the floating windows you see your Home screen instead of the wallpaper alone: your
 widgets are there in the gaps between the windows, and a tap on one reaches it, exactly as it
