@@ -870,6 +870,8 @@
     <string name="termux_privileged_request_permission_title">Запросить разрешение Shizuku</string>
     <string name="termux_status_widget_ai_content_description">ИИ-модель загружена</string>
     <string name="termux_status_widget_ai_unloads_within_a_minute">ИИ-модель выгрузится менее чем через минуту</string>
+    <string name="quick_settings_button_content_description">Быстрые настройки</string>
+    <string name="quick_settings_title">Быстрые настройки</string>
     <string name="termux_surface_preset_minimal">Чистый</string>
     <string name="termux_surface_preset_liquid">Жидкое стекло</string>
     <string name="termux_surface_preset_hypryou">HyprYou</string>

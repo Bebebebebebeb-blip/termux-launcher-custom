@@ -399,6 +399,23 @@
                             android:visibility="gone"
                             android:contentDescription="@string/termux_status_widget_mouse_content_description" />
 
+                        <!-- The round quick settings button: the last thing in the row, so it
+                             trails the compact top row. It lives inside the end-widgets container
+                             rather than beside it on purpose — statsClusterBounds() reserves the
+                             row's end by that container's left edge, so the centred stats cluster
+                             already keeps clear of the button with no change to that geometry,
+                             and applyStatsClusterArrangement() only ever reorders the stats
+                             cluster's own children, so nothing moves it. Always present: the
+                             container itself is never hidden, so the button is never hidden. -->
+                        <ImageView
+                            android:id="@+id/terminal_status_quick_settings"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_marginStart="7dp"
+                            android:scaleType="centerInside"
+                            android:src="@drawable/ic_tune_sliders_24"
+                            android:contentDescription="@string/quick_settings_button_content_description" />
+
                     </LinearLayout>
                 </com.termux.app.statusbar.StatusRowLayout>
 
@@ -1265,6 +1282,55 @@
                  stacks here rather than replacing the one under it. -->
             <FrameLayout
                 android:id="@+id/terminal_sheet_stack"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipChildren="false" />
+        </FrameLayout>
+
+        <!-- Quick settings. A round button trailing the compact top row opens it: chrome the user
+             reaches without leaving the terminal. Same focusless rule as the palette and the sheet
+             — a Dialog would take focus and summon the system IME, which embedded-keyboard mode
+             suppresses — so it is a view inside the activity, registered in OverlayRegistry so Back,
+             HOME, rotation and onStop drop it through the one derived chain. Above the sheet (a
+             quick settings surface is modal over a sheet) and below the rename chip, which can be
+             started from anywhere. INVISIBLE rather than gone so the host stays measured and the
+             blur gates its own work on isShown(). QuickSettingsController drives it. -->
+        <FrameLayout
+            android:id="@+id/quick_settings_host"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:visibility="invisible">
+
+            <FrameLayout
+                android:id="@+id/quick_settings_glass"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="invisible">
+
+                <!-- Wallpaper-mode frost: the shared pre-blurred wallpaper frame, clipped to the
+                     surface's outline, standing in where a live blur can only see the window's own
+                     mostly-transparent content. -->
+                <ImageView
+                    android:id="@+id/quick_settings_wallpaper_backdrop"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone" />
+
+                <com.github.mmin18.widget.RealtimeBlurView
+                    android:id="@+id/quick_settings_blur"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    app:realtimeBlurRadius="18dp"
+                    app:realtimeOverlayColor="@android:color/transparent" />
+            </FrameLayout>
+
+            <!-- The cards, oldest first: a surface opened from a surface stacks here rather than
+                 replacing the one under it. -->
+            <FrameLayout
+                android:id="@+id/quick_settings_stack"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipChildren="false" />

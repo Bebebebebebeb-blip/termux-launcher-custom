@@ -1176,6 +1176,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final Runnable mBackgroundProcessResync = this::syncBackgroundProcessStack;
     @Nullable private com.termux.app.terminal.TerminalCommandPaletteController mCommandPalette;
     @Nullable private com.termux.app.terminal.TerminalSheetController mTerminalSheet;
+    @Nullable private com.termux.app.quicksettings.QuickSettingsController mQuickSettings;
     @Nullable private com.termux.app.launcher.drawer.AppDrawerController mAppDrawerController;
 
     /**
@@ -4029,6 +4030,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 findViewById(R.id.accessory_under_keyboard_stack),
                 findViewById(R.id.command_palette_wallpaper_backdrop),
                 findViewById(R.id.terminal_sheet_wallpaper_backdrop),
+                findViewById(R.id.quick_settings_wallpaper_backdrop),
                 findViewById(R.id.app_drawer_wallpaper_backdrop),
                 findViewById(R.id.place_off_dock_plank_frost),
                 findViewById(R.id.place_az_bar_host_frost),
@@ -7911,6 +7913,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // fading out of included: the frosts, the dock's backdrop, the under-pill strip and the
         // keyboard host's background.
         int[] frostIds = {R.id.command_palette_wallpaper_backdrop, R.id.terminal_sheet_wallpaper_backdrop,
+            R.id.quick_settings_wallpaper_backdrop,
             R.id.app_drawer_wallpaper_backdrop, R.id.terminal_window_bar_wallpaper_backdrop,
             R.id.terminal_status_bar_wallpaper_backdrop, R.id.accessory_blur_backdrop,
             R.id.place_off_dock_plank_frost, R.id.place_az_bar_host_frost};
@@ -15712,6 +15715,54 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mTerminalSheet;
     }
 
+    /**
+     * The quick settings surface, created on first use — the same lazy rule as the palette and the
+     * sheet, so a session that never opens it never pays for its views.
+     */
+    @NonNull
+    public com.termux.app.quicksettings.QuickSettingsController getQuickSettingsController() {
+        if (mQuickSettings == null)
+            mQuickSettings = new com.termux.app.quicksettings.QuickSettingsController(
+                new QuickSettingsHost());
+        return mQuickSettings;
+    }
+
+    public boolean isQuickSettingsOpen() {
+        return mQuickSettings != null && mQuickSettings.isOpen();
+    }
+
+    /** The activity's half of the quick settings surface's seam. */
+    private final class QuickSettingsHost
+        implements com.termux.app.quicksettings.QuickSettingsController.Host {
+        @NonNull @Override public android.content.Context context() {
+            return TermuxActivity.this;
+        }
+
+        @Nullable @Override public <T extends View> T findView(int viewId) {
+            return findViewById(viewId);
+        }
+
+        @Override public boolean applyWallpaperFrost(@NonNull android.widget.ImageView frost) {
+            return applyTerminalSheetWallpaperFrost(frost);
+        }
+
+        @NonNull @Override public android.graphics.drawable.Drawable surface() {
+            return buildTerminalSheetSurface();
+        }
+
+        @Override public int statusBarInsetTopPx() {
+            return mLastStatusBarInsetTop;
+        }
+
+        @Override public void yieldCompetingPlanes() {
+            // Guarded on the open check rather than reached through a lazy accessor, so a session
+            // that never pulls any of them up does not build one just to open quick settings.
+            if (isCommandPaletteOpen()) mCommandPalette.collapse();
+            if (isTerminalSheetOpen()) mTerminalSheet.dismissImmediately();
+            if (isAppDrawerOpen()) mAppDrawerController.closeImmediate();
+        }
+    }
+
     /** The activity's half of the sheet plane's seam. */
     private final class TerminalSheetHost implements com.termux.app.terminal.TerminalSheetController.Host {
         @NonNull @Override public com.termux.app.chrome.GlassMotion glassMotion() {
@@ -16300,6 +16351,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
                 if (mTerminalSheet != null) mTerminalSheet.dismissImmediately();
+            }
+        });
+        // Quick settings takes no typing in this stage, so it claims Back and the lifecycle drops
+        // and nothing else — a plain Overlay, not a TypedOverlay.
+        registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
+            @Override public boolean onBack() {
+                if (mQuickSettings == null || !mQuickSettings.isOpen()) return false;
+                mQuickSettings.collapse();
+                return true;
+            }
+            @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
+                if (mQuickSettings != null) mQuickSettings.dismissImmediately();
             }
         });
         registry.register(new com.termux.app.chrome.OverlayRegistry.TypedOverlay() {
@@ -23931,6 +23994,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         } else if (clock != null) {
             clock.onThemeChanged();
         }
+        // The quick settings button stands on the same band as the widgets beside it, so it takes
+        // the same ink at the graphics tier instead of a colour of its own. It is drawn from a
+        // themed vector, so tinting the image is the whole of it.
+        ImageView settingsButton = findViewById(R.id.terminal_status_quick_settings);
+        if (settingsButton != null) {
+            int settingsSeed = statusInkSeed(
+                com.termux.app.statusbar.StatusBarWidgetView.ColorRole.PRIMARY);
+            androidx.core.widget.ImageViewCompat.setImageTintList(settingsButton,
+                ColorStateList.valueOf(ink.inkOn(band, settingsSeed, settingsSeed,
+                    com.termux.app.chrome.OnGlass.TARGET_LARGE_TEXT)));
+        }
     }
 
     /** The role colour a status tier is written in; its hue is the tier, and the toning keeps it. */
@@ -24048,8 +24122,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         ensureAiIndicatorController();
+        ensureQuickSettingsButton();
         // The tiers just moved, and a tier is which hue this widget's ink is toned from.
         syncStatusBarInk();
+    }
+
+    /**
+     * The quick settings button trailing the status row: wired once, like the AI glyph, and left
+     * alone after that. It has no preference behind it either — it is always there, because the
+     * toggles it opens are always there.
+     */
+    private void ensureQuickSettingsButton() {
+        View button = findViewById(R.id.terminal_status_quick_settings);
+        if (button == null || button.getTag() != null) return;
+        button.setTag(Boolean.TRUE);
+        button.setOnClickListener(view -> {
+            com.termux.app.quicksettings.QuickSettingsController settings =
+                getQuickSettingsController();
+            if (settings.isOpen()) settings.collapse();
+            else settings.show();
+        });
     }
 
     /**
