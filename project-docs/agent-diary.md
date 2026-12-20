@@ -642,3 +642,67 @@ TerminalView/TerminalRenderer starting at grid-left; nothing rounded them.
   `PaneGlass.java` (apply), `TerminalPaneController.java`
   (applyPaneShape/clipToOutline), `terminal-view/.../TerminalView.java`
   (grid offsets, drawPaddingFill, setEmulatorForTest).
+
+---
+
+## 2026-12-20 — Queued #1 DONE: Ctrl+Alt+Shift+F is per-window free windows
+
+**Outcome: DONE, CI green, installed, user-verified on device.**
+
+### What was wrong and why it was redone
+
+The first attempt (`1afe5654c`, later in `139a04639..8c1bda2a7`) bundled two
+things. The per-window model was right; the chord remap was wrong: it moved
+`ctrl+alt+shift+f` onto `pane.toggle_float`, so the chord hit
+`TerminalPaneController.toggleFloatActivePane()` → `FLOAT_TOGGLE_SINGLE_PANE`
+→ `TerminalActionDispatcher` raised «Floating requires at least two panes» —
+the user's «минимум два окна». Everything was rolled back with
+`git reset --hard` to `28770c597` and the old APK (`backup-28770c5.apk`)
+reinstalled, then redone from there, taking only the correct half.
+
+### What landed (HEAD `63d92ad9f` on feat/build-next)
+
+- Free windows is **per window**, carried by that window's own saved snapshot.
+  `TerminalPaneController.toggleFreeWindows()` operates on `mActiveWindow`
+  only; `isWindowFree(Window)` / `isActiveWindowFree()` gate the activity.
+  No global mode, no lazy conversion on show, no persistence.
+- The persisted `pane_window_mode` preference, its constants
+  (`KEY_PANE_WINDOW_MODE`, `PANE_WINDOW_MODE_FREE/TILED`,
+  `DEFAULT_PANE_WINDOW_MODE`) and the stored-readers in `FreeWindowPolicy`
+  are **removed**; nothing in `app/` or `termux-shared/` reads them (grep for
+  the literal `pane_window_mode` in `*.java` is empty). The stale
+  `pane_window_mode=free` left in the device's
+  `com.termux_preferences.xml` is inert and may be ignored.
+- The chord **stays** on `TOOL_PANE_TOGGLE_FREE_WINDOWS` = `ctrl+alt+shift+f`
+  in `LauncherToolRegistry` (undoing the bad remap). `ctrl+alt+f` stays on
+  `pane.toggle_float`. `KeybindHintModel` keeps `{"f","free windows"}`.
+  `REQUIRES_SPLITS` only checks the global `isSplitPanesEnabled()`
+  (compatibility mode) — never a pane count — so a single pane is free to
+  toggle; that is why «минимум два окна» cannot come back this way.
+- Tool copy + `docs/en/Panes_Windows_And_Sessions.md` now say *current window*
+  and *other windows keep their arrangement*.
+
+### Verification
+
+- CI run `50500998703` green (10171 tests). One test from the old model
+  failed first (`TerminalPaneControllerTest:1478`,
+  `freeWindows_savedAndRestoredWindowStaysFreeAndExitsCleanly` assumed show
+  converts back); fixed to exit through the toggle, re-run green.
+- Installed `1.3.0+dev.63d92ad`, `lastUpdateTime=2026-12-19 21:01:48`,
+  `firstInstallTime=2026-09-16 20:00:16` preserved (data intact).
+  Backup of the base: `~/install-final/backup-28770c5.apk`.
+  APK: `~/install-final/run-50500998703/…arm64-v8a.apk`.
+- Smoke screenshot `~/now-free-check.png` (build renders, 3 session tabs,
+  wallpaper/pane grid intact).
+- **User pressed the chord live on 2026-12-20 and confirmed it works**
+  («все я протестил работает») — per-window toggle, no min-2 error.
+
+### Owing / next
+
+- Queued #2 — **Quick-settings shade** — NOT STARTED, no subagent sent;
+  to be worked in the main session.
+- FINAL all-done completion notice is still owed after the shade lands
+  (per `--id` convention; `corners-backing-done` and `liquid-stock-done`
+  already sent, `perwindow-free-done` sent with this entry).
+- Deferred from earlier (device, not blocking): Liquid spot-check, focus
+  chord injection, split-screen bounds overlap (OS-level, documented).
