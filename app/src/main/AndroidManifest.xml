@@ -37,6 +37,18 @@
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Quick settings reads Wi-Fi and Bluetooth to say what is actually on, and writes them
+         through the root lane first with the platform call as the fallback. All four are normal
+         permissions: granted at install, asking nothing of the user, and identical on all three
+         editions — they carry no applicationId, ABI, placeholder or signing weight, so the
+         per-edition decision here is "no change". -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <!-- Do Not Disturb still needs its own grant on a system page; this is what lets the shade
+         offer that page rather than fail silently. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- Needed by the app menu's Uninstall: since Android 9 the system ignores an uninstall request
          from an app that targets API 28 or later and does not declare this. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />

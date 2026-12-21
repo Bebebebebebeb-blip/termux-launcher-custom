@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The content of the quick settings shade: the header, the tile grid, the action row, the
+     notifications and Clear. It is chrome, so it is laid out straight and never mirrored — the
+     shell is spatial (AGENTS.md), and only the reading-order sheet plane opts back in.
+     QuickSettingsView builds the tiles into the three rows from one table; the rows themselves
+     exist here so the grid's geometry is in one place and the code only fills it. A merge root:
+     QuickSettingsView inflates into itself, so these land as its own children and no wrapper
+     LinearLayout sits between the plane and its content. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Date at the left, who is signed in at the right. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/quick_settings_date"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textSize="13sp"
+            android:textColor="?attr/termuxColorOnSurface" />
+
+        <TextView
+            android:id="@+id/quick_settings_user"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:maxWidth="120dp"
+            android:layout_marginStart="8dp"
+            android:textSize="13sp"
+            android:textColor="?attr/termuxColorOnSurfaceVariant" />
+    </LinearLayout>
+
+    <!-- Three rows of two tiles. -->
+    <LinearLayout
+        android:id="@+id/quick_settings_tiles_1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:orientation="horizontal" />
+
+    <LinearLayout
+        android:id="@+id/quick_settings_tiles_2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal" />
+
+    <LinearLayout
+        android:id="@+id/quick_settings_tiles_3"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal" />
+
+    <!-- Edit, power, settings. -->
+    <LinearLayout
+        android:id="@+id/quick_settings_actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical" />
+
+    <!-- Notifications stack here, newest first; QuickSettingsView owns what fills it. -->
+    <LinearLayout
+        android:id="@+id/quick_settings_notifications"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="vertical"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/quick_settings_clear"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:layout_gravity="end"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="7dp"
+        android:paddingBottom="7dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/quick_settings_clear_icon"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_symbol_clear_all"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/quick_settings_clear_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="7dp"
+            android:singleLine="true"
+            android:textSize="13sp"
+            android:textColor="?attr/termuxColorOnSurface" />
+    </LinearLayout>
+</merge>

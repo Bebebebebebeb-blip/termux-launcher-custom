@@ -1287,6 +1287,20 @@
                 android:clipChildren="false" />
         </FrameLayout>
 
+        <!-- Inline rename chips. Last child of the content root so a chip lands over the window bar
+             or a pane without a Dialog window — a dialog would take focus and summon the system IME,
+             which is exactly the swap renaming used to cost. Touch handling lives on the
+             coordinator's listener: a tap outside the chip commits, except over the in-app keyboard,
+             where it must fall through to the key being typed. Clickable would swallow those. -->
+        <FrameLayout
+            android:id="@+id/terminal_rename_chip_host"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false"
+            android:elevation="20dp"
+            android:visibility="gone" />
+
         <!-- Quick settings. A round button trailing the compact top row opens it: chrome the user
              reaches without leaving the terminal. Same focusless rule as the palette and the sheet
              — a Dialog would take focus and summon the system IME, which embedded-keyboard mode
@@ -1335,20 +1349,6 @@
                 android:layout_height="match_parent"
                 android:clipChildren="false" />
         </FrameLayout>
-
-        <!-- Inline rename chips. Last child of the content root so a chip lands over the window bar
-             or a pane without a Dialog window — a dialog would take focus and summon the system IME,
-             which is exactly the swap renaming used to cost. Touch handling lives on the
-             coordinator's listener: a tap outside the chip commits, except over the in-app keyboard,
-             where it must fall through to the key being typed. Clickable would swallow those. -->
-        <FrameLayout
-            android:id="@+id/terminal_rename_chip_host"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clickable="false"
-            android:focusable="false"
-            android:elevation="20dp"
-            android:visibility="gone" />
 
     </FrameLayout>
 

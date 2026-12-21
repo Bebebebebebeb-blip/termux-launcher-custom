@@ -1,14 +1,10 @@
 package com.termux.app.quicksettings;
 
 import android.content.Context;
-import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.util.TypedValue;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -29,15 +25,20 @@ import com.termux.R;
  * <p>The backdrop is the shared plane every other modal surface wears: a wallpaper frost when one
  * can be had (the live blur cannot see through the window over the system wallpaper and would
  * render grey mud), the live blur otherwise. The card on top of it is dressed by the host from the
- * same kit as the dock and the sheets, so it follows the mode instead of drifting from it.
+ * same kit as the dock and the sheets, so it follows the mode instead of drifting from it. It is
+ * the last child of the content root on purpose: a shade is over everything — the terminal, the
+ * dock, the drawer, the other planes — or it is not a shade.
+ *
+ * <p>The content itself is {@link QuickSettingsView}; this class owns only the plane.
  */
 public final class QuickSettingsController {
 
     /**
      * What the surface needs from the activity: its views, the frost and glass kit every chrome
-     * surface shares, and the handoff that leaves it alone on screen.
+     * surface shares, the handoff that leaves it alone on screen, and the launcher's own
+     * preferences that the tiles read and write.
      */
-    public interface Host {
+    public interface Host extends QuickSettingsView.Host {
         @NonNull Context context();
 
         @Nullable <T extends View> T findView(int viewId);
@@ -45,7 +46,7 @@ public final class QuickSettingsController {
         /** Wallpaper frost for the plane's glass; true when the live blur should rest. */
         boolean applyWallpaperFrost(@NonNull ImageView frost);
 
-        /** Glass for a quick settings card, in the same kit as the dock and the sheets. */
+        /** Glass for the quick settings card, in the same kit as the dock and the sheets. */
         @NonNull Drawable surface();
 
         /** The status bar's inset, so the card lands below it rather than under it. */
@@ -61,6 +62,7 @@ public final class QuickSettingsController {
     @Nullable private View mGlass;
     @Nullable private FrameLayout mStack;
     @Nullable private FrameLayout mCard;
+    @Nullable private QuickSettingsView mContent;
 
     private boolean mOpen;
 
@@ -79,6 +81,8 @@ public final class QuickSettingsController {
         mHost.yieldCompetingPlanes();
         dressBackdrop();
         buildCard();
+        // Read the system now that the tiles are on screen, not when the class was loaded.
+        if (mContent != null) mContent.refresh();
         mHostView.setVisibility(View.VISIBLE);
         mGlass.setVisibility(View.VISIBLE);
         mOpen = true;
@@ -108,9 +112,10 @@ public final class QuickSettingsController {
         return true;
     }
 
-    /** Re-resolves the card's dress after a theme, wallpaper-colour or configuration change. */
+    /** Re-reads every tile and re-dresses the card after a theme, wallpaper or configuration change. */
     public void refreshAppearance() {
         if (mCard != null) mCard.setBackground(mHost.surface());
+        if (mContent != null) mContent.refresh();
     }
 
     private boolean bind() {
@@ -146,23 +151,14 @@ public final class QuickSettingsController {
         FrameLayout card = new FrameLayout(context);
         card.setBackground(mHost.surface());
 
-        TextView title = new TextView(context);
-        title.setText(R.string.quick_settings_title);
-        title.setTextColor(com.google.android.material.color.MaterialColors.getColor(
-            context, com.termux.shared.R.attr.termuxColorOnSurface, android.graphics.Color.WHITE));
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-        int pad = Math.round(dp(context, 18f));
-        int padTop = Math.round(dp(context, 14f));
-        title.setPadding(pad, padTop, pad, 0);
-        title.setGravity(Gravity.START);
-        card.addView(title, new FrameLayout.LayoutParams(
+        mContent = new QuickSettingsView(context, mHost);
+        card.addView(mContent, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
 
         int marginH = Math.round(dp(context, 16f));
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP);
+            android.view.Gravity.TOP);
         params.leftMargin = marginH;
         params.rightMargin = marginH;
         params.topMargin = mHost.statusBarInsetTopPx() + Math.round(dp(context, 8f));
@@ -173,6 +169,7 @@ public final class QuickSettingsController {
     private void dropCard() {
         if (mCard != null && mStack != null) mStack.removeView(mCard);
         mCard = null;
+        mContent = null;
     }
 
     private static float dp(@NonNull Context context, float value) {

@@ -15761,6 +15761,42 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (isTerminalSheetOpen()) mTerminalSheet.dismissImmediately();
             if (isAppDrawerOpen()) mAppDrawerController.closeImmediate();
         }
+
+        @NonNull @Override public String userName() {
+            String user = android.os.Build.USER;
+            if (user != null && !user.trim().isEmpty()) return user.trim();
+            String model = android.os.Build.MODEL;
+            if (model != null && !model.trim().isEmpty()) return model.trim();
+            return getString(R.string.quick_settings_title);
+        }
+
+        @Override public boolean keepScreenOn() {
+            return getPreferences() != null && getPreferences().shouldKeepScreenOn();
+        }
+
+        @Override public void setKeepScreenOn(boolean on) {
+            if (getPreferences() != null) getPreferences().setKeepScreenOn(on);
+            // The preference is read when a pane is configured, so on its own it would not take
+            // effect until the next pane is made; the window flag is what makes the tile mean it
+            // while the shade is still open.
+            if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+
+        @Override public void openSettings(@NonNull String action) {
+            try {
+                startActivity(new Intent(action));
+            } catch (ActivityNotFoundException | SecurityException refused) {
+                // This build has no page for that action; the settings root always exists, and if
+                // even that is gone the tile simply stays where it was rather than taking the
+                // home screen down with it.
+                try {
+                    startActivity(new Intent(Settings.ACTION_SETTINGS));
+                } catch (Exception ignored) {
+                    // Nothing to hand off to.
+                }
+            }
+        }
     }
 
     /** The activity's half of the sheet plane's seam. */
