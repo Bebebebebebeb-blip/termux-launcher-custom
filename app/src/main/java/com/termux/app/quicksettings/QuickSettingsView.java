@@ -28,6 +28,8 @@ import com.termux.R;
 import com.termux.launcherctl.LauncherCtlNotificationEvent;
 import com.termux.launcherctl.LauncherCtlNotificationStore;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.EnumMap;
@@ -89,6 +91,15 @@ public final class QuickSettingsView extends LinearLayout {
     @NonNull private final Host mHost;
     @NonNull private final Map<Slot, Tile> mTiles = new EnumMap<>(Slot.class);
 
+    /**
+     * The two states the platform has no public way to ask about — Do Not Disturb and the night
+     * filter are both behind hidden calls — so they are read back over the root lane on every
+     * refresh and held here until the next one. Volatile because the read lands on the main looper
+     * from the root thread.
+     */
+    private volatile boolean mDnd;
+    private volatile boolean mNightLight;
+
     private TextView mDate;
     private TextView mUser;
     private LinearLayout mNotifications;
@@ -126,15 +137,16 @@ public final class QuickSettingsView extends LinearLayout {
         boolean dark = darkModeOn();
         paint(Slot.DARK_MODE, dark, onOff(dark));
 
-        boolean dnd = doNotDisturbOn();
+        boolean dnd = mDnd;
         paint(Slot.DND, dnd, onOff(dnd));
 
         boolean idle = mHost.keepScreenOn();
         paint(Slot.IDLE, idle, onOff(idle));
 
-        boolean nightLight = nightLightOn();
+        boolean nightLight = mNightLight;
         paint(Slot.NIGHT_LIGHT, nightLight, onOff(nightLight));
 
+        pollStates();
         bindNotifications();
     }
 
@@ -314,25 +326,30 @@ public final class QuickSettingsView extends LinearLayout {
     }
 
     private void toggleDoNotDisturb() {
-        NotificationManager manager = notificationManager();
-        if (manager == null) return;
-        if (!manager.isNotificationPolicyAccessGranted()) {
-            mHost.openSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
-            return;
-        }
-        boolean on = doNotDisturbOn();
-        try {
-            manager.setInterruptionFilter(on
-                ? NotificationManager.INTERRUPTION_FILTER_ALL
-                : NotificationManager.INTERRUPTION_FILTER_PRIORITY);
-            refresh();
-        } catch (SecurityException refused) {
-            mHost.openSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
-        }
+        boolean on = mDnd;
+        ROOT.execute(() -> {
+            boolean ok = execRoot("settings put global zen_mode " + (on ? "0" : "1"));
+            if (!ok) {
+                // No root lane: the platform call, which only opens if this build was granted
+                // Do Not Disturb access on its own system page.
+                NotificationManager manager = notificationManager();
+                try {
+                    if (manager != null && manager.isNotificationPolicyAccessGranted()) {
+                        manager.setInterruptionFilter(on
+                            ? NotificationManager.INTERRUPTION_FILTER_ALL
+                            : NotificationManager.INTERRUPTION_FILTER_PRIORITY);
+                        ok = true;
+                    }
+                } catch (SecurityException refused) {
+                    ok = false;
+                }
+            }
+            settle(ok, Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+        });
     }
 
     private void toggleNightLight() {
-        boolean on = nightLightOn();
+        boolean on = mNightLight;
         ROOT.execute(() -> {
             boolean ok = execRoot("settings put secure night_display_activated " + (on ? "0" : "1"));
             settle(ok, Settings.ACTION_DISPLAY_SETTINGS);
@@ -355,6 +372,32 @@ public final class QuickSettingsView extends LinearLayout {
             return process.waitFor() == 0;
         } catch (Exception refused) {
             return false;
+        } finally {
+            if (process != null) process.destroy();
+        }
+    }
+
+    /**
+     * The same lane, but for the reads: the setting's value, or null when there is no root, the
+     * command refused, or the setting is not there — every one of which the caller reads as "the
+     * system is not saying, so say the quiet thing".
+     */
+    @Nullable private String execRootOutput(@NonNull String command) {
+        Process process = null;
+        try {
+            process = new ProcessBuilder("su", "-c", command)
+                .redirectErrorStream(true).start();
+            BufferedReader reader = new BufferedReader(
+                new InputStreamReader(process.getInputStream()));
+            StringBuilder out = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) out.append(line);
+            reader.close();
+            if (process.waitFor() != 0) return null;
+            String value = out.toString().trim();
+            return value.isEmpty() || "null".equals(value) ? null : value;
+        } catch (Exception refused) {
+            return null;
         } finally {
             if (process != null) process.destroy();
         }
@@ -408,24 +451,34 @@ public final class QuickSettingsView extends LinearLayout {
         return service instanceof NotificationManager ? (NotificationManager) service : null;
     }
 
-    private boolean doNotDisturbOn() {
-        NotificationManager manager = notificationManager();
-        if (manager == null || !manager.isNotificationPolicyAccessGranted()) return false;
-        try {
-            return manager.getInterruptionFilter()
-                != NotificationManager.INTERRUPTION_FILTER_ALL;
-        } catch (SecurityException refused) {
-            return false;
-        }
+    /**
+     * Asks the system for the two states it will not answer for publicly, on the root lane, and
+     * repaints their tiles when the answer comes back. Called from every {@link #refresh()}; the
+     * tiles show the value read on the previous round in the meantime rather than a guess.
+     */
+    private void pollStates() {
+        ROOT.execute(() -> {
+            boolean dnd = zenModeOn(execRootOutput("settings get global zen_mode"));
+            boolean nightLight = "1".equals(execRootOutput(
+                "settings get secure night_display_activated"));
+            MAIN.post(() -> {
+                mDnd = dnd;
+                mNightLight = nightLight;
+                paint(Slot.DND, dnd, onOff(dnd));
+                paint(Slot.NIGHT_LIGHT, nightLight, onOff(nightLight));
+            });
+        });
     }
 
-    private boolean nightLightOn() {
-        try {
-            return Settings.Secure.getInt(getContext().getContentResolver(),
-                Settings.Secure.NIGHT_DISPLAY_ACTIVATED, 0) != 0;
-        } catch (Exception refused) {
-            return false;
-        }
+    /**
+     * {@code zen_mode} is 0 for off and 1..3 for the three ways Do Not Disturb can be on; anything
+     * else — no root, a refusal, the empty line a missing setting prints — reads as off, which is
+     * what the tile says until a poll proves otherwise.
+     */
+    private static boolean zenModeOn(@Nullable String value) {
+        if (value == null) return false;
+        String mode = value.trim();
+        return "1".equals(mode) || "2".equals(mode) || "3".equals(mode);
     }
 
     private String onOff(boolean on) {
