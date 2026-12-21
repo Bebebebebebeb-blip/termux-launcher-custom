@@ -7,6 +7,10 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -28,6 +32,8 @@ import com.termux.R;
 import com.termux.launcherctl.LauncherCtlNotificationEvent;
 import com.termux.launcherctl.LauncherCtlNotificationStore;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.EnumMap;
@@ -67,8 +73,11 @@ public final class QuickSettingsView extends LinearLayout {
         void openSettings(@NonNull String action);
     }
 
-    /** The six tiles, in the order the grid reads. */
-    private enum Slot { INTERNET, BLUETOOTH, DARK_MODE, DND, IDLE, NIGHT_LIGHT }
+    /** The thirteen tiles, in the order the grid reads. */
+    private enum Slot {
+        INTERNET, BLUETOOTH, DARK_MODE, DND, IDLE, NIGHT_LIGHT,
+        VPN, AUTO_BRIGHTNESS, AIRPLANE_MODE, SILENT, SCREEN_RECORD, SCREENSHOT, HOTSPOT
+    }
 
     private static final class Tile {
         final LinearLayout root;
@@ -88,6 +97,21 @@ public final class QuickSettingsView extends LinearLayout {
 
     @NonNull private final Host mHost;
     @NonNull private final Map<Slot, Tile> mTiles = new EnumMap<>(Slot.class);
+
+    /**
+     * The two states the platform has no public way to ask about — Do Not Disturb and the night
+     * filter are both behind hidden calls — so they are read back over the root lane on every
+     * refresh and held here until the next one. Volatile because the read lands on the main looper
+     * from the root thread.
+     */
+    private volatile boolean mDnd;
+    private volatile boolean mNightLight;
+    private volatile boolean mAirplaneMode;
+    private volatile boolean mAutoBrightness;
+    private volatile boolean mSilent;
+    private volatile boolean mScreenRecord;
+    private volatile boolean mHotspot;
+    private volatile boolean mVpn;
 
     private TextView mDate;
     private TextView mUser;
@@ -126,15 +150,36 @@ public final class QuickSettingsView extends LinearLayout {
         boolean dark = darkModeOn();
         paint(Slot.DARK_MODE, dark, onOff(dark));
 
-        boolean dnd = doNotDisturbOn();
+        boolean dnd = mDnd;
         paint(Slot.DND, dnd, onOff(dnd));
 
         boolean idle = mHost.keepScreenOn();
         paint(Slot.IDLE, idle, onOff(idle));
 
-        boolean nightLight = nightLightOn();
+        boolean nightLight = mNightLight;
         paint(Slot.NIGHT_LIGHT, nightLight, onOff(nightLight));
 
+        boolean vpn = vpnOn();
+        mVpn = vpn;
+        paint(Slot.VPN, vpn, onOff(vpn));
+
+        boolean silent = silentOn();
+        mSilent = silent;
+        paint(Slot.SILENT, silent, onOff(silent));
+
+        // A capture takes a picture of whatever is up; it is an action, so it says what it does
+        // rather than claiming a state it does not have.
+        paint(Slot.SCREENSHOT, false,
+            getContext().getString(R.string.quick_settings_tile_capture));
+
+        boolean recording = mScreenRecord;
+        paint(Slot.SCREEN_RECORD, recording, getContext().getString(recording
+            ? R.string.quick_settings_tile_record_stop : R.string.quick_settings_tile_record_start));
+
+        boolean hotspot = mHotspot;
+        paint(Slot.HOTSPOT, hotspot, onOff(hotspot));
+
+        pollStates();
         bindNotifications();
     }
 
@@ -152,29 +197,49 @@ public final class QuickSettingsView extends LinearLayout {
             findViewById(R.id.quick_settings_tiles_1),
             findViewById(R.id.quick_settings_tiles_2),
             findViewById(R.id.quick_settings_tiles_3),
+            findViewById(R.id.quick_settings_tiles_4),
+            findViewById(R.id.quick_settings_tiles_5),
+            findViewById(R.id.quick_settings_tiles_6),
+            findViewById(R.id.quick_settings_tiles_7),
         };
         Slot[] order = {
             Slot.INTERNET, Slot.BLUETOOTH,
             Slot.DARK_MODE, Slot.DND,
             Slot.IDLE, Slot.NIGHT_LIGHT,
+            Slot.VPN, Slot.AUTO_BRIGHTNESS,
+            Slot.AIRPLANE_MODE, Slot.SILENT,
+            Slot.SCREEN_RECORD, Slot.SCREENSHOT,
+            Slot.HOTSPOT,
         };
         int[] icons = {
             R.drawable.ic_symbol_wifi, R.drawable.ic_symbol_bluetooth,
             R.drawable.ic_symbol_contrast, R.drawable.ic_symbol_do_not_disturb,
             R.drawable.ic_symbol_timer, R.drawable.ic_symbol_nightlight,
+            R.drawable.ic_symbol_vpn, R.drawable.ic_symbol_auto_brightness,
+            R.drawable.ic_symbol_airplane_mode, R.drawable.ic_symbol_silent,
+            R.drawable.ic_symbol_screen_record, R.drawable.ic_symbol_screenshot,
+            R.drawable.ic_symbol_hotspot,
         };
         int[] titles = {
             R.string.quick_settings_tile_internet, R.string.quick_settings_tile_bluetooth,
             R.string.quick_settings_tile_dark_mode, R.string.quick_settings_tile_dnd,
             R.string.quick_settings_tile_idle, R.string.quick_settings_tile_night_light,
+            R.string.quick_settings_tile_vpn, R.string.quick_settings_tile_auto_brightness,
+            R.string.quick_settings_tile_airplane_mode, R.string.quick_settings_tile_silent,
+            R.string.quick_settings_tile_screen_record, R.string.quick_settings_tile_screenshot,
+            R.string.quick_settings_tile_hotspot,
         };
         // The first tile in each row keeps the gap; the second runs to the card's padding.
-        boolean[] trailing = { false, true, false, true, false, true };
+        boolean[] trailing = { false, true, false, true, false, true,
+            false, true, false, true, false, true, false };
 
         for (int i = 0; i < order.length; i++) {
             LinearLayout row = rows[i / 2];
             if (row == null) continue;
-            Tile tile = makeTile(icons[i], titles[i], i == 0 || i == 1);
+            // Internet, Bluetooth and VPN lead to a page of their own, so they carry the chevron;
+            // the rest change something and stay where they are.
+            Tile tile = makeTile(icons[i], titles[i],
+                i == 0 || i == 1 || order[i] == Slot.VPN);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 0, LayoutParams.WRAP_CONTENT, 1f);
             if (!trailing[i]) params.setMarginEnd(dp(TILE_GAP_DP));
@@ -268,6 +333,13 @@ public final class QuickSettingsView extends LinearLayout {
                 break;
             }
             case NIGHT_LIGHT: toggleNightLight(); break;
+            case VPN: toggleVpn(); break;
+            case AUTO_BRIGHTNESS: toggleAutoBrightness(); break;
+            case AIRPLANE_MODE: toggleAirplaneMode(); break;
+            case SILENT: toggleSilent(); break;
+            case SCREEN_RECORD: toggleScreenRecord(); break;
+            case SCREENSHOT: toggleScreenshot(); break;
+            case HOTSPOT: toggleHotspot(); break;
         }
     }
 
@@ -314,36 +386,112 @@ public final class QuickSettingsView extends LinearLayout {
     }
 
     private void toggleDoNotDisturb() {
-        NotificationManager manager = notificationManager();
-        if (manager == null) return;
-        if (!manager.isNotificationPolicyAccessGranted()) {
-            mHost.openSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
-            return;
-        }
-        boolean on = doNotDisturbOn();
-        try {
-            manager.setInterruptionFilter(on
-                ? NotificationManager.INTERRUPTION_FILTER_ALL
-                : NotificationManager.INTERRUPTION_FILTER_PRIORITY);
-            refresh();
-        } catch (SecurityException refused) {
-            mHost.openSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
-        }
+        boolean on = mDnd;
+        ROOT.execute(() -> {
+            boolean ok = execRoot("settings put global zen_mode " + (on ? "0" : "1"));
+            if (!ok) {
+                // No root lane: the platform call, which only opens if this build was granted
+                // Do Not Disturb access on its own system page.
+                NotificationManager manager = notificationManager();
+                try {
+                    if (manager != null && manager.isNotificationPolicyAccessGranted()) {
+                        manager.setInterruptionFilter(on
+                            ? NotificationManager.INTERRUPTION_FILTER_ALL
+                            : NotificationManager.INTERRUPTION_FILTER_PRIORITY);
+                        ok = true;
+                    }
+                } catch (SecurityException refused) {
+                    ok = false;
+                }
+            }
+            settle(ok, Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+        });
     }
 
     private void toggleNightLight() {
-        boolean on = nightLightOn();
+        boolean on = mNightLight;
         ROOT.execute(() -> {
             boolean ok = execRoot("settings put secure night_display_activated " + (on ? "0" : "1"));
             settle(ok, Settings.ACTION_DISPLAY_SETTINGS);
         });
     }
 
-    /** A root lane either took or it hands off; nothing waits on the caller. */
-    private void settle(boolean ok, @NonNull String fallbackAction) {
-        MAIN.post(() -> {
-            if (ok) refresh();
-            else mHost.openSettings(fallbackAction);
+    private void toggleAirplaneMode() {
+        boolean on = !mAirplaneMode;
+        ROOT.execute(() -> {
+            // The setting is what ConnectivityService watches; the broadcast is what tells the
+            // rest of the system the icon moved. The exit code belongs to the setting.
+            boolean ok = execRoot("settings put global airplane_mode_on " + (on ? 1 : 0)
+                + " && am broadcast -a android.intent.action.AIRPLANE_MODE --ez state "
+                + (on ? "true" : "false") + " >/dev/null 2>&1");
+            settle(ok, Settings.ACTION_AIRPLANE_MODE);
+        });
+    }
+
+    private void toggleAutoBrightness() {
+        boolean on = !mAutoBrightness;
+        ROOT.execute(() -> {
+            boolean ok = execRoot("settings put system screen_brightness_mode " + (on ? 1 : 0));
+            settle(ok, Settings.ACTION_DISPLAY_SETTINGS);
+        });
+    }
+
+    private void toggleVpn() {
+        // Nothing here can connect or drop an arbitrary VPN — the tile reports whether one is
+        // carrying the network and hands the driving to the page that owns that.
+        mHost.openSettings(Settings.ACTION_SETTINGS);
+    }
+
+    private void toggleSilent() {
+        boolean on = !mSilent;
+        try {
+            AudioManager audio = audioManager();
+            if (audio != null) {
+                audio.setRingerMode(on
+                    ? AudioManager.RINGER_MODE_SILENT : AudioManager.RINGER_MODE_NORMAL);
+                refresh();
+                return;
+            }
+        } catch (SecurityException refused) {
+            // A Do Not Disturb rule can refuse the change; that page is where the rule is fixed.
+        }
+        mHost.openSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+    }
+
+    private void toggleScreenRecord() {
+        boolean on = !mScreenRecord;
+        ROOT.execute(() -> {
+            if (on) {
+                // Detached: --time-limit would otherwise hold this thread, and with it every later
+                // root call the shade makes, for as long as the recording runs.
+                boolean ok = execRoot("mkdir -p /sdcard/Movies && nohup screenrecord"
+                    + " --time-limit 180 /sdcard/Movies/ScreenRecord-$(date +%s).mp4"
+                    + " >/dev/null 2>&1 &");
+                settle(ok, Settings.ACTION_SETTINGS);
+            } else {
+                // SIGINT rather than KILL: screenrecord writes its index on the way out, and
+                // without that write the file it just made will not play.
+                execRoot("pkill -INT screenrecord");
+                settle(true, Settings.ACTION_SETTINGS);
+            }
+        });
+    }
+
+    private void toggleScreenshot() {
+        ROOT.execute(() -> {
+            boolean ok = execRoot("mkdir -p /sdcard/Pictures/Screenshots && screencap -p"
+                + " /sdcard/Pictures/Screenshots/Screenshot-$(date +%s).png");
+            settle(ok, Settings.ACTION_SETTINGS);
+        });
+    }
+
+    private void toggleHotspot() {
+        boolean on = !mHotspot;
+        ROOT.execute(() -> {
+            boolean ok = execRoot(on
+                ? "cmd wifi start-softap Termux open termux-hotspot"
+                : "cmd wifi stop-softap");
+            settle(ok, Settings.ACTION_WIFI_SETTINGS);
         });
     }
 
@@ -355,6 +503,32 @@ public final class QuickSettingsView extends LinearLayout {
             return process.waitFor() == 0;
         } catch (Exception refused) {
             return false;
+        } finally {
+            if (process != null) process.destroy();
+        }
+    }
+
+    /**
+     * The same lane, but for the reads: the setting's value, or null when there is no root, the
+     * command refused, or the setting is not there — every one of which the caller reads as "the
+     * system is not saying, so say the quiet thing".
+     */
+    @Nullable private String execRootOutput(@NonNull String command) {
+        Process process = null;
+        try {
+            process = new ProcessBuilder("su", "-c", command)
+                .redirectErrorStream(true).start();
+            BufferedReader reader = new BufferedReader(
+                new InputStreamReader(process.getInputStream()));
+            StringBuilder out = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) out.append(line);
+            reader.close();
+            if (process.waitFor() != 0) return null;
+            String value = out.toString().trim();
+            return value.isEmpty() || "null".equals(value) ? null : value;
+        } catch (Exception refused) {
+            return null;
         } finally {
             if (process != null) process.destroy();
         }
@@ -408,24 +582,86 @@ public final class QuickSettingsView extends LinearLayout {
         return service instanceof NotificationManager ? (NotificationManager) service : null;
     }
 
-    private boolean doNotDisturbOn() {
-        NotificationManager manager = notificationManager();
-        if (manager == null || !manager.isNotificationPolicyAccessGranted()) return false;
+    @Nullable private AudioManager audioManager() {
+        Object service = getContext().getSystemService(Context.AUDIO_SERVICE);
+        return service instanceof AudioManager ? (AudioManager) service : null;
+    }
+
+    /**
+     * No sound is getting out: silent and vibrate both leave the ringer quiet, and that is what
+     * the tile promises.
+     */
+    private boolean silentOn() {
+        AudioManager audio = audioManager();
+        if (audio == null) return false;
         try {
-            return manager.getInterruptionFilter()
-                != NotificationManager.INTERRUPTION_FILTER_ALL;
+            return audio.getRingerMode() != AudioManager.RINGER_MODE_NORMAL;
         } catch (SecurityException refused) {
             return false;
         }
     }
 
-    private boolean nightLightOn() {
+    /**
+     * Whether a VPN is carrying the active network right now. The platform offers no way to ask a
+     * VPN to come up or go down, so this is the whole honest answer: it is on, or it is not.
+     */
+    private boolean vpnOn() {
         try {
-            return Settings.Secure.getInt(getContext().getContentResolver(),
-                Settings.Secure.NIGHT_DISPLAY_ACTIVATED, 0) != 0;
+            Object service = getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (!(service instanceof ConnectivityManager)) return false;
+            ConnectivityManager connectivity = (ConnectivityManager) service;
+            Network active = connectivity.getActiveNetwork();
+            NetworkCapabilities caps = active == null ? null
+                : connectivity.getNetworkCapabilities(active);
+            return caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
         } catch (Exception refused) {
             return false;
         }
+    }
+
+    /**
+     * Asks the system for the two states it will not answer for publicly, on the root lane, and
+     * repaints their tiles when the answer comes back. Called from every {@link #refresh()}; the
+     * tiles show the value read on the previous round in the meantime rather than a guess.
+     */
+    private void pollStates() {
+        ROOT.execute(() -> {
+            boolean dnd = zenModeOn(execRootOutput("settings get global zen_mode"));
+            boolean nightLight = "1".equals(execRootOutput(
+                "settings get secure night_display_activated"));
+            boolean airplane = "1".equals(execRootOutput("settings get global airplane_mode_on"));
+            boolean autoBrightness = "1".equals(execRootOutput(
+                "settings get system screen_brightness_mode"));
+            boolean recording = execRootOutput("pidof screenrecord") != null;
+            boolean hotspot = execRootOutput("dumpsys wifi | grep -m1 ROLE_SOFTAP") != null;
+            MAIN.post(() -> {
+                mDnd = dnd;
+                mNightLight = nightLight;
+                mAirplaneMode = airplane;
+                mAutoBrightness = autoBrightness;
+                mScreenRecord = recording;
+                mHotspot = hotspot;
+                paint(Slot.DND, dnd, onOff(dnd));
+                paint(Slot.NIGHT_LIGHT, nightLight, onOff(nightLight));
+                paint(Slot.AIRPLANE_MODE, airplane, onOff(airplane));
+                paint(Slot.AUTO_BRIGHTNESS, autoBrightness, onOff(autoBrightness));
+                paint(Slot.HOTSPOT, hotspot, onOff(hotspot));
+                paint(Slot.SCREEN_RECORD, recording, getContext().getString(recording
+                    ? R.string.quick_settings_tile_record_stop
+                    : R.string.quick_settings_tile_record_start));
+            });
+        });
+    }
+
+    /**
+     * {@code zen_mode} is 0 for off and 1..3 for the three ways Do Not Disturb can be on; anything
+     * else — no root, a refusal, the empty line a missing setting prints — reads as off, which is
+     * what the tile says until a poll proves otherwise.
+     */
+    private static boolean zenModeOn(@Nullable String value) {
+        if (value == null) return false;
+        String mode = value.trim();
+        return "1".equals(mode) || "2".equals(mode) || "3".equals(mode);
     }
 
     private String onOff(boolean on) {

@@ -37,7 +37,7 @@
             android:textColor="?attr/termuxColorOnSurfaceVariant" />
     </LinearLayout>
 
-    <!-- Three rows of two tiles. -->
+    <!-- Two tiles per row; QuickSettingsView fills the rows from one table. -->
     <LinearLayout
         android:id="@+id/quick_settings_tiles_1"
         android:layout_width="match_parent"
@@ -54,6 +54,34 @@
 
     <LinearLayout
         android:id="@+id/quick_settings_tiles_3"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal" />
+
+    <LinearLayout
+        android:id="@+id/quick_settings_tiles_4"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal" />
+
+    <LinearLayout
+        android:id="@+id/quick_settings_tiles_5"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal" />
+
+    <LinearLayout
+        android:id="@+id/quick_settings_tiles_6"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal" />
+
+    <LinearLayout
+        android:id="@+id/quick_settings_tiles_7"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"

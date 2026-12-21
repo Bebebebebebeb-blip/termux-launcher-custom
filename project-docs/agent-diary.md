@@ -706,3 +706,56 @@ reinstalled, then redone from there, taking only the correct half.
   already sent, `perwindow-free-done` sent with this entry).
 - Deferred from earlier (device, not blocking): Liquid spot-check, focus
   chord injection, split-screen bounds overlap (OS-level, documented).
+
+## 2026-12-21 — Quick-settings shade: content lands, then the extra tiles
+
+### What landed
+
+- Stage 1 (`b42477739`, `421a4fd16`) — round button trailing the compact top
+  row, empty plane, dressed per-mode. Stage 2 (`a16c831c5`, fix
+  `b67f67a4e`) — the content copied from the reference screenshot
+  `~/storage/downloads/sgtorkasprava.png`: header (date left, user right),
+  the 2×3 tile grid, the edit/power/settings row, notification cards from
+  `LauncherCtlNotificationStore`, Clear. Shade is the **last child of
+  `terminal_root_container`**, so it sits over terminal, dock, drawer,
+  palette and sheet. CI `50780384238` green (10171 tests).
+- Stage 3 — branch `feat/quicksettings-extra-tiles` (this worktree), adds
+  seven tiles: VPN, Auto Brightness, Airplane Mode, Silent, Screen Record,
+  Screenshot, Hotspot. Grid grew to 13 tiles over 7 rows of two.
+
+### The two hidden API traps (cost a CI run each)
+
+`NotificationManager.getInterruptionFilter()` and
+`Settings.Secure.NIGHT_DISPLAY_ACTIVATED` are **system API** — `javac`
+rejects them. Both states are now read over the root lane (`settings get`)
+on the `ROOT` executor, posted back to the main looper, held in `mDnd` /
+`mNightLight`; anything the system will not answer for reads as off.
+
+### Ladders used by the new tiles
+
+| Tile | Reads | Writes |
+|---|---|---|
+| Airplane | `settings get global airplane_mode_on` | `settings put` + `am broadcast …AIRPLANE_MODE`, else `Settings.ACTION_AIRPLANE_MODE` |
+| Auto Brightness | `settings get system screen_brightness_mode` | `settings put system screen_brightness_mode`, else display settings |
+| Silent | `AudioManager.getRingerMode()` (silent **or** vibrate = no sound) | `setRingerMode`, `SecurityException` → DND policy page |
+| VPN | `NetworkCapabilities.TRANSPORT_VPN` on the active network | no lane exists → hands off to Settings (chevron, like Internet/Bluetooth) |
+| Screen Record | `pidof screenrecord` | detached `screenrecord --time-limit 180 /sdcard/Movies/…`, stop with `pkill -INT` (SIGINT so the index is written) |
+| Screenshot | action, says "Capture" | `screencap -p /sdcard/Pictures/Screenshots/…` |
+| Hotspot | `dumpsys wifi \\| grep -m1 ROLE_SOFTAP` (verified: present when up, rc=1 when down) | `cmd wifi start-softap` / `stop-softap` |
+
+Probed on the device rather than guessed: `cmd wifi status` does **not**
+report AP state (only `dumpsys wifi` does), `svc wifi hotspot` is not a real
+subcommand, and `screen_brightness_automatic` is not a key this build reads
+(the canonical one is `screen_brightness_mode`).
+
+### Owing / next
+
+- Merge `feat/quicksettings-extra-tiles` into `feat/build-next`. The
+  `QuickSettingsView.java` there is a strict superset of the branch's copy,
+  so take the worktree file on any conflict.
+- Install the merged build, screenshot the open shade, compare against
+  `sgtorkasprava.png`.
+- FINAL all-done completion notice still owed after the shade lands.
+- Device residue from probing: the saved hotspot config is `ProbeAP`
+  (applied but **not enabled**); one junk key `system screen_brightness_automatic`
+  may exist — delete with `settings delete system screen_brightness_automatic`.
