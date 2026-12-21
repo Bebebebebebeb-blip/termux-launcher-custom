@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design Studio — Termux Launcher</title>
+<link rel="stylesheet" href="design-studio.css">
+</head>
+<body>
+
+<header class="studio-bar">
+  <div class="brand">
+    <span class="dot"></span>
+    <h1>Design Studio</h1>
+    <span class="sub">Termux Launcher · макет внешнего вида</span>
+  </div>
+
+  <div class="toolbar">
+    <label class="field inline">
+      <span>Пресет</span>
+      <select id="preset">
+        <option value="">— выбрать —</option>
+        <option value="current">Текущий (hypr_you)</option>
+        <option value="liquid">Liquid Glass (stock)</option>
+        <option value="stock">Классика (плотные панели)</option>
+        <option value="minimal">Минимализм</option>
+        <option value="neon">Неон</option>
+      </select>
+    </label>
+    <button class="btn" id="btn-export" title="Скачать JSON с текущими настройками">Экспорт JSON</button>
+    <button class="btn" id="btn-copy" title="Скопировать JSON в буфер">Копировать</button>
+    <button class="btn ghost" id="btn-import">Импорт</button>
+    <button class="btn ghost" id="btn-reset">Сброс</button>
+    <span class="save-status" id="save-status">сохранено</span>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- ================= ПРЕВЬЮ ================= -->
+  <section class="preview-pane">
+    <div class="preview-head">
+      <span>Живой макет</span>
+      <span class="hint">клик по элементу — подсветить его настройки</span>
+    </div>
+
+    <div class="device-frame">
+      <div class="preview" id="preview" data-mode="hypr_you">
+        <div class="wallpaper" id="wallpaper"></div>
+
+        <!-- системная строка -->
+        <div class="sysbar">
+          <span class="sys-time">13:58</span>
+          <span class="sys-batt">54%</span>
+        </div>
+
+        <!-- верхняя панель -->
+        <div class="topbar" id="el-topbar">
+          <div class="tb-row">
+            <button class="tb-btn" data-btn-id="back" title="Назад">‹</button>
+            <div class="tb-title" id="el-title">opencode</div>
+            <div class="tb-actions" id="el-actions">
+              <!-- динамические кнопки -->
+            </div>
+          </div>
+
+          <!-- виджет часов -->
+          <div class="clock-widget" id="el-clock" data-target="clock">
+            <div class="cw-time">13:58<sup>28</sup></div>
+            <div class="cw-date">SUN 20 DEC</div>
+            <div class="cw-pills">
+              <span class="cw-pill">1</span>
+              <span class="cw-pill accent">opencode</span>
+              <span class="cw-pill">+</span>
+            </div>
+          </div>
+
+          <div class="tb-indicators" id="el-indicators">
+            <span class="ind" data-target="indicators">⚙ 54%</span>
+            <span class="ind-sep">·</span>
+            <span class="ind" data-target="indicators">⌨ 56%</span>
+          </div>
+        </div>
+
+        <!-- вкладки сессий -->
+        <div class="session-tabs" id="el-tabs">
+          <span class="tab" data-target="tabs"><i class="tab-dot"></i>Termux Launcher fork mainten…</span>
+          <span class="tab" data-target="tabs">Метролист</span>
+          <span class="tab active" data-target="tabs">Bedrock сервер Switch локаль…</span>
+          <span class="tab add" data-target="tabs">+ New session</span>
+        </div>
+
+        <!-- панели -->
+        <div class="panes" id="el-panes" data-target="panes">
+          <div class="pane" data-pane="1">
+            <div class="pane-rim"></div>
+            <div class="pane-body">
+              <div class="term-line"><span class="prompt">~:</span>Benfdfemen</div>
+              <div class="term-line dim">shift+tab agents   ctrl+p commands</div>
+              <div class="term-line"><span class="c-blue">ASK</span> anything… <span class="dim">"What is the tech stack?"</span></div>
+            </div>
+          </div>
+          <div class="pane" data-pane="2">
+            <div class="pane-rim"></div>
+            <div class="pane-body">
+              <div class="term-line"><span class="c-green">✓</span> build ok <span class="dim">7m9s</span></div>
+              <div class="term-line"><span class="c-yellow">!</span> waiting for input</div>
+              <div class="term-line dim">───────</div>
+            </div>
+          </div>
+          <div class="pane" data-pane="3">
+            <div class="pane-rim"></div>
+            <div class="pane-body">
+              <div class="term-line"><span class="prompt">$</span>launcherctl pane list</div>
+              <div class="term-line dim">fbfc1f4e · opencode</div>
+              <div class="term-line dim">8a21c0b3 · build</div>
+            </div>
+          </div>
+          <div class="pane" data-pane="4">
+            <div class="pane-rim"></div>
+            <div class="pane-body">
+              <div class="term-line"><span class="c-magenta">◆</span> free window</div>
+              <div class="term-line dim">перетащи за угол</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- нижняя навигация -->
+        <div class="navbar" id="el-navbar">
+          <span class="nav-handle"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="preview-foot">
+      <div class="seg" id="seg-layout">
+        <button data-cols="1">1</button>
+        <button data-cols="2" class="on">2</button>
+        <button data-cols="3">3</button>
+        <button data-cols="4">4</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="pv-free"> свободные окна</label>
+      <label class="chk"><input type="checkbox" id="pv-unfocus" checked> неактивное затемнение</label>
+    </div>
+  </section>
+
+  <!-- ================= ПАНЕЛЬ УПРАВЛЕНИЯ ================= -->
+  <aside class="controls" id="controls">
+
+    <div class="ctl-group" data-group="mode">
+      <h2>Режим поверхности</h2>
+      <div class="seg wide" id="seg-mode">
+        <button data-mode="hypr_you" class="on">HyprYou</button>
+        <button data-mode="liquid">Liquid Glass</button>
+        <button data-mode="stock">Классика</button>
+      </div>
+      <p class="note" id="mode-note"></p>
+    </div>
+
+    <div class="ctl-group" data-group="shape">
+      <h2>Форма и зазоры</h2>
+      <label class="field"><span>Радиус панели</span><input type="range" data-key="paneRadius" min="0" max="40"><output></output></label>
+      <label class="field"><span>Радиус базы</span><input type="range" data-key="baseRadius" min="0" max="40"><output></output></label>
+      <label class="field"><span>Зазор между панелями</span><input type="range" data-key="gap" min="0" max="32"><output></output></label>
+      <label class="field"><span>Отступ от края</span><input type="range" data-key="inset" min="0" max="24"><output></output></label>
+    </div>
+
+    <div class="ctl-group" data-group="glass">
+      <h2>Стекло</h2>
+      <label class="field"><span>Размытие (blur)</span><input type="range" data-key="blur" min="0" max="64"><output></output></label>
+      <label class="field"><span>Непрозрачность</span><input type="range" data-key="opacity" min="0" max="100"><output></output></label>
+      <label class="field"><span>Зернистость</span><input type="range" data-key="grain" min="0" max="24"><output></output></label>
+      <label class="field"><span>Затемнение (dim)</span><input type="range" data-key="dim" min="0" max="100"><output></output></label>
+      <label class="field"><span>Контур (rim)</span>
+        <select data-key="rim">
+          <option value="none">нет</option>
+          <option value="hairline">тонкий</option>
+          <option value="full">полный</option>
+        </select>
+      </label>
+      <label class="chk"><input type="checkbox" data-key="opaqueInside"> непрозрачный интерьер, ясный снаружи дуги</label>
+    </div>
+
+    <div class="ctl-group" data-group="color">
+      <h2>Цвета</h2>
+      <label class="field"><span>Акцент</span><input type="color" data-key="accent"></label>
+      <label class="field"><span>Текст</span><input type="color" data-key="text"></label>
+      <label class="field"><span>Подложка стекла</span><input type="color" data-key="glassTint"></label>
+      <label class="field"><span>Фон обоях (1)</span><input type="color" data-key="wall1"></label>
+      <label class="field"><span>Фон обоев (2)</span><input type="color" data-key="wall2"></label>
+    </div>
+
+    <div class="ctl-group" data-group="buttons">
+      <h2>Кнопки верхней панели</h2>
+      <p class="note">вкл/выкл и порядок</p>
+      <ul class="btn-list" id="btn-list"></ul>
+      <div class="add-row">
+        <input type="text" id="new-btn-label" placeholder="Подпись новой кнопки">
+        <input type="text" id="new-btn-icon" placeholder="Иконка (символ)" maxlength="3" size="3">
+        <button class="btn" id="btn-add">Добавить</button>
+      </div>
+    </div>
+
+    <div class="ctl-group" data-group="widgets">
+      <h2>Виджеты и индикаторы</h2>
+      <label class="chk"><input type="checkbox" data-key="showClock"> часы (крупный блок)</label>
+      <label class="chk"><input type="checkbox" data-key="showDate"> дата</label>
+      <label class="chk"><input type="checkbox" data-key="showPills"> пилюли сессий в часах</label>
+      <label class="chk"><input type="checkbox" data-key="showIndicators"> индикаторы (cpu/клавиатура)</label>
+      <label class="chk"><input type="checkbox" data-key="showTabs"> вкладки сессий</label>
+      <label class="chk"><input type="checkbox" data-key="showStatusLine"> системная строка сверху</label>
+      <label class="chk"><input type="checkbox" data-key="showNavbar"> нижняя навигация</label>
+    </div>
+
+    <div class="ctl-group" data-group="panes">
+      <h2>Панели</h2>
+      <label class="field"><span>Колонок в превью</span><input type="range" data-key="cols" min="1" max="4"></label>
+      <label class="chk"><input type="checkbox" data-key="showRim"> обводка панели (rim)</label>
+      <label class="chk"><input type="checkbox" data-key="showBody"> содержимое терминала</label>
+      <label class="chk"><input type="checkbox" data-key="wallVisible"> обои видны в зазорах</label>
+      <label class="chk"><input type="checkbox" data-key="unfocusDim"> затемнять неактивную панель</label>
+    </div>
+
+    <div class="ctl-group" data-group="export">
+      <h2>Дизайн-спецификация</h2>
+      <p class="note">Этот JSON я перенесу в приложение.</p>
+      <textarea id="spec" rows="12" spellcheck="false"></textarea>
+      <div class="add-row">
+        <button class="btn" id="btn-spec-copy">Копировать спецификацию</button>
+      </div>
+    </div>
+
+  </aside>
+</main>
+
+<input type="file" id="file-import" accept="application/json,.json" hidden>
+
+<script src="design-studio.js"></script>
+</body>
+</html>
