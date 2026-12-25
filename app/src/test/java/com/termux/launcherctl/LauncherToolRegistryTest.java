@@ -608,6 +608,11 @@ public class LauncherToolRegistryTest {
             registry.getTool("pane.split_vertical").defaultBindings.get(0).condition);
         assertEquals(4, registry.getTool("pane.focus_direction").defaultBindings.size());
         assertEquals(4, registry.getTool("pane.resize").defaultBindings.size());
+        // Ctrl+Alt+T is the theme picker's default stroke on every install.
+        assertEquals(1, registry.getTool("theme.pick").defaultBindings.size());
+        assertEquals("ctrl+alt+t", registry.getTool("theme.pick").defaultBindings.get(0).stroke);
+        assertEquals(LauncherToolRegistry.BindingCondition.ALWAYS,
+            registry.getTool("theme.pick").defaultBindings.get(0).condition);
         // Swap is one direct Ctrl+Shift chord per direction: the Ctrl+Alt+Space leader is
         // consumed by Android's IME/language switching before the app sees it.
         assertEquals(4, registry.getTool("pane.swap").defaultBindings.size());

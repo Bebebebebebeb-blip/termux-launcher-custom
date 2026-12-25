@@ -1197,11 +1197,14 @@ public final class LauncherToolRegistry {
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_APPEARANCE, R.string.tool_appearance_set_wallpaper, R.string.tool_desc_appearance_set_wallpaper, null);
+        // Ctrl+Alt+T opens the built-in theme picker on a fresh install, so the full menu
+        // (themes, search, Live video) works without running extras/themes/install.sh.
         addUi(map, TOOL_THEME_PICK,
             "Open the theme picker: choose a saved theme and apply it.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_APPEARANCE, R.string.tool_theme_pick, R.string.tool_desc_theme_pick, null);
+            CATEGORY_APPEARANCE, R.string.tool_theme_pick, R.string.tool_desc_theme_pick,
+            Binding.all("ctrl+alt+t"));
         // Persists an appearance change, so it is confirmed for remote callers.
         addUi(map, TOOL_APPEARANCE_TOGGLE_WALLPAPER,
             "Turn the terminal background wallpaper on or off.",

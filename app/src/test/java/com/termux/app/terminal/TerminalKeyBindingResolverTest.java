@@ -146,6 +146,7 @@ public class TerminalKeyBindingResolverTest {
             assertEquals("terminal.search_scrollback", tool(KeyEvent.KEYCODE_S, CTRL_ALT, ctx));
             assertEquals("terminal.font_size_decrease", tool(KeyEvent.KEYCODE_MINUS, CTRL_ALT, ctx));
             assertEquals("terminal.font_size_increase", tool(KeyEvent.KEYCODE_PLUS, CTRL_ALT, ctx));
+            assertEquals("theme.pick", tool(KeyEvent.KEYCODE_T, CTRL_ALT, ctx));
             assertEquals("session.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT_SHIFT, ctx));
         }
     }
