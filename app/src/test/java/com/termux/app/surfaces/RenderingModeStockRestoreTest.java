@@ -36,11 +36,12 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * The rendering-mode switch writes the entered mode's recipe whole, both ways: HyprYou
- * pins its desktop recipe into the shared sliders on entry, and Liquid Glass restores
- * the stock recipe on entry — otherwise the HyprYou values keep dressing every glass
- * surface (flat panes, HyprYou binds, 16dp corners) under the Liquid name. Driven
- * through the real editor listener, the way {@link GlassDragPreviewTest} drives the
+ * The rendering-mode switch writes the entered glass recipe whole between the modes that
+ * share it: HyprYou pins its desktop recipe into the shared sliders on entry, and Liquid
+ * Glass restores the stock recipe when coming from HyprYou — otherwise the HyprYou values
+ * keep dressing every glass surface (flat panes, HyprYou binds, 16dp corners) under the
+ * Liquid name. Material You owns no recipe: entering and leaving it writes no glass values.
+ * Driven through the real editor listener, the way {@link GlassDragPreviewTest} drives the
  * sliders.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -116,6 +117,44 @@ public class RenderingModeStockRestoreTest {
 
         assertTrue(preferences.isSurfaceInheriting(SurfaceSlot.CANVAS, SurfaceProperty.BLUR));
         assertEquals(17, preferences.getTerminalGlassBlurRadius());
+    }
+
+    @Test
+    public void materialYouWritesNoGlassRecipeAndLeavingItLeavesGlassValuesUntouched() {
+        preferences.setSurfaceBaseValue(SurfaceProperty.BLUR, 33);
+        preferences.setTerminalCornerRadius(9);
+
+        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_MATERIAL_YOU);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertEquals(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU,
+            preferences.getSurfaceRenderingMode());
+        assertEquals(33, preferences.getSurfaceBaseValue(SurfaceProperty.BLUR));
+        assertEquals(9, preferences.getTerminalCornerRadius());
+
+        // Leaving Material You for glass does not restore a stock recipe: the shared sliders
+        // keep whatever glass values they were left holding.
+        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_GLASS);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertEquals(TERMUX_APP.SURFACE_RENDERING_GLASS,
+            preferences.getSurfaceRenderingMode());
+        assertEquals(33, preferences.getSurfaceBaseValue(SurfaceProperty.BLUR));
+        assertEquals(9, preferences.getTerminalCornerRadius());
+    }
+
+    @Test
+    public void hyprYouThroughMaterialYouLeavesItsRecipeUntilItReachesGlass() {
+        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_HYPR_YOU);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_MATERIAL_YOU);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertEquals(7, preferences.getSurfaceBaseValue(SurfaceProperty.BLUR));
+
+        // Material You's exit to Glass leaves the stored glass values untouched (which here
+        // are still HyprYou's); it is HyprYou -> Glass directly that restores the Liquid stock.
+        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_GLASS);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertEquals(7, preferences.getSurfaceBaseValue(SurfaceProperty.BLUR));
+        assertEquals(16, preferences.getTerminalCornerRadius());
     }
 
     @Test

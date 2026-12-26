@@ -27,9 +27,9 @@
      up (appearance_page_frame, AppearanceEditorPage), and Undo and Done are the bar's end actions,
      so the sheet starts at its first row and has no top padding.
 
-     Appearance rows. Row A: the rendering mode toggle (Liquid glass | Material You, two equal
-     48dp text segments; the mode every Look below dresses, written live like every other control
-     and covered by the one Undo), then the Look slider, a label centred under each of its five
+     Appearance rows. Row A: the rendering mode toggle (Liquid glass | HyprYou | Material You,
+     three equal 48dp text segments; the mode every Look below dresses, written live like every
+     other control and covered by the one Undo), then the Look slider, a label centred under each of its five
      stops (placed in code: the stops sit inside the slider's track padding, so equal-width
      labels would drift off them). Row B (the Custom stop only): a heading row, 48dp tall, then up to six vertical
      Material 3 sliders (LegendSlider, 28dp track, the legend beside it) in equal columns.
@@ -111,12 +111,12 @@
 
     <!-- ============================================================ Appearance mode -->
 
-    <!-- The rendering mode: which paint dresses the surfaces — Liquid glass or HyprYou. It
-         stands above the Look slider because the Looks are looks within glass mode; the toggle
-         takes the full content width in two equal segments, each minWidth 0 with autosizing
-         text and one ellipsised line, so Large text shrinks the words rather than pushing the
-         row out. The autosize floor is 8sp here (10sp on the other two-segment toggles), kept
-         from the three-segment era. -->
+    <!-- The rendering mode: which paint dresses the surfaces — Liquid glass, HyprYou or
+         Material You. It stands above the Look slider because the Looks are looks within glass
+         mode; the toggle takes the full content width in three equal segments, each minWidth 0
+         with autosizing text and one ellipsised line, so Large text shrinks the words rather
+         than pushing the row out. The autosize floor is 8sp here (10sp on the other
+         two-segment toggles). -->
     <com.google.android.material.button.MaterialButtonToggleGroup
         android:id="@+id/appearance_editor_rendering_mode"
         android:layout_width="0dp"
@@ -153,6 +153,21 @@
             android:maxLines="1"
             android:minWidth="0dp"
             android:text="@string/appearance_editor_rendering_hypr_you"
+            app:autoSizeMaxTextSize="14sp"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeStepGranularity="1sp"
+            app:autoSizeTextType="uniform" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/appearance_editor_rendering_material_you"
+            style="@style/Widget.Termux.Button.Segment"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:text="@string/appearance_editor_rendering_material_you"
             app:autoSizeMaxTextSize="14sp"
             app:autoSizeMinTextSize="8sp"
             app:autoSizeStepGranularity="1sp"
