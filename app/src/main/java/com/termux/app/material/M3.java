@@ -71,9 +71,39 @@ public final class M3 {
             com.google.android.material.R.color.m3_sys_color_dark_outline_variant);
     }
 
+    @ColorInt public static int outline(@NonNull Context c) {
+        return color(c, com.google.android.material.R.attr.colorOutline,
+            com.google.android.material.R.color.m3_sys_color_dark_outline);
+    }
+
     @ColorInt public static int primary(@NonNull Context c) {
         return color(c, androidx.appcompat.R.attr.colorPrimary,
             com.google.android.material.R.color.m3_sys_color_dark_primary);
+    }
+
+    @ColorInt public static int onPrimary(@NonNull Context c) {
+        return color(c, com.google.android.material.R.attr.colorOnPrimary,
+            com.google.android.material.R.color.m3_sys_color_dark_on_primary);
+    }
+
+    @ColorInt public static int primaryContainer(@NonNull Context c) {
+        return color(c, com.google.android.material.R.attr.colorPrimaryContainer,
+            com.google.android.material.R.color.m3_sys_color_dark_primary_container);
+    }
+
+    @ColorInt public static int onPrimaryContainer(@NonNull Context c) {
+        return color(c, com.google.android.material.R.attr.colorOnPrimaryContainer,
+            com.google.android.material.R.color.m3_sys_color_dark_on_primary_container);
+    }
+
+    @ColorInt public static int secondary(@NonNull Context c) {
+        return color(c, com.google.android.material.R.attr.colorSecondary,
+            com.google.android.material.R.color.m3_sys_color_dark_secondary);
+    }
+
+    @ColorInt public static int onSecondary(@NonNull Context c) {
+        return color(c, com.google.android.material.R.attr.colorOnSecondary,
+            com.google.android.material.R.color.m3_sys_color_dark_on_secondary);
     }
 
     @ColorInt public static int error(@NonNull Context c) {
@@ -96,6 +126,11 @@ public final class M3 {
     @ColorInt public static int surfaceContainerHigh(@NonNull Context c) {
         return color(c, com.google.android.material.R.attr.colorSurfaceContainerHigh,
             com.google.android.material.R.color.m3_sys_color_dark_surface_container_high);
+    }
+
+    @ColorInt public static int surfaceContainerHighest(@NonNull Context c) {
+        return color(c, com.google.android.material.R.attr.colorSurfaceContainerHighest,
+            com.google.android.material.R.color.m3_sys_color_dark_surface_container_highest);
     }
 
     @ColorInt public static int surfaceContainerLowest(@NonNull Context c) {

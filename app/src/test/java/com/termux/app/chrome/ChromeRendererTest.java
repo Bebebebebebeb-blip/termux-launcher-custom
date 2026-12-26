@@ -5,6 +5,7 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.os.Build;
 import android.view.View;
+import android.widget.ImageView;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -149,7 +150,7 @@ public class ChromeRendererTest {
     @Test
     public void aSettledApplyStandsInForThePendingRender() {
         chrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
-        ChromeSpec gateSpec = new ChromeSpec(false, true, 0, true, true, false, true, 1f, 12);
+        ChromeSpec gateSpec = new ChromeSpec(false, true, 0, true, true, false, true, 1f, 12, false);
 
         chrome.applySettled(gateSpec);
 
@@ -394,7 +395,7 @@ public class ChromeRendererTest {
 
     @Test
     public void blurHealthIsNotPolledWhileTheDockIsNotBlurred() {
-        surfaces.spec = new ChromeSpec(true, false, 0, false, true, false, true, 1f, 0);
+        surfaces.spec = new ChromeSpec(true, false, 0, false, true, false, true, 1f, 0, false);
         surfaces.blurHealthy = false;
 
         chrome.requestSync(ChromeRenderer.SCOPE_BLUR_HEALTH);
@@ -498,5 +499,82 @@ public class ChromeRendererTest {
 
         assertEquals(1, surfaces.terminalGlassFrostUpdates);
         assertFalse(chrome.isFrostHeldForFirstFrame());
+    }
+
+    // ------------------------------------------------- Material You frost stand-down
+
+    /** Material You takes no terminal glass frost and hands the window bar's edge back clean. */
+    @Test
+    public void materialYouStandsTheTopPaneFrostDown() {
+        surfaces.materialYou = true;
+        surfaces.views.put(com.termux.R.id.terminal_status_bar_wallpaper_backdrop,
+            new ImageView(RuntimeEnvironment.getApplication()));
+        surfaces.views.put(com.termux.R.id.terminal_window_bar_wallpaper_backdrop,
+            new ImageView(RuntimeEnvironment.getApplication()));
+
+        chrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
+
+        assertEquals("no terminal glass frost is taken in Material You",
+            0, surfaces.terminalGlassFrostUpdates);
+        assertEquals(Boolean.FALSE, surfaces.windowBarEdge);
+    }
+
+    /** Every frost surface stands down in Material You: none installs a frost. */
+    @Test
+    public void materialYouRefusesEveryFrostSurface() {
+        surfaces.materialYou = true;
+        ImageView frost = new ImageView(RuntimeEnvironment.getApplication());
+
+        assertFalse(chrome.frost().applyCommandPalette(frost));
+        assertFalse(chrome.frost().applyTerminalSheet(frost));
+        assertFalse(chrome.frost().applyAppDrawer(frost));
+        assertFalse(chrome.frost().applyOffDockSheet(frost,
+            SurfaceDirtyLedger.FrostRect.OFF_DOCK_PLANK, 12f));
+        assertFalse(chrome.frost().applyOffDockSheet(frost,
+            SurfaceDirtyLedger.FrostRect.AZ_BAR_HOST, 12f, 0));
+    }
+
+    /** Glass keeps its frost pass, byte-identical: the stand-down is gated on the mode. */
+    @Test
+    public void glassStillAsksForTheTopPaneFrost() {
+        surfaces.materialYou = false;
+
+        chrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
+
+        assertEquals(1, surfaces.terminalGlassFrostUpdates);
+    }
+
+    /** Material You notes its container role — never the glass base — as the nominal shade. */
+    @Test
+    public void materialYouNotesTheRoleFillAsTheNominalShade() {
+        try {
+            surfaces.materialYou = true;
+
+            chrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+
+            int role = com.termux.app.material.M3.surfaceContainer(
+                RuntimeEnvironment.getApplication());
+            assertEquals(role, ChromeShade.nominalGlass());
+            assertEquals(ChromeShade.polarityOf(role), ChromeShade.polarity());
+        } finally {
+            ChromeShade.clear();
+            mainLooper().idle();
+        }
+    }
+
+    /** Glass still notes its own glass base as the nominal shade, as it always did. */
+    @Test
+    public void glassStillNotesTheGlassBaseAsTheNominalShade() {
+        try {
+            surfaces.materialYou = false;
+
+            chrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+
+            assertEquals(surfaces.glassBase, ChromeShade.nominalGlass());
+            assertEquals(ChromeShade.polarityOf(surfaces.glassBase), ChromeShade.polarity());
+        } finally {
+            ChromeShade.clear();
+            mainLooper().idle();
+        }
     }
 }

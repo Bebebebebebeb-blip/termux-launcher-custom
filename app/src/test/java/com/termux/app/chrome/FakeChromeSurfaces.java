@@ -41,7 +41,9 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     boolean blurHealthy = true;
     /** Fancier Glass as the Activity would answer it; null is the default mode. */
     @Nullable GlassRefraction.Look look;
-    @NonNull ChromeSpec spec = new ChromeSpec(true, false, 0, true, true, false, true, 1f, 12);
+    /** Overrides {@link #materialYouMode()}; false is glass. */
+    boolean materialYou;
+    @NonNull ChromeSpec spec = new ChromeSpec(true, false, 0, true, true, false, true, 1f, 12, false);
 
     /**
      * The chrome the apply itself asks for, which is how the Activity's apply behaves: it re-cuts
@@ -190,6 +192,11 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     @Override
     public GlassRefraction.Look fancierGlassLook() {
         return look;
+    }
+
+    @Override
+    public boolean materialYouMode() {
+        return materialYou;
     }
 
     @Override

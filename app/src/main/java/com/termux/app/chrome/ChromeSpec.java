@@ -20,10 +20,12 @@ public final class ChromeSpec {
     public final boolean extraKeysRowEnabled;
     public final float barAlpha;
     public final int blurRadiusDp;
+    public final boolean materialYouMode;
 
     public ChromeSpec(boolean toolbarShown, boolean keyboardShown, int keyboardHeight,
                       boolean blurEnabled, boolean appsRowEnabled, boolean azRowEnabled,
-                      boolean extraKeysRowEnabled, float barAlpha, int blurRadiusDp) {
+                      boolean extraKeysRowEnabled, float barAlpha, int blurRadiusDp,
+                      boolean materialYouMode) {
         this.toolbarShown = toolbarShown;
         this.keyboardShown = keyboardShown;
         this.keyboardHeight = Math.max(0, keyboardHeight);
@@ -33,5 +35,6 @@ public final class ChromeSpec {
         this.extraKeysRowEnabled = extraKeysRowEnabled;
         this.barAlpha = barAlpha;
         this.blurRadiusDp = blurRadiusDp;
+        this.materialYouMode = materialYouMode;
     }
 }

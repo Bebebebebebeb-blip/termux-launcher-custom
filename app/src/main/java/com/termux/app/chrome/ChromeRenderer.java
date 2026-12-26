@@ -66,6 +66,9 @@ public final class ChromeRenderer {
          */
         @Override
         default int glassFrameTint() {
+            // Material You renders flat role fills, never the shared pre-blurred frame, so there is
+            // no frame to bake a tint into. Skip the work and the accent read entirely.
+            if (materialYouMode()) return GlassFrameTint.NONE;
             TermuxAppSharedPreferences preferences = preferences();
             if (preferences == null) return GlassFrameTint.NONE;
             int amount = preferences.getSurfaceBaseValue(
@@ -86,6 +89,15 @@ public final class ChromeRenderer {
         }
 
         float dpToPx(float dp);
+
+        /**
+         * Whether the stored rendering mode is Material You, which stands surfaces down from
+         * frost/live-blur/backdrop paint and onto flat role fills. Null preferences answer glass,
+         * so this is false without a store — glass keeps every path it has today.
+         */
+        default boolean materialYouMode() {
+            return MaterialYouSurface.isMaterialYou(preferences());
+        }
 
         // ---- theme values the glass material is mixed from
 
@@ -548,18 +560,34 @@ public final class ChromeRenderer {
      * <p>{@link ChromeInk#polarity()} is the source of truth, but it is a vote of the bands that
      * have been measured, and before any band has asked {@link ChromeInk#onGlass} it answers with
      * its own default rather than with a measurement. Until then the mode's own glass casts the
-     * vote, which is the same rule applied to the one colour that is known.</p>
+     * vote, which is the same rule applied to the one colour that is known. Material You mode has
+     * no bands to measure: its surfaces are opaque role fills, so the vote and the nominal glass
+     * both come from the dock's container role, resolved through {@code M3}'s theme attributes so
+     * no palette in force can be bypassed.</p>
      */
     private void noteChromeShade() {
-        int base = mSurfaces.glassBaseColor();
-        boolean measured = false;
-        for (GlassBackdropCache.Band band : GlassBackdropCache.Band.values()) {
-            if (mInk.backdrops().hasSample(band)) {
-                measured = true;
-                break;
+        int base;
+        ChromeInk.Polarity polarity;
+        if (mSurfaces.materialYouMode()) {
+            // Material You: chrome stands on flat role fills, not veiled bands, so there is no band
+            // to measure and no glass base to read. The vote comes from the role itself — the dock's
+            // container fill, resolved through M3's theme attributes so the wallpaper palette, the
+            // scheme chrome and the static baseline all answer without bypassing any of them —
+            // and the nominal glass the structural constants are measured against is that fill.
+            base = com.termux.app.material.M3.surfaceContainer(mSurfaces.context());
+            polarity = ChromeShade.polarityOf(base);
+        } else {
+            base = mSurfaces.glassBaseColor();
+            boolean measured = false;
+            for (GlassBackdropCache.Band band : GlassBackdropCache.Band.values()) {
+                if (mInk.backdrops().hasSample(band)) {
+                    measured = true;
+                    break;
+                }
             }
+            polarity = measured ? mInk.polarity() : ChromeShade.polarityOf(base);
         }
-        ChromeShade.note(measured ? mInk.polarity() : ChromeShade.polarityOf(base), base);
+        ChromeShade.note(polarity, base);
     }
 
     private void runTopPaneFrost() {

@@ -3521,6 +3521,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         }
         if (mPreferences == null) return;
+        if (MaterialYouSurface.isMaterialYou(mPreferences)) {
+            // Material You: the joined frame's gutter is the canvas role — one opaque
+            // surfaceContainerLowest fill behind the panes, no frost, no grain, no light model.
+            // Its key names the mode and the fill colour so a mode or palette change rebuilds it.
+            List<Object> key = Arrays.asList(mPreferences.getSurfaceRenderingMode(),
+                com.termux.app.material.M3.surfaceContainerLowest(this));
+            if (mFrameGutterShown && mFrameGutterDrawable != null
+                    && body.getBackground() == mFrameGutterDrawable && key.equals(mFrameGutterKey)) {
+                body.setVisibility(View.VISIBLE);
+                syncFrameStandDown();
+                return;
+            }
+            mFrameGutterKey = key;
+            mFrameGutterBackdropBitmap = null;
+            mFrameGutterDrawable = MaterialYouSurface.canvas(this, 0, 0, 0);
+            body.setBackground(mFrameGutterDrawable);
+            growFrameGlassUnderSystemBars(body);
+            body.setVisibility(View.VISIBLE);
+            mFrameGutterShown = true;
+            syncFrameStandDown();
+            return;
+        }
         float density = getResources().getDisplayMetrics().density;
         int blurRadiusDp = getEffectiveExtraKeysBlurRadius();
         Bitmap frame = null;
@@ -3534,7 +3556,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The test is for the glass this method built, not for any background: the body-surface
         // reset that runs just before leaves a transparent colour drawable and hides the view, and
         // taking that for the glass left the gutter bare from the second pass on.
-        List<Object> key = Arrays.asList(frame, blurRadiusDp, mPreferences.getAppBarOpacity(),
+        List<Object> key = Arrays.asList(mPreferences.getSurfaceRenderingMode(),
+            frame, blurRadiusDp, mPreferences.getAppBarOpacity(),
             mPreferences.getDockGlassGrain(), mFancierGlassLook, mPreferences.getDockTintStrength());
         if (mFrameGutterShown && mFrameGutterDrawable != null
                 && body.getBackground() == mFrameGutterDrawable && key.equals(mFrameGutterKey)) {
@@ -5957,7 +5980,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             azRowEnabled,
             extraKeysRowEnabled,
             barAlpha,
-            blurRadiusDp
+            blurRadiusDp,
+            MaterialYouSurface.isMaterialYou(mPreferences)
         );
     }
 

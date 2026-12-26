@@ -55,6 +55,14 @@ public final class WallpaperFrostPainter {
      * visibility passes so its GONE wins while frost is active.
      */
     public void updateTopPane() {
+        if (mSurfaces.materialYouMode()) {
+            // Material You wears flat role fills over the glass surfaces; nothing here frosts,
+            // and no terminal glass frost is taken either. Hide what is up and hand the bar's
+            // edge back clean; the ledger goes empty so the next glass-mode pass rebuilds.
+            clearTopPane();
+            mSurfaces.onWindowBarFrostEdge(false);
+            return;
+        }
         // Ride the same triggers: every state change that can move or restyle the top-pane frost
         // can move the terminal's glass pane too.
         mSurfaces.updateTerminalGlassFrost();
@@ -144,6 +152,7 @@ public final class WallpaperFrostPainter {
      * clips it.
      */
     public boolean applyCommandPalette(@NonNull ImageView frost) {
+        if (mSurfaces.materialYouMode()) return false;
         return applyFrost(frost, glassOf(frost, null), topGlassFrostRadiusDp(),
             SurfaceDirtyLedger.FrostRect.COMMAND_PALETTE,
             SurfaceDirtyLedger.FrostRadius.COMMAND_PALETTE, mSurfaces.planeGlassCornerRadiusPx(), 0,
@@ -158,6 +167,7 @@ public final class WallpaperFrostPainter {
      * heights and sharing the palette's made every alternation between them re-aim.
      */
     public boolean applyTerminalSheet(@NonNull ImageView frost) {
+        if (mSurfaces.materialYouMode()) return false;
         return applyFrost(frost, glassOf(frost, mSurfaces.findChromeView(R.id.terminal_sheet_host)),
             topGlassFrostRadiusDp(),
             SurfaceDirtyLedger.FrostRect.TERMINAL_SHEET,
@@ -176,6 +186,7 @@ public final class WallpaperFrostPainter {
      * animated outline clips it.
      */
     public boolean applyAppDrawer(@NonNull ImageView frost) {
+        if (mSurfaces.materialYouMode()) return false;
         return applyFrost(frost, glassOf(frost, null), mSurfaces.effectiveDockBlurRadiusDp(),
             SurfaceDirtyLedger.FrostRect.APP_DRAWER,
             SurfaceDirtyLedger.FrostRadius.APP_DRAWER, mSurfaces.planeGlassCornerRadiusPx(), 0,
@@ -197,6 +208,7 @@ public final class WallpaperFrostPainter {
     public boolean applyOffDockSheet(@NonNull ImageView frost,
                                      @NonNull SurfaceDirtyLedger.FrostRect rectKey,
                                      float cornerRadiusPx) {
+        if (mSurfaces.materialYouMode()) return false;
         return applyOffDockSheet(frost, rectKey, cornerRadiusPx, 0);
     }
 
@@ -208,6 +220,7 @@ public final class WallpaperFrostPainter {
     public boolean applyOffDockSheet(@NonNull ImageView frost,
                                      @NonNull SurfaceDirtyLedger.FrostRect rectKey,
                                      float cornerRadiusPx, int seams) {
+        if (mSurfaces.materialYouMode()) return false;
         followMoves(frost);
         return applyFrost(frost, glassOf(frost, null), mSurfaces.effectiveDockBlurRadiusDp(),
             rectKey, SurfaceDirtyLedger.FrostRadius.OFF_DOCK, cornerRadiusPx, seams, dockCover());
