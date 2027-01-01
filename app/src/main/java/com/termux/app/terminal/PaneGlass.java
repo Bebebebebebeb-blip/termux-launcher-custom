@@ -123,14 +123,35 @@ public final class PaneGlass {
                                 float requestedRadiusPx, boolean terminalPane) {
         if (backdrop == null) return false;
         if (!isActive(style)) {
-            backdrop.setVeilSource(null);
-            backdrop.setVisibility(View.GONE);
+            if (style != null && style.paneCanvasMaterialYou()) {
+                backdrop.releaseGlassResources();
+                backdrop.setVisibility(View.GONE);
+            } else {
+                backdrop.setVeilSource(null);
+                backdrop.setVisibility(View.GONE);
+            }
             // A terminal pane with no slab (Solid: no blur, no grain) still stands on its tint,
             // folded into the wall's ground, and its ink is chosen against what the pane band
             // measures. Measured here, in the pass every tint, opacity and Shade change runs, or
             // the band kept the ground of the last Look that wore a slab and the ink with it.
-            if (terminalPane && style != null) measureBarePane(style, frame);
+            if (terminalPane && style != null && !style.paneCanvasMaterialYou())
+                measureBarePane(style, frame);
             return false;
+        }
+        // Material You: one opaque canvas slab and its hairline, nothing sampled behind it.
+        if (style.paneCanvasMaterialYou()) {
+            backdrop.setVeilSource(null);
+            // Fill only: the border (focus, attention or the resting outlineVariant hairline)
+            // stays PaneRim's, as it was over the glass slab; the wavy float border replaces it.
+            // The fill is the style's tint answer: the activity composes the terminal's own
+            // background over surfaceContainerLowest there, so a transparent terminal shows the
+            // flat canvas role and the opacity setting still lands over it.
+            backdrop.setFlatSlab(
+                style.paneGlassTintColor(),
+                android.graphics.Color.TRANSPARENT, 0f,
+                Math.max(0f, requestedRadiusPx));
+            backdrop.setVisibility(View.VISIBLE);
+            return true;
         }
         // The requested radius, uncapped. Capping it here against the frame's size at dress
         // time was the square-corner defect: a frame is dressed when it is inflated, before
@@ -211,8 +232,13 @@ public final class PaneGlass {
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
             com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(
                 tab.getContext(), false);
-        tab.setGrainPercent(preferences == null ? 0 : preferences.getDockGlassGrain());
-        if (style == null) {
+        boolean materialYou = com.termux.app.chrome.MaterialYouSurface.isMaterialYou(preferences)
+            || (style != null && style.paneCanvasMaterialYou());
+        // Material You: the tab is a flat scrim over the canvas, never glass — no wallpaper
+        // frame is sampled for it and the dock's grain recipe does not reach it.
+        tab.setGrainPercent(materialYou || preferences == null ? 0
+            : preferences.getDockGlassGrain());
+        if (style == null || materialYou) {
             tab.setPaneGlass(null, EMPTY_RECT, null);
             return;
         }

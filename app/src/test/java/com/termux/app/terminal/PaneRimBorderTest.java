@@ -320,6 +320,8 @@ public class PaneRimBorderTest {
             mStockGeometry = stockGeometry;
         }
 
+        boolean materialYou;
+        @Override public boolean paneCanvasMaterialYou() { return materialYou; }
         @Override public boolean paneOpeningLine() { return mOpeningLine; }
         @Override public boolean paneDocked() { return mDocked; }
         @Override public boolean paneRimStockGeometry() { return mStockGeometry; }
@@ -570,6 +572,60 @@ public class PaneRimBorderTest {
                     .TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
             assertFalse("material_you: the concentric line",
                 PaneRim.openingLine(activity, RADIUS) instanceof GradientDrawable);
+        } finally {
+            prefs.setSurfaceRenderingMode(previous);
+        }
+    }
+
+    @Test
+    public void materialYouFocusUsesThePlainConcentricStrokeNotTheGlassRim() {
+        Activity activity = activity();
+        PaneBorderStyle.Palette palette = PaneRim.palette(activity);
+        Style style = new Style(false);
+        style.materialYou = true;
+        FrameLayout frame = new FrameLayout(activity);
+        new PaneRim().apply(frame, true, RADIUS,
+            PaneBorderStyle.decide(2, true, false, palette), style);
+        assertFalse("no gathered-light rim in Material You",
+            frame.getForeground() instanceof com.termux.app.GlassRimDrawable);
+        assertTrue(hasColour(draw(frame), palette.focus));
+        assertFalse("and no glass rim pixels", hasColour(draw(frame), GLASS_RIM));
+    }
+
+    @Test
+    public void materialYouHairlineCarriesTheSharedHalfStrengthOutlineVariant() {
+        Activity activity = activity();
+        int expected = com.termux.app.chrome.MaterialYouSurface.hairlineColor(activity);
+        Drawable line = PaneRim.hairline(activity, RADIUS);
+        line.setBounds(0, 0, SIZE, SIZE);
+        Bitmap bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
+        line.draw(new Canvas(bitmap));
+        int pixel = bitmap.getPixel(SIZE / 2, 0);
+        assertEquals("the hairline's alpha is the shared hairline alpha",
+            Color.alpha(expected), Color.alpha(pixel), 2);
+        assertEquals("red", Color.red(expected), Color.red(pixel), 3);
+        assertEquals("green", Color.green(expected), Color.green(pixel), 3);
+        assertEquals("blue", Color.blue(expected), Color.blue(pixel), 3);
+        assertTrue("a hairline, not solid text ink", Color.alpha(pixel) < 200);
+    }
+
+    @Test
+    public void materialYouLineColourIsTheHairlineRole() {
+        Activity activity = activity();
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(
+                activity, false);
+        assertNotNull(prefs);
+        String previous = prefs.getSurfaceRenderingMode();
+        try {
+            prefs.setSurfaceRenderingMode(
+                com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+                    .TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
+            assertEquals(com.termux.app.chrome.MaterialYouSurface.hairlineColor(activity),
+                PaneRim.lineColour(activity));
+            assertTrue("still the exact role colour beside the hairline",
+                com.termux.app.chrome.MaterialYouSurface.hairlineColor(activity)
+                    == PaneRim.lineColour(activity));
         } finally {
             prefs.setSurfaceRenderingMode(previous);
         }

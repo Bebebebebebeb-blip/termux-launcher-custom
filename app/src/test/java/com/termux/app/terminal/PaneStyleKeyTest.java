@@ -28,6 +28,7 @@ public class PaneStyleKeyTest {
 
     private static final class Style implements PaneSurfaceStyle {
         boolean glass = true;
+        boolean materialYou;
         boolean border = true;
         Bitmap frame = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888);
         final Rect frameRect = new Rect(0, 0, 1080, 2412);
@@ -45,6 +46,7 @@ public class PaneStyleKeyTest {
         int grainLayersBuilt;
 
         @Override public boolean isPaneGlassActive() { return glass; }
+        @Override public boolean paneCanvasMaterialYou() { return materialYou; }
         @Override public boolean paneBorderEnabled() { return border; }
         @Nullable @Override public Bitmap paneGlassBlurFrame() { return frame; }
         @NonNull @Override public Rect paneGlassBlurFrameRect() { return frameRect; }
@@ -97,6 +99,12 @@ public class PaneStyleKeyTest {
         style.glass = false;
         assertNotEquals(base, PaneStyleKey.of(style));
         style.glass = true;
+
+        // The Material You flat canvas paints a different slab than glass, so a mode flip
+        // re-dresses every pane even where the glass switch reads the same.
+        style.materialYou = true;
+        assertNotEquals("the Material You canvas", base, PaneStyleKey.of(style));
+        style.materialYou = false;
 
         // The border preference dresses the pages with a plain line even with the glass off.
         style.border = false;

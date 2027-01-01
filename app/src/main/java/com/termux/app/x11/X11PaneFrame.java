@@ -14,6 +14,7 @@ import com.termux.app.chrome.CornerHold;
 import com.termux.app.chrome.CornerHoldArbiter;
 import com.termux.app.chrome.CornerTabGlyphs;
 import com.termux.app.chrome.CornerZones;
+import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.fragments.settings.termux.GuiAppsSetupPreferencesFragment;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.terminal.PaneContentFrame;
@@ -1365,9 +1366,12 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
         // rather than against the bounding box, where the page's own corner mask would paint the
         // wall over its outer corner and it would read as hanging out past the rounded edge.
         if (mControls != null) {
-            mControls.setPaneBorder(radiusPx, glass
+            boolean materialYou = style != null && style.paneCanvasMaterialYou();
+            mControls.setPaneBorder(radiusPx, glass && !materialYou
                 ? com.termux.app.GlassRimRenderer.strokePx(density)
-                : border ? PaneRim.stockStrokePx(density) : 0f);
+                : materialYou
+                    ? MaterialYouSurface.paneStrokeWidthPx(getContext())
+                    : border ? PaneRim.stockStrokePx(density) : 0f);
             PaneGlass.dressTab(style, mControls);
         }
         // The frame must not clip to its shape here: the mask's arcs lie exactly outside the
@@ -1396,13 +1400,23 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
                 // behind. The arcs are never left open, or the surface would show square.
                 // Only a mask that actually took new paint needs re-aiming: every chrome apply
                 // comes through here, and the page's own layout listener re-aims it when it moves.
-                if (mCornerMask.setGlass(style.wallBehindFrame(), style.paneGlassBlurFrameRect(),
-                    android.graphics.Color.TRANSPARENT, null, 0, radiusPx, null)) {
-                    mCornerMask.invalidateGlassPosition();
+                if (style.paneCanvasMaterialYou()) {
+                    // Material You: the arcs show the flat canvas role, never a wallpaper frame;
+                    // the flat dress releases any frame a glass pass left held by the mask.
+                    mCornerMask.setCornerMaskFallbackColor(style.wallBehindColor());
+                    mCornerMask.setFlatSlab(style.wallBehindColor(),
+                        android.graphics.Color.TRANSPARENT, 0f, radiusPx);
+                    mCornerMask.setParallax(null);
+                } else {
+                    if (mCornerMask.setGlass(style.wallBehindFrame(),
+                        style.paneGlassBlurFrameRect(),
+                        android.graphics.Color.TRANSPARENT, null, 0, radiusPx, null)) {
+                        mCornerMask.invalidateGlassPosition();
+                    }
+                    // The arcs stand in for the wall behind the page, and the wall pans.
+                    mCornerMask.setParallax(style.wallpaperParallax());
+                    mCornerMask.setCornerMaskFallbackColor(style.wallBehindColor());
                 }
-                // The arcs stand in for the wall behind the page, and the wall pans.
-                mCornerMask.setParallax(style.wallpaperParallax());
-                mCornerMask.setCornerMaskFallbackColor(style.wallBehindColor());
             }
         }
         if (border) mRim.apply(this, glass, radiusPx, PaneBorderStyle.lone(), style);

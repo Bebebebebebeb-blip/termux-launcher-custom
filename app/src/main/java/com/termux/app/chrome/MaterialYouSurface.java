@@ -119,11 +119,37 @@ public final class MaterialYouSurface {
      */
     @NonNull
     public static Drawable dock(@NonNull Context context, int strokeWidthPx, int outlineColor) {
+        return dock(context, strokeWidthPx, outlineColor, 0f, ChromeEdgeRule.ALL);
+    }
+
+    /**
+     * The dock in Material You mode at {@code cornerRadiusPx} keeping {@code strokeEdges}: the
+     * same {@code surfaceContainer} fill, with the hairline running only along the edges the glass
+     * rim kept — the docked plank's screen edges stay square and stroke-free, the floating capsule
+     * wears the whole hairline. The corner radii follow {@link #cornerRadii} exactly as the status
+     * strip does.
+     */
+    @NonNull
+    public static Drawable dock(@NonNull Context context, int strokeWidthPx, int outlineColor,
+                                float cornerRadiusPx, int strokeEdges) {
         GradientDrawable fill = new GradientDrawable();
         fill.setColor(M3.surfaceContainer(context));
         fill.setDither(true);
-        fill.setStroke(Math.max(1, strokeWidthPx), SchemeTone.withAlpha(outlineColor, 0.5f));
-        return fill;
+        fill.setCornerRadii(cornerRadii(cornerRadiusPx, strokeEdges));
+        int edges = strokeEdges & ChromeEdgeRule.ALL;
+        if (edges == ChromeEdgeRule.NONE || strokeWidthPx <= 0) return fill;
+        GradientDrawable hairline = new GradientDrawable();
+        hairline.setColor(Color.TRANSPARENT);
+        hairline.setCornerRadii(cornerRadii(cornerRadiusPx, strokeEdges));
+        hairline.setStroke(Math.max(1, strokeWidthPx), SchemeTone.withAlpha(outlineColor, 0.5f));
+        if (edges == ChromeEdgeRule.ALL) {
+            fill.setStroke(Math.max(1, strokeWidthPx), SchemeTone.withAlpha(outlineColor, 0.5f));
+            return fill;
+        }
+        int reachPx = Math.round(Math.max(0f, cornerRadiusPx)
+            + context.getResources().getDisplayMetrics().density * 2f);
+        return new LayerDrawable(new Drawable[] {
+            fill, new OpenEdgeDrawable(hairline, ChromeEdgeRule.ALL & ~edges, reachPx)});
     }
 
     /**
@@ -179,6 +205,37 @@ public final class MaterialYouSurface {
             fill.setStroke(Math.max(1, strokeWidthPx),
                 SchemeTone.withAlpha(outlineColor, 0.5f));
         return fill;
+    }
+
+    /**
+     * A pane slab's flat fill in Material You mode: {@code surfaceContainerLowest}, the canvas
+     * role behind the terminal. One opaque colour — no frost is sampled and the terminal's own
+     * background paints over it.
+     */
+    @ColorInt
+    public static int paneFill(@NonNull Context context) {
+        return M3.surfaceContainerLowest(context);
+    }
+
+    /** The stroke colour a pane slab's hairline carries in Material You mode: {@code outlineVariant}. */
+    @ColorInt
+    public static int paneStrokeColor(@NonNull Context context) {
+        return M3.outlineVariant(context);
+    }
+
+    /**
+     * The hairline colour every Material You surface strokes with: {@code outlineVariant} at half
+     * strength — the one value the dock, status strip, canvas slab and pane border all share, so
+     * a fill and its line cannot disagree about the role or the alpha.
+     */
+    @ColorInt
+    public static int hairlineColor(@NonNull Context context) {
+        return SchemeTone.withAlpha(M3.outlineVariant(context), 0.5f);
+    }
+
+    /** The hairline width in pixels, one rounded dp at least one pixel. */
+    public static float paneStrokeWidthPx(@NonNull Context context) {
+        return Math.max(1f, Math.round(context.getResources().getDisplayMetrics().density));
     }
 
     /**

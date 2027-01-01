@@ -1,7 +1,9 @@
 package com.termux.app.x11;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Application;
@@ -136,24 +138,64 @@ public class X11PaneFrameGlassTest {
         assertEquals(View.GONE, mask.getVisibility());
     }
 
+    /**
+     * Material You dresses the Display page's slab flat, releases the mask's sampled frame, and
+     * faces the arcs with the flat role rather than stale wallpaper; switching back to glass
+     * re-dresses both with the sampled frame.
+     */
+    @Test
+    public void materialYouDressesTheSlabAndArcMaskFlatAndReleasesTheFrame() {
+        Activity activity = activity();
+        X11PaneFrame page = page(activity);
+        Bitmap frame = Bitmap.createBitmap(40, 60, Bitmap.Config.ARGB_8888);
+        page.applyStyle(new Style(true, true, false, frame));
+        PaneGlassBackdropView glass = page.findViewById(R.id.x11_pane_glass);
+        PaneGlassBackdropView mask = page.findViewById(R.id.x11_pane_corner_mask);
+        assertFalse(glass.flatSlab());
+        assertFalse(mask.flatSlab());
+        assertNotNull("the glass mask holds the sampled frame", mask.heldFrame());
+
+        page.applyStyle(new Style(true, true, true, frame));
+        assertTrue("Material You slab is flat", glass.flatSlab());
+        assertNull("and releases the sampled frame", glass.heldFrame());
+        assertTrue("the arc mask is flat too", mask.flatSlab());
+        assertNull("releasing the mask's frame", mask.heldFrame());
+
+        page.applyStyle(new Style(true, true, false, frame));
+        assertFalse(glass.flatSlab());
+        assertFalse(mask.flatSlab());
+        assertNotNull("back on glass the mask samples the frame again", mask.heldFrame());
+    }
+
     /** A style with nothing but the switch and a radius: the slab needs no wallpaper to show. */
     private static final class Style implements PaneSurfaceStyle {
         private final boolean mGlass;
         private final boolean mBorder;
+        private final boolean mMaterialYou;
+        @Nullable private final Bitmap mFrame;
 
         Style(boolean glass) {
             this(glass, glass);
         }
 
         Style(boolean glass, boolean border) {
+            this(glass, border, false, null);
+        }
+
+        Style(boolean glass, boolean border, boolean materialYou, @Nullable Bitmap frame) {
             mGlass = glass;
             mBorder = border;
+            mMaterialYou = materialYou;
+            mFrame = frame;
         }
 
         @Override public boolean isPaneGlassActive() { return mGlass; }
+        @Override public boolean paneCanvasMaterialYou() { return mMaterialYou; }
         @Override public boolean paneBorderEnabled() { return mBorder; }
-        @Override @Nullable public Bitmap paneGlassBlurFrame() { return null; }
-        @Override @NonNull public Rect paneGlassBlurFrameRect() { return new Rect(); }
+        @Override @Nullable public Bitmap paneGlassBlurFrame() { return mFrame; }
+        @Override @NonNull public Rect paneGlassBlurFrameRect() {
+            return mFrame == null ? new Rect() : new Rect(0, 0, mFrame.getWidth(), mFrame.getHeight());
+        }
         @Override @Nullable public android.graphics.ColorFilter paneGlassFrostFilter() {
             return null;
         }
@@ -164,5 +206,7 @@ public class X11PaneFrameGlassTest {
         @Override public int paneGlassGrainStrength() { return 0; }
         @Override public float paneGlassCornerRadiusPx() { return RADIUS_PX; }
         @Override public int paneGapDp() { return 4; }
+        @Override @Nullable public Bitmap wallBehindFrame() { return mFrame; }
+        @Override public int wallBehindColor() { return 0xFF102030; }
     }
 }

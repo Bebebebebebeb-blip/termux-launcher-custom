@@ -6125,9 +6125,13 @@ public class TerminalPaneController {
             // On glass the float's fill would sit between the frost and the text and flatten the
             // slab back to a panel; the pane's own glass is the float's surface instead.
             if (!paneGlassActive()) {
-                content.setBackgroundColor(MaterialColors.getColor(getContext(),
-                    com.termux.shared.R.attr.termuxColorSurfacePanel,
-                    ContextCompat.getColor(getContext(), R.color.termux_surface_panel)));
+                if (materialYouMode()) {
+                    content.setBackgroundColor(MaterialYouSurface.paneFill(getContext()));
+                } else {
+                    content.setBackgroundColor(MaterialColors.getColor(getContext(),
+                        com.termux.shared.R.attr.termuxColorSurfacePanel,
+                        ContextCompat.getColor(getContext(), R.color.termux_surface_panel)));
+                }
             }
             // pane_active_border is a foreground stroke, not a clip — without this the terminal's
             // own rectangular cell-background fill pokes a black triangle past each rounded corner.

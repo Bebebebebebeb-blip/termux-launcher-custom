@@ -791,6 +791,70 @@ public class PaneGlassBackdropViewTest {
             backdrop.paneDimAlpha());
     }
 
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void materialYouFlatSlabDrawsTheFillAndItsHairlineAndIsIdempotent() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
+        backdrop.layout(0, 0, 100, 100);
+        assertTrue(backdrop.setFlatSlab(0xFF102030, 0xFF00FF00, 4f, 0f));
+        assertTrue("it is the flat canvas", backdrop.flatSlab());
+        assertFalse("the same slab again re-dresses nothing",
+            backdrop.setFlatSlab(0xFF102030, 0xFF00FF00, 4f, 0f));
+
+        Bitmap out = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        backdrop.draw(new Canvas(out));
+        assertEquals("the opaque canvas fill", 0xFF102030, out.getPixel(50, 50));
+        assertEquals("the hairline sits concentric one stroke in", 0xFF00FF00,
+            out.getPixel(2, 50));
+        assertEquals("inside the hairline the fill runs on", 0xFF102030, out.getPixel(5, 50));
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void materialYouFlatSlabReleasesTheSampledGlassAndStandsDownOverLiveVideo() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
+        Bitmap frame = Bitmap.createBitmap(40, 60, Bitmap.Config.ARGB_8888);
+        backdrop.setGlass(frame, new Rect(0, 0, 40, 60), 0x40FF0000, null, 0, 12f, null);
+        assertSame("glass holds its frame", frame, backdrop.heldFrame());
+        backdrop.setVisibility(android.view.View.VISIBLE);
+
+        assertTrue(backdrop.setFlatSlab(0xFF102030, 0x80FFFFFF, 2f, 12f));
+        assertNull("the flat canvas holds no wallpaper frame", backdrop.heldFrame());
+        assertNull("nor a crossfade frame", backdrop.fadingFrame());
+        assertFalse("and draws no edge for the border to yield to", backdrop.drawsEdge());
+
+        backdrop.layout(0, 0, 100, 100);
+        backdrop.setVideoPassthrough(true);
+        backdrop.setPaneDimAlpha(64);
+        Bitmap out = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        backdrop.draw(new Canvas(out));
+        int pixel = out.getPixel(50, 50);
+        assertEquals("over live video only the dim veil survives", 64,
+            android.graphics.Color.alpha(pixel));
+
+        backdrop.setVideoPassthrough(false);
+        out = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        backdrop.draw(new Canvas(out));
+        assertEquals("back on a still the opaque canvas returns", 0xFF102030,
+            out.getPixel(50, 50));
+    }
+
+    @Test
+    public void releaseGlassResourcesLetsHeldFramesGo() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
+        Bitmap frame = Bitmap.createBitmap(40, 60, Bitmap.Config.ARGB_8888);
+        backdrop.setGlass(frame, new Rect(0, 0, 40, 60), 0x40FF0000, null, 0, 12f, null);
+        assertSame(frame, backdrop.heldFrame());
+        backdrop.releaseGlassResources();
+        assertNull(backdrop.heldFrame());
+        assertNull(backdrop.fadingFrame());
+        backdrop.releaseGlassResources();
+        assertNull("releasing twice stays empty", backdrop.heldFrame());
+    }
+
     private static int drawnPixel(PaneGlassBackdropView backdrop) {
         Bitmap still = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
         backdrop.draw(new Canvas(still));

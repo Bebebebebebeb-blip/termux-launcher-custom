@@ -15,6 +15,13 @@ public interface PaneSurfaceStyle {
     /** True while each pane should carry its own glass slab (frost, tint, grain, rim). */
     boolean isPaneGlassActive();
     /**
+     * True while the mode is Material You: the pane slab is an opaque
+     * {@code surfaceContainerLowest} fill with an {@code outlineVariant} hairline, no frost,
+     * tint, grain, veil or refraction. Geometry, radius and the slab's visibility are unchanged;
+     * only what it is painted with moves. False keeps the glass slab exactly as it was.
+     */
+    default boolean paneCanvasMaterialYou() { return false; }
+    /**
      * True while the border preference is on: every place's frame wears a line — the slab's lit
      * rim on glass, the plain stroke otherwise — in every mode, so the border drag that pages the
      * wall ({@code wall/BorderDrag}) has the same target on the Widgets and Display pages as on

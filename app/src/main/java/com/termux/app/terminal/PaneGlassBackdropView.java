@@ -123,6 +123,16 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private boolean mDressed;
     private int mTintColor;
     private float mRadiusPx;
+    /**
+     * The Material You canvas slab: an opaque flat fill and its hairline drawn directly, with no
+     * frame, shader, frost filter, grain, veil or refraction. {@link #setGlass} clears it before a
+     * glass dress, and {@link #setFlatSlab} releases every glass bitmap in turn.
+     */
+    private boolean mFlat;
+    private int mFlatFillColor;
+    private int mFlatStrokeColor;
+    private float mFlatStrokeWidthPx;
+    private final Paint mFlatPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** Non-zero while this view paints only the corner arcs of an opaque page. */
     private float mCornerMaskRadiusPx;
     /** Painted in the arcs over the frame, or alone when there is none: a corner is never left open. */
@@ -257,13 +267,16 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                             @Nullable Drawable grain, int grainStrength, float radiusPx,
                             @Nullable ColorFilter frostFilter, boolean crossfade) {
         Bitmap requested = frame != null && !frame.isRecycled() ? frame : null;
+        boolean wasFlat = mFlat;
+        mFlat = false;
         // The frame kept while a fresh one is in flight is only kept while it can still be drawn:
         // a recycled one goes tint-only until the next pass hands a real frame, rather than being
         // wrapped in a shader (which throws for a recycled bitmap).
         Bitmap held = mFrame != null && !mFrame.isRecycled() ? mFrame : null;
         Bitmap live = requested != null ? requested : held;
-        if (mDressed && live == mFrame && mTintColor == tintColor && mRadiusPx == radiusPx
-            && mGrainStrength == grainStrength && (mGrain == null) == (grain == null)
+        if (!wasFlat && mDressed && live == mFrame && mTintColor == tintColor
+            && mRadiusPx == radiusPx && mGrainStrength == grainStrength
+            && (mGrain == null) == (grain == null)
             && mFrostFilter == frostFilter && mFrameRect.equals(frameRect)) {
             return false;
         }
@@ -302,6 +315,93 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         mAimStale = true;   // force the matrix to be rebuilt against the new frame
         invalidate();
         return true;
+    }
+
+    /**
+     * Dress this pane as the Material You canvas slab: an opaque flat fill cut at {@code radiusPx}
+     * with an optional hairline stroke, releasing every glass resource the pane held (frame,
+     * crossfade, refraction program, grain, rim and veil) so no blur frame stays referenced by a
+     * slab that no longer draws one. Idempotent like {@link #setGlass}.
+     *
+     * @return true when this call actually re-dressed the pane
+     */
+    public boolean setFlatSlab(int fillColor, int strokeColor, float strokeWidthPx,
+                               float radiusPx) {
+        float radius = Math.max(0f, radiusPx);
+        float stroke = Math.max(0f, strokeWidthPx);
+        if (mDressed && mFlat && mFlatFillColor == fillColor
+            && mFlatStrokeColor == strokeColor && mFlatStrokeWidthPx == stroke
+            && mRadiusPx == radius) {
+            return false;
+        }
+        mDressed = true;
+        mFlat = true;
+        mFlatFillColor = fillColor;
+        mFlatStrokeColor = strokeColor;
+        mFlatStrokeWidthPx = stroke;
+        mRadiusPx = radius;
+        // Release the glass side: nothing sampled, painted or held for the blur cache here.
+        clearGlassResources();
+        tellEdge();
+        invalidate();
+        return true;
+    }
+
+    /**
+     * Drop every glass resource held here — frame, clear frame, shaders, grain, rim, frost
+     * filter, veil, programs and parallax — without touching the flat-slab state. Shared by
+     * {@link #setFlatSlab} and by a slab that is hidden or replaced by an opaque role fill, so no
+     * blur frame stays referenced by a surface that draws none.
+     */
+    private void clearGlassResources() {
+        mFrame = null;
+        mFrameShader = null;
+        mPreviousFrame = null;
+        mPreviousFrameShader = null;
+        mClearFrame = null;
+        mClearShader = null;
+        mGrain = null;
+        mGrainStrength = 0;
+        mRim = null;
+        mRimRadiusPx = PaneGlass.NO_RIM;
+        mFrostFilter = null;
+        mVeilSource = null;
+        mVeilColor = android.graphics.Color.TRANSPARENT;
+        mVeilRect.setEmpty();
+        mCrossfade.cancel();
+        mLook = null;
+        mProgram = null;
+        mPreviousProgram = null;
+        mSpareProgram = null;
+        mParallax = null;
+        mAimStale = true;
+    }
+
+    /**
+     * Stand a slab down to no glass at all, like {@link #setFlatSlab} but keeping it hidden
+     * rather than painting a flat fill: every held frame and shader is released. Idempotent.
+     */
+    public void releaseGlassResources() {
+        if (mFlat) {
+            mFlat = false;
+            mFlatFillColor = android.graphics.Color.TRANSPARENT;
+            mFlatStrokeColor = android.graphics.Color.TRANSPARENT;
+            mFlatStrokeWidthPx = 0f;
+        }
+        if (mFrame == null && mFrameShader == null && mPreviousFrame == null
+            && mClearFrame == null && mGrain == null && mRim == null && mFrostFilter == null
+            && mVeilSource == null && mLook == null && mProgram == null && mParallax == null
+            && mVeilColor == android.graphics.Color.TRANSPARENT) {
+            return;
+        }
+        clearGlassResources();
+        tellEdge();
+        invalidate();
+    }
+
+    /** Whether this slab is currently drawing the Material You flat canvas. */
+    public boolean flatSlab() {
+        return mFlat;
     }
 
     /**
@@ -526,8 +626,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      */
     @Override
     public boolean drawsEdge() {
-        return getVisibility() == View.VISIBLE && !behindIsLiveContent() && mProgram != null
-            && mFrame != null && !mFrame.isRecycled();
+        return !mFlat && getVisibility() == View.VISIBLE && !behindIsLiveContent()
+            && mProgram != null && mFrame != null && !mFrame.isRecycled();
     }
 
     @Override
@@ -816,11 +916,55 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         return (alpha << 24) | (mVeilColor & 0x00FFFFFF);
     }
 
+    /** The Material You canvas slab: opaque fill round the capped radius, hairline inset by half. */
+    private void drawFlatSlab(@NonNull Canvas canvas, int width, int height) {
+        float radius = PaneShape.radiusForBounds(mRadiusPx, width, height);
+        mFlatPaint.setStyle(Paint.Style.FILL);
+        mFlatPaint.setColor(mFlatFillColor);
+        canvas.drawRoundRect(0f, 0f, width, height, radius, radius, mFlatPaint);
+        if (mFlatStrokeWidthPx > 0f && android.graphics.Color.alpha(mFlatStrokeColor) > 0) {
+            float half = mFlatStrokeWidthPx / 2f;
+            mFlatPaint.setStyle(Paint.Style.STROKE);
+            mFlatPaint.setStrokeWidth(mFlatStrokeWidthPx);
+            mFlatPaint.setColor(mFlatStrokeColor);
+            float innerRadius = Math.max(0f, radius - half);
+            canvas.drawRoundRect(half, half, width - half, height - half,
+                innerRadius, innerRadius, mFlatPaint);
+        }
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         int width = getWidth();
         int height = getHeight();
         if (width <= 0 || height <= 0) return;
+        if (mFlat) {
+            // A mask in Material You has no wallpaper frame to sample: the same flat fill paints
+            // only the four arcs outside the page's rounded outline, never the page itself.
+            if (mCornerMaskRadiusPx > 0f) {
+                int save = canvas.save();
+                canvas.clipPath(cornerMaskPath(width, height));
+                mFlatPaint.setStyle(Paint.Style.FILL);
+                mFlatPaint.setColor(android.graphics.Color.alpha(mCornerMaskFallbackColor) > 0
+                    ? mCornerMaskFallbackColor : mFlatFillColor);
+                canvas.drawRect(0f, 0f, width, height, mFlatPaint);
+                canvas.restoreToCount(save);
+                return;
+            }
+            // Over live video the opaque canvas stands down the same way the glass roof does on
+            // the wall pages: only the dim survives so the moving picture stays visible, never an
+            // opaque sheet over it. A still keeps the flat slab.
+            if (mVideoPassthrough) {
+                int veil = passthroughVeilColor();
+                if (android.graphics.Color.alpha(veil) > 0) {
+                    mTintPaint.setColor(veil);
+                    canvas.drawRect(0f, 0f, width, height, mTintPaint);
+                }
+                return;
+            }
+            drawFlatSlab(canvas, width, height);
+            return;
+        }
         int save = canvas.save();
         if (mCornerMaskRadiusPx > 0f) {
             // Everything outside the rounded page, which is exactly the four arcs.

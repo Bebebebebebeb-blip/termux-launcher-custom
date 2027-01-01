@@ -93,6 +93,8 @@ public final class PaneRim {
     private boolean mGlow;
     private int mGlowColour;
     private boolean mGlass;
+    /** True while this border was built for Material You: see {@link #apply}. */
+    private boolean mMaterialYou;
     private boolean mGradientRim;
     private boolean mDocked;
     private boolean mOpeningLine;
@@ -143,9 +145,14 @@ public final class PaneRim {
         boolean docked = style != null && style.paneDocked();
         boolean openingLine = style != null && style.paneOpeningLine();
         boolean stockGeometry = style != null && style.paneRimStockGeometry();
+        // The style is the surface's own answer for this frame (the pane host's in the app);
+        // fall back to the stored mode only for a bare caller with no style to ask.
+        boolean materialYou = style != null
+            ? style.paneCanvasMaterialYou() : materialYouMode(frame.getContext());
 
         boolean reusable = mDrawable != null && frame.getForeground() == mDrawable
             && mKind == decision.kind && mColour == decision.colour && mGlass == glass
+            && mMaterialYou == materialYou
             && mGlow == decision.glow && mGlowColour == decision.glowColour
             && mRadiusPx == radius && mGradientRim == gradientRim && mDocked == docked
             && mOpeningLine == openingLine && mStockGeometry == stockGeometry && mSlab == slab;
@@ -163,6 +170,7 @@ public final class PaneRim {
         mGlow = decision.glow;
         mGlowColour = decision.glowColour;
         mGlass = glass;
+        mMaterialYou = materialYou;
         mGradientRim = gradientRim;
         mDocked = docked;
         mOpeningLine = openingLine;
@@ -184,7 +192,7 @@ public final class PaneRim {
                     mDrawable = new PaneDividerEdges(frame, decision.colour, density);
                     break;
                 }
-                mDrawable = glass
+                mDrawable = glass && !materialYou
                     ? new com.termux.app.GlassRimDrawable(density, radius, decision.colour)
                     : stroke(radius, decision.colour, density, stockGeometry);
                 break;
@@ -272,14 +280,36 @@ public final class PaneRim {
                 preferences.getSurfaceRenderingMode());
     }
 
+    /** Whether Material You mode is the stored rendering mode; null preferences are glass. */
+    private static boolean materialYouMode(@NonNull Context context) {
+        return com.termux.app.chrome.MaterialYouSurface.isMaterialYou(
+            TermuxAppSharedPreferences.build(context, false));
+    }
+
     /**
      * The plain line's colour: the theme's outline role (so light, dark, black and the scheme's
      * chrome each resolve their own) at the divider's strength. Also the Docked opening's line.
+     * In Material You mode the role is {@code outlineVariant}, the same hairline the canvas slab
+     * wears, so the border and the slab edge cannot disagree.
      */
     static int lineColour(@NonNull Context context) {
+        if (materialYouMode(context))
+            return com.termux.app.chrome.MaterialYouSurface.hairlineColor(context);
         return ColorUtils.setAlphaComponent(MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorOutline,
             ContextCompat.getColor(context, R.color.termux_outline_variant)), 150);
+    }
+
+    /**
+     * The Material You pane hairline at {@code radiusPx}: the plain {@code outlineVariant} stroke
+     * at the shared hairline colour, cut by {@link #stroke} so it stays concentric with the flat
+     * canvas slab's fill arc exactly as the plain border does in the other modes. No gathered
+     * light, no gradient rim.
+     */
+    @NonNull
+    public static Drawable hairline(@NonNull Context context, float radiusPx) {
+        return stroke(Math.max(0f, radiusPx), lineColour(context),
+            context.getResources().getDisplayMetrics().density, false);
     }
 
     /**

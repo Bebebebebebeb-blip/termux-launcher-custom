@@ -708,7 +708,7 @@ public final class WidgetPaneFrame extends PaneContentFrame {
         boolean glass;
         if (materialYouCanvas) {
             if (mGlass != null) {
-                mGlass.setVeilSource(null);
+                mGlass.releaseGlassResources();
                 mGlass.setVisibility(View.GONE);
             }
             float radiusPx = PaneShape.radiusForBounds(requestedRadiusPx,
