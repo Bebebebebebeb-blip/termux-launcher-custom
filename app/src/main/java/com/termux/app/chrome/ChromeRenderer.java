@@ -338,7 +338,7 @@ public final class ChromeRenderer {
         mBlurHeartbeatRunnable = new Runnable() {
             @Override
             public void run() {
-                if (!mSurfaces.isActivityVisible()) {
+                if (!mSurfaces.isActivityVisible() || mSurfaces.materialYouMode()) {
                     return;
                 }
                 ChromeSpec spec = mSurfaces.buildChromeSpec();
@@ -353,7 +353,7 @@ public final class ChromeRenderer {
             }
         };
         mBlurRecoveryRunnable = () -> {
-            if (!mSurfaces.isActivityVisible()) {
+            if (!mSurfaces.isActivityVisible() || mSurfaces.materialYouMode()) {
                 return;
             }
             ChromeSpec spec = mSurfaces.buildChromeSpec();
@@ -422,7 +422,7 @@ public final class ChromeRenderer {
      * terminal glass, then one coalesced render.
      */
     private void onBlurFrameReady() {
-        if (mDestroyed) return;
+        if (mDestroyed || mSurfaces.materialYouMode()) return;
         mLedger.markAllBackdropsDirty();
         mLedger.markFrostDirty();
         mSurfaces.updateTerminalGlassFrost();
@@ -510,8 +510,27 @@ public final class ChromeRenderer {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Trace.isEnabled();
     }
 
+    /** The rendering mode the last sync saw, for the glass→Material You blur release (D4). */
+    private boolean mLastMaterialYouMode;
+    private boolean mModeKnown;
+
     private void sync(int scopes) {
         armFirstFrameGate();
+        boolean materialYou = mSurfaces.materialYouMode();
+        if (mModeKnown && materialYou != mLastMaterialYouMode) {
+            if (materialYou) {
+                // Material You paints opaque role fills and holds no blur frame at rest: drop
+                // every resident blur and stop the idle health polling that would re-bake it.
+                // Switching back to glass asks for a fresh bake, so the wallpaper is never stale.
+                mBlurCache.clear();
+                mHandler.removeCallbacks(mBlurHeartbeatRunnable);
+                mHandler.removeCallbacks(mBlurRecoveryRunnable);
+            } else {
+                mLedger.markAllBackdropsDirty();
+            }
+        }
+        mModeKnown = true;
+        mLastMaterialYouMode = materialYou;
         noteChromeShade();
         if ((scopes & SCOPE_WALLPAPER_BLUR_CACHE) != 0) {
             mBlurCache.clear();
@@ -897,6 +916,7 @@ public final class ChromeRenderer {
 
     private void restartBlurHeartbeat() {
         mHandler.removeCallbacks(mBlurHeartbeatRunnable);
+        if (mSurfaces.materialYouMode()) return;
         ChromeSpec spec = mSurfaces.buildChromeSpec();
         if (mSurfaces.isActivityVisible() && spec.toolbarShown && spec.blurEnabled) {
             mHandler.postDelayed(mBlurHeartbeatRunnable, ACCESSORY_BLUR_BACKSTOP_MS);
@@ -905,6 +925,7 @@ public final class ChromeRenderer {
 
     private void scheduleBlurRecovery() {
         mHandler.removeCallbacks(mBlurRecoveryRunnable);
+        if (mSurfaces.materialYouMode()) return;
         ChromeSpec spec = mSurfaces.buildChromeSpec();
         if (mSurfaces.isActivityVisible() && spec.toolbarShown && spec.blurEnabled) {
             mHandler.postDelayed(mBlurRecoveryRunnable, ACCESSORY_BLUR_RECOVERY_RETRY_MS);

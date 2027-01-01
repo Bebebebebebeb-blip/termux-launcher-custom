@@ -562,6 +562,27 @@ public class ChromeRendererTest {
         }
     }
 
+    /** Entering Material You releases resident blur frames; returning to glass marks them stale. */
+    @Test
+    public void enteringMaterialYouReleasesHeldBlurFrames() {
+        View wallpaperFrame = new View(RuntimeEnvironment.getApplication());
+        chrome.blurCache().obtain(0, wallpaperFrame);
+        assertEquals("glass holds a blurred frame", 1, chrome.blurCache().residentRadiiCount());
+        try {
+            surfaces.materialYou = true;
+            chrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+            assertEquals("material You holds no blur frame at rest",
+                0, chrome.blurCache().residentRadiiCount());
+
+            surfaces.materialYou = false;
+            chrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+            assertTrue("returning to glass re-samples every backdrop",
+                chrome.ledger().isDirty(SurfaceDirtyLedger.Backdrop.ACCESSORY));
+        } finally {
+            mainLooper().idle();
+        }
+    }
+
     /** Glass still notes its own glass base as the nominal shade, as it always did. */
     @Test
     public void glassStillNotesTheGlassBaseAsTheNominalShade() {
