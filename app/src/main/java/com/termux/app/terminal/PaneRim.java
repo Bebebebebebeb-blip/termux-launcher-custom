@@ -266,11 +266,10 @@ public final class PaneRim {
     }
 
     /**
-     * Whether {@code context}'s rendering mode is Liquid Glass, whose plain line is the stock
-     * {@code GradientDrawable} geometry: the mode read straight from preferences, since the
-     * opening line is drawn by hosts that may hold no {@link PaneSurfaceStyle}. No preferences
-     * to read is the default mode, which is Liquid. HyprYou — and the legacy Material You it
-     * migrated from, which the getter still answers for a not-yet-migrated store — is not.
+     * Whether {@code context}'s rendering mode is legacy Liquid Glass, whose plain line is the
+     * stock {@code GradientDrawable} geometry: the mode read straight from preferences, since
+     * the opening line is drawn by hosts that may hold no {@link PaneSurfaceStyle}. Only legacy
+     * Liquid Glass installs keep it; HyprYou (the default) and Material You do not.
      */
     private static boolean stockGeometryFor(@NonNull Context context) {
         TermuxAppSharedPreferences preferences =
