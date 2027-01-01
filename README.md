@@ -25,7 +25,7 @@ surface — blur, opacity, grain, corner radius, edge gap — is themable on its
 ## Screenshots
 
 Captured on a Lenovo TB128FU running this fork (1.3.0+dev), with a live video wallpaper and
-the HyprYou look:
+the Material You Light look:
 
 <p align="center">
   <img src="screenshots/01-home-terminal.png" alt="Home terminal: a fastfetch pane floating over a live video wallpaper, app tiles on the left, clock, music and GitHub widgets on the right, under the Material You Light top bar" width="100%">
@@ -85,7 +85,7 @@ the HyprYou look:
   soft corners on floating cards, system themed icons in your accent colour, an opaque keyboard
   and flat panes with an outline hairline instead of blur
 - Switch between them at the top of the Appearance editor. All Look sliders stay live in both
-  modes, and switching back to HyprYou brings your glass values back exactly as you left them
+  modes, and switching back to Material You Light brings your glass values back exactly as you left them
 - **Live video wallpapers**, picked in the theme picker (Ctrl+Alt+T) or with
   `launcherctl wallpaper set`, playing through glass panes and the widgets page
 - The Appearance editor tunes every surface separately: blur, opacity, grain, corner radius and
