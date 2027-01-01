@@ -148,17 +148,17 @@ public class AppearanceSnapshotTest {
         AppearanceSnapshot entry = AppearanceSnapshot.capture(preferences);
         String before = AppearanceSnapshot.signatureOf(preferences);
 
-        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU_LIGHT);
         assertNotEquals(before, AppearanceSnapshot.signatureOf(preferences));
         entry.restore(preferences);
         assertEquals(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU,
             preferences.getSurfaceRenderingMode());
         assertEquals(before, AppearanceSnapshot.signatureOf(preferences));
 
-        // And the way back: captured in Material You, a switch to glass undoes to Material You.
+        // And the way back: captured in Expressive, a switch to Light undoes to Expressive.
         preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
         AppearanceSnapshot materialYou = AppearanceSnapshot.capture(preferences);
-        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU_LIGHT);
         materialYou.restore(preferences);
         assertEquals(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU,
             preferences.getSurfaceRenderingMode());

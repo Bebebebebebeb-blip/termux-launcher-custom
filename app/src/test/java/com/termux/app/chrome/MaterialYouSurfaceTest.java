@@ -54,7 +54,7 @@ public class MaterialYouSurfaceTest {
     }
 
     @Test
-    public void glassIsNotMaterialYouAndUnknownFallsBackToHyprYou() {
+    public void glassIsNotMaterialYouAndUnknownFallsBackToExpressive() {
         assertEquals(TERMUX_APP.SURFACE_RENDERING_GLASS, preferences.getSurfaceRenderingMode());
         assertFalse(MaterialYouSurface.isMaterialYou(preferences));
         assertFalse(MaterialYouSurface.isMaterialYou(null));
@@ -62,7 +62,7 @@ public class MaterialYouSurfaceTest {
         preferences.setSurfaceRenderingMode("from-a-newer-build");
         assertEquals(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU,
             preferences.getSurfaceRenderingMode());
-        assertFalse(MaterialYouSurface.isMaterialYou(preferences));
+        assertTrue(MaterialYouSurface.isMaterialYou(preferences));
 
         preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
         assertTrue(MaterialYouSurface.isMaterialYou(preferences));
