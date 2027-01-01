@@ -54,8 +54,8 @@ public class MaterialYouSurfaceTest {
     }
 
     @Test
-    public void hyprYouIsTheDefaultAndTheFallbackForAnythingUnknown() {
-        assertEquals(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU, preferences.getSurfaceRenderingMode());
+    public void glassIsNotMaterialYouAndUnknownFallsBackToHyprYou() {
+        assertEquals(TERMUX_APP.SURFACE_RENDERING_GLASS, preferences.getSurfaceRenderingMode());
         assertFalse(MaterialYouSurface.isMaterialYou(preferences));
         assertFalse(MaterialYouSurface.isMaterialYou(null));
 

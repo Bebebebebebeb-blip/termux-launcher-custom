@@ -116,7 +116,7 @@
          mode; the toggle takes the full content width in two equal segments, each minWidth 0
          with autosizing text and one ellipsised line, so Large text shrinks the words rather
          than pushing the row out. The autosize floor is 10sp, like the other two-segment
-         toggles. -->
+         toggles; 8sp here so the longer look names fit at Large text. -->
     <com.google.android.material.button.MaterialButtonToggleGroup
         android:id="@+id/appearance_editor_rendering_mode"
         android:layout_width="0dp"
@@ -139,7 +139,7 @@
             android:minWidth="0dp"
             android:text="@string/appearance_editor_rendering_hypr_you"
             app:autoSizeMaxTextSize="14sp"
-            app:autoSizeMinTextSize="10sp"
+            app:autoSizeMinTextSize="8sp"
             app:autoSizeStepGranularity="1sp"
             app:autoSizeTextType="uniform" />
 
@@ -154,7 +154,7 @@
             android:minWidth="0dp"
             android:text="@string/appearance_editor_rendering_material_you"
             app:autoSizeMaxTextSize="14sp"
-            app:autoSizeMinTextSize="10sp"
+            app:autoSizeMinTextSize="8sp"
             app:autoSizeStepGranularity="1sp"
             app:autoSizeTextType="uniform" />
     </com.google.android.material.button.MaterialButtonToggleGroup>
