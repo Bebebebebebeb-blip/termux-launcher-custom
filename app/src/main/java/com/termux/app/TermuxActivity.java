@@ -6031,7 +6031,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int keyboardHeight = keyboardShown ? mKeyboardGeometry.measureHeightPx() : 0;
         if (mPreferences == null) {
             return new ChromeSpec(false, keyboardShown, keyboardHeight,
-                false, false, false, false, 1.0f, 0);
+                false, false, false, false, 1.0f, 0, false);
         }
         // Mirror the metrics-side collapse: zero-height dock rows still paint at full size through
         // the stack's clipChildren=false chain, so the render state must hide them outright. A row
