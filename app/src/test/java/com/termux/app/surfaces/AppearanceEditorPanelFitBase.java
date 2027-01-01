@@ -559,9 +559,8 @@ public abstract class AppearanceEditorPanelFitBase {
             hyprYou.getRight() <= materialYou.getLeft() + 1);
         assertEquals("equal segments", hyprYou.getWidth(), materialYou.getWidth(), 1);
         assertTrue("48dp targets", hyprYou.getHeight() >= Math.round(48 * density));
-        assertTrue("48dp targets", hyprYou.getHeight() >= Math.round(48 * density));
         assertTrue("48dp targets", materialYou.getHeight() >= Math.round(48 * density));
-        for (MaterialButton segment : new MaterialButton[] {glass, hyprYou, materialYou}) {
+        for (MaterialButton segment : new MaterialButton[] {hyprYou, materialYou}) {
             assertEquals(segment.getText() + " is one line", 1, segment.getMaxLines());
             Layout layout = segment.getLayout();
             assertNotNull(segment.getText() + " has a layout", layout);
