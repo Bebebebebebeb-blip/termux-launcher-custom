@@ -307,7 +307,8 @@ public final class PaneRim {
      */
     @NonNull
     public static Drawable hairline(@NonNull Context context, float radiusPx) {
-        return stroke(Math.max(0f, radiusPx), lineColour(context),
+        return stroke(Math.max(0f, radiusPx),
+            com.termux.app.chrome.MaterialYouSurface.hairlineColor(context),
             context.getResources().getDisplayMetrics().density, false);
     }
 

@@ -571,6 +571,7 @@ public class ChromeRendererTest {
         try {
             surfaces.materialYou = true;
             chrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+            mainLooper().idle();
             assertEquals("material You holds no blur frame at rest",
                 0, chrome.blurCache().residentRadiiCount());
 

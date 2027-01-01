@@ -87,6 +87,7 @@ public class RenderingModeStockRestoreTest {
 
     @Test
     public void hyprYouPinsItsRecipeAndMaterialYouLeavesGlassValuesUntouched() {
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
         listener().onRenderingMode(AppearanceEditorPanel.RENDERING_HYPR_YOU);
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
         assertHyprYouPin();
@@ -116,12 +117,10 @@ public class RenderingModeStockRestoreTest {
 
         listener().onRenderingMode(AppearanceEditorPanel.RENDERING_MATERIAL_YOU);
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_HYPR_YOU);
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
 
-        assertEquals(4, preferences.getTerminalGlassBlurRadius());
-        assertFalse("Material You never writes glass recipes",
-            preferences.isSurfaceInheriting(SurfaceSlot.CANVAS, SurfaceProperty.BLUR));
+        assertEquals("Material You never writes glass recipes",
+            4, preferences.getTerminalGlassBlurRadius());
+        assertFalse(preferences.isSurfaceInheriting(SurfaceSlot.CANVAS, SurfaceProperty.BLUR));
     }
 
     @Test

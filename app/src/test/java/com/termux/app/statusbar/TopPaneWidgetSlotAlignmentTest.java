@@ -54,6 +54,9 @@ public class TopPaneWidgetSlotAlignmentTest {
     @Before
     public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
+        TermuxAppSharedPreferences.build(mContext, false)
+            .setSurfaceRenderingMode(
+                TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_GLASS);
         mDensity = mContext.getResources().getDisplayMetrics().density;
         mWidth = 1080;
         mLeading = StatusBarLensView.leadingCellWidthPx(mContext);

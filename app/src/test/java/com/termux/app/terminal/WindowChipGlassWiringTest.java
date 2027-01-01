@@ -64,8 +64,18 @@ public class WindowChipGlassWiringTest {
     @Before
     public void setUp() {
         context = RuntimeEnvironment.getApplication();
+        TermuxAppSharedPreferences.build(context, false)
+            .setSurfaceRenderingMode(
+                TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_GLASS);
         surfaces = new BandSurfaces(context);
         chrome = new ChromeRenderer(surfaces, null);
+    }
+
+    @org.junit.After
+    public void restoreDefaultLook() {
+        TermuxAppSharedPreferences.build(context, false)
+            .setSurfaceRenderingMode(
+                TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
     }
 
     // ------------------------------------------------------------------ the row

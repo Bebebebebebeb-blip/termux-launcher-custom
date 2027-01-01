@@ -632,9 +632,9 @@ public abstract class AppearanceEditorPanelFitBase {
         assertEquals("a restatement is not the user's tap", 0, reported.size());
         ((com.google.android.material.button.MaterialButtonToggleGroup) root.findViewById(
             R.id.appearance_editor_rendering_mode))
-            .check(R.id.appearance_editor_rendering_material_you);
+            .check(R.id.appearance_editor_rendering_hypr_you);
         assertEquals(java.util.Collections.singletonList(
-            AppearanceEditorPanel.RENDERING_MATERIAL_YOU), reported);
+            AppearanceEditorPanel.RENDERING_HYPR_YOU), reported);
     }
 
     @Test

@@ -376,6 +376,8 @@ public final class ChromeRenderer {
         // something in the ledger dirty, and a veil touches nothing the ledger tracks, so the
         // request was dropped every time and the band was never veiled. The commit is gated on the
         // frame instead of on the ledger, so it cannot be declined.
+        mLastMaterialYouMode = surfaces.materialYouMode();
+        mModeKnown = true;
         mInk = new ChromeInk(surfaces, mBlurCache,
             () -> requestSync(SCOPE_APPLY_THIS_FRAME | SCOPE_ACCESSORY_RENDER));
         mGlass = new GlassSurfaceFactory(surfaces, mInk);

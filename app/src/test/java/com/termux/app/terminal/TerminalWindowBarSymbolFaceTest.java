@@ -18,6 +18,7 @@ import androidx.test.core.app.ApplicationProvider;
 import com.termux.view.TerminalRenderer;
 
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -37,9 +38,23 @@ public class TerminalWindowBarSymbolFaceTest {
 
     private static final Typeface SYMBOLS = Typeface.SERIF;
 
+    @Before
+    public void useStockGlass() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(
+            androidx.test.core.app.ApplicationProvider.getApplicationContext(), false)
+            .setSurfaceRenderingMode(
+                com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+                    .TERMUX_APP.SURFACE_RENDERING_GLASS);
+    }
+
     @After
     public void releaseTheSharedFaces() {
         TerminalLabelFaces.resetForTests();
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(
+            androidx.test.core.app.ApplicationProvider.getApplicationContext(), false)
+            .setSurfaceRenderingMode(
+                com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+                    .TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
     }
 
     @Test

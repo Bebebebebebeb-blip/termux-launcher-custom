@@ -47,6 +47,7 @@ public class MaterialYouSurfaceTest {
             Context.MODE_PRIVATE);
         store.edit().clear().commit();
         preferences = new TermuxAppSharedPreferences(context, store, null);
+        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_GLASS);
         surfaces = new FakeChromeSurfaces(context);
         surfaces.prefs = preferences;
         glass = new GlassSurfaceFactory(surfaces);

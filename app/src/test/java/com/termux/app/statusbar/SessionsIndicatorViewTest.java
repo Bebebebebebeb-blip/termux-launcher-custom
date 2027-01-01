@@ -24,6 +24,24 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class SessionsIndicatorViewTest {
 
+    @org.junit.Before
+    public void useStockGlass() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(
+            androidx.test.core.app.ApplicationProvider.getApplicationContext(), false)
+            .setSurfaceRenderingMode(
+                com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+                    .TERMUX_APP.SURFACE_RENDERING_GLASS);
+    }
+
+    @org.junit.After
+    public void restoreDefaultLook() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(
+            androidx.test.core.app.ApplicationProvider.getApplicationContext(), false)
+            .setSurfaceRenderingMode(
+                com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+                    .TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
+    }
+
     @Test
     public void sessionLabel_usesNameOrOneBasedNumberWithoutAnIconChild() {
         SessionsIndicatorView view = new SessionsIndicatorView(

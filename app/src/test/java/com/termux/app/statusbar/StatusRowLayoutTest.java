@@ -8,6 +8,8 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 
 import com.termux.R;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 import com.termux.app.terminal.TerminalWindowBar;
 
 import org.junit.Before;
@@ -46,6 +48,10 @@ public class StatusRowLayoutTest {
 
     @Before public void setUp() {
         mActivity = Robolectric.buildActivity(Activity.class).setup().get();
+        TermuxAppSharedPreferences.build(mActivity, false)
+            .setSurfaceRenderingMode(
+                TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_GLASS);
+
         mRow = new StatusRowLayout(mActivity, null);
         mRow.setId(R.id.terminal_status_row);
         mRow.setOrientation(LinearLayout.HORIZONTAL);

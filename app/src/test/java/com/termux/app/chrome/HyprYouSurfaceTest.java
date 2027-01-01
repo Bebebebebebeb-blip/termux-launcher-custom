@@ -61,8 +61,8 @@ public class HyprYouSurfaceTest {
             MaterialYouSurface.isMaterialYou(preferences));
 
         preferences.setSurfaceRenderingMode("from-a-newer-build");
-        assertEquals(TERMUX_APP.SURFACE_RENDERING_GLASS, preferences.getSurfaceRenderingMode());
-        assertTrue("legacy glass values dress as HyprYou", HyprYouSurface.isHyprYou(preferences));
+        assertEquals(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU,
+            preferences.getSurfaceRenderingMode());
     }
 
     @Test
