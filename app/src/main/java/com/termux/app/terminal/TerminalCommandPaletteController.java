@@ -38,6 +38,7 @@ import com.termux.app.launcher.data.LauncherUsageStatsStore;
 import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.logger.Logger;
+import com.termux.app.chrome.MaterialYouSurface;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -545,6 +546,13 @@ public final class TerminalCommandPaletteController
     private void applyBackdropMaterial() {
         ImageView frost = mActivity.findViewById(R.id.command_palette_wallpaper_backdrop);
         View blur = mActivity.findViewById(R.id.command_palette_blur);
+        if (MaterialYouSurface.isMaterialYou(
+                com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(mActivity, false))) {
+            // The command palette is an opaque role sheet over the scrim: no frost or live blur.
+            if (frost != null) frost.setVisibility(View.GONE);
+            if (blur != null) blur.setVisibility(View.GONE);
+            return;
+        }
         boolean frosted = frost != null && mActivity.applyCommandPaletteWallpaperFrost(frost);
         if (blur != null) blur.setVisibility(frosted ? View.GONE : View.VISIBLE);
     }

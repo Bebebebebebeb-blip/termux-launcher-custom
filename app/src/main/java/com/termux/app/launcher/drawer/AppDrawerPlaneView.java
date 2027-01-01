@@ -16,6 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.DockGlassRendering;
+import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.launcher.drawer.AppDrawerTransitionGeometry.Frame;
 
 /**
@@ -189,6 +190,19 @@ public final class AppDrawerPlaneView extends FrameLayout {
     public void applyGlassMaterial(int baseColor, int accentColor, float opacity, int grainPercent) {
         mGlassSurface = DockGlassRendering.createGlassSurface(getResources(), baseColor,
             accentColor, opacity, grainPercent, true);
+        invalidate();
+    }
+
+    /**
+     * Material You's plane: one flat {@code surfaceContainerLow} fill, clipped by the same
+     * animated outline. No glass stack, grain or wallpaper frost is sampled.
+     */
+    public void applyMaterialYouSurface() {
+        android.graphics.drawable.ColorDrawable fill =
+            new android.graphics.drawable.ColorDrawable(
+                com.termux.app.material.M3.surfaceContainerLow(getContext()));
+        fill.setDither(true);
+        mGlassSurface = fill;
         invalidate();
     }
 

@@ -33,6 +33,7 @@ import androidx.customview.widget.ExploreByTouchHelper;
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.chrome.GlassTokens;
+import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.FocusOutlineRenderer;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory;
 
@@ -405,6 +406,7 @@ public final class CommandPaletteView extends View {
     @Nullable private Callbacks mCallbacks;
 
     private int mGlassBase;
+    private boolean mMaterialYou;
     private int mPrimary;
     private int mOnSurface;
     private int mOnSurfaceVariant;
@@ -502,7 +504,10 @@ public final class CommandPaletteView extends View {
     /** Re-resolves every role. Called on theme, wallpaper-color and configuration changes. */
     public void refreshPalette() {
         Context context = getContext();
-        mGlassBase = InAppKeyboardPaletteFactory.resolveDockGlassBaseColor(context);
+        mMaterialYou = MaterialYouSurface.isMaterialYou(
+                com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context, false));
+        mGlassBase = mMaterialYou ? com.termux.app.material.M3.surfaceContainerLow(context)
+            : InAppKeyboardPaletteFactory.resolveDockGlassBaseColor(context);
         mPrimary = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary,
             ContextCompat.getColor(context, R.color.termux_primary));
         int onSurface = MaterialColors.getColor(context,
@@ -517,7 +522,7 @@ public final class CommandPaletteView extends View {
 
         // Reference background for the contrast pass: the glass tint plus its darkening
         // gradient, composited down to something opaque to measure against.
-        int overGlass = ColorUtils.compositeColors(
+        int overGlass = mMaterialYou ? mGlassBase : ColorUtils.compositeColors(
             ColorUtils.setAlphaComponent(GlassTokens.SHADE, 40), mGlassBase);
         mOnSurface = InAppKeyboardPaletteFactory.ensureContrast(onSurface, overGlass);
         mOnSurfaceVariant = InAppKeyboardPaletteFactory.ensureContrast(onSurfaceVariant, overGlass);
@@ -526,7 +531,8 @@ public final class CommandPaletteView extends View {
 
         // Keycaps use the keyboard's chip recipe, so their labels are checked against the
         // chip composited over the glass rather than over the glass alone.
-        mChipFill = ColorUtils.setAlphaComponent(surfaceContainerHigh, 160);
+        mChipFill = mMaterialYou ? com.termux.app.material.M3.surfaceContainer(context)
+            : ColorUtils.setAlphaComponent(surfaceContainerHigh, 160);
         int capOverGlass = ColorUtils.setAlphaComponent(
             ColorUtils.compositeColors(mChipFill, overGlass), 255);
         mCapFill = capOverGlass;
@@ -749,6 +755,14 @@ public final class CommandPaletteView extends View {
     // backdrop blur carry the separation on their own.
 
     private void drawSurface(@NonNull Canvas canvas) {
+        if (mMaterialYou) {
+            // Material You: a flat surfaceContainerLow sheet with the shared hairline (drawn by
+            // drawRim), no light model, specular or elevation shadow (D3).
+            mFill.setShader(null);
+            mFill.setColor(mGlassBase);
+            canvas.drawRoundRect(mFrame, mRadius, mRadius, mFill);
+            return;
+        }
         drawDropShadow(canvas);
         // Glass base at the dock's own tint alpha, then the vertical light model over it.
         mFill.setShader(null);
@@ -782,7 +796,9 @@ public final class CommandPaletteView extends View {
      * painted over its bottom segment, which is what made the edge read as a band rather than a rim.
      */
     private void drawRim(@NonNull Canvas canvas) {
-        mStroke.setColor(ColorUtils.setAlphaComponent(mPrimary, 150));
+        mStroke.setColor(mMaterialYou
+            ? MaterialYouSurface.hairlineColor(getContext())
+            : ColorUtils.setAlphaComponent(mPrimary, 150));
         float inset = mStroke.getStrokeWidth() / 2f;
         mRect.set(mFrame.left + inset, mFrame.top + inset,
             mFrame.right - inset, mFrame.bottom - inset);

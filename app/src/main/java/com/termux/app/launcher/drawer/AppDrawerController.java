@@ -29,6 +29,7 @@ import com.termux.app.dock.DockLayout;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherCategoryPendingApps;
 import com.termux.app.notice.AppNotice;
+import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.launcher.drawer.AppDrawerTransitionGeometry.Frame;
 import com.termux.app.terminal.ClipboardText;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory;
@@ -1518,11 +1519,15 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         int grain = preferences == null
             ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN
             : preferences.getDockGlassGrain();
-        plane.applyGlassMaterial(
-            InAppKeyboardPaletteFactory.resolveDockGlassBaseColor(mHost.context()),
-            MaterialColors.getColor(mHost.context(), androidx.appcompat.R.attr.colorPrimary,
-                ContextCompat.getColor(mHost.context(), R.color.termux_primary)),
-            opacity, grain);
+        if (MaterialYouSurface.isMaterialYou(preferences)) {
+            plane.applyMaterialYouSurface();
+        } else {
+            plane.applyGlassMaterial(
+                InAppKeyboardPaletteFactory.resolveDockGlassBaseColor(mHost.context()),
+                MaterialColors.getColor(mHost.context(), androidx.appcompat.R.attr.colorPrimary,
+                    ContextCompat.getColor(mHost.context(), R.color.termux_primary)),
+                opacity, grain);
+        }
         glass.setVisibility(View.VISIBLE);
         host.setVisibility(View.VISIBLE);
         applyBackdropMaterial();
@@ -1719,6 +1724,13 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private void applyBackdropMaterial() {
         ImageView frost = mHost.findView(R.id.app_drawer_wallpaper_backdrop);
         View blur = mHost.findView(R.id.app_drawer_blur);
+        if (MaterialYouSurface.isMaterialYou(mHost.preferences())) {
+            // The plane is an opaque role fill: neither the wallpaper frost nor the live blur
+            // has anything to add behind it.
+            if (frost != null) frost.setVisibility(View.GONE);
+            if (blur != null) blur.setVisibility(View.GONE);
+            return;
+        }
         boolean frosted = frost != null && mHost.applyWallpaperFrost(frost);
         if (blur == null) return;
         mLiveBlur = blur instanceof com.github.mmin18.widget.RealtimeBlurView
@@ -1779,7 +1791,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // Inverted standardized dim: the scene behind the drawer (terminal, dock) darkens with
         // the drawer's own spring while the glass keeps its opacity. setBackgroundColor reuses
         // the host's ColorDrawable after the first frame, so this stays allocation-free.
-        mHostLayout.setBackgroundColor(com.termux.app.GlassBackdropTint.colorFor(p));
+        mHostLayout.setBackgroundColor(MaterialYouSurface.isMaterialYou(mHost.preferences())
+            ? androidx.core.graphics.ColorUtils.setAlphaComponent(
+                com.termux.app.material.M3.scrim(mHost.context()),
+                android.graphics.Color.alpha(com.termux.app.GlassBackdropTint.colorFor(p)))
+            : com.termux.app.GlassBackdropTint.colorFor(p));
 
         // Glass handoff: the host carries the fade so the frost/blur pane and the painted slab
         // cross over as one surface.

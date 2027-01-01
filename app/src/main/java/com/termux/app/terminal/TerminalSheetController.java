@@ -20,6 +20,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.notice.TerminalDress;
+import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 
 import java.util.ArrayList;
@@ -818,6 +819,13 @@ public final class TerminalSheetController
             if (blur != null) blur.setVisibility(View.GONE);
             return;
         }
+        if (MaterialYouSurface.isMaterialYou(
+                com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(mHost.context(), false))) {
+            // Sheet cards are opaque role fills over the scrim; no glass backdrop is sampled.
+            if (frost != null) frost.setVisibility(View.GONE);
+            if (blur != null) blur.setVisibility(View.GONE);
+            return;
+        }
         boolean frosted = frost != null && mHost.applyWallpaperFrost(frost);
         if (blur != null) blur.setVisibility(frosted ? View.GONE : View.VISIBLE);
     }
@@ -1013,8 +1021,11 @@ public final class TerminalSheetController
         View scrim = new View(mStackHost.getContext());
         android.graphics.drawable.GradientDrawable shape =
             new android.graphics.drawable.GradientDrawable();
+        int dimRgb = MaterialYouSurface.isMaterialYou(
+                com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(mHost.context(), false))
+            ? com.termux.app.material.M3.scrim(mHost.context()) : android.graphics.Color.BLACK;
         shape.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(
-            android.graphics.Color.BLACK, Math.round(mHost.glassMotion().backdropDim * 255f)));
+            dimRgb, Math.round(mHost.glassMotion().backdropDim * 255f)));
         scrim.setBackground(shape);
         scrim.setClickable(true);
         scrim.setOnClickListener(view -> dismiss());
