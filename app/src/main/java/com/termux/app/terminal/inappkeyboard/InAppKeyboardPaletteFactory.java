@@ -11,6 +11,7 @@ import androidx.core.graphics.ColorUtils;
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.chrome.GlassLook;
+import com.termux.app.material.M3;
 
 import juloo.keyboard2.Theme;
 
@@ -117,6 +118,43 @@ public final class InAppKeyboardPaletteFactory {
         float density = context.getResources().getDisplayMetrics().density;
         return new Theme.Palette(
             opaque(keyboard), key, action, space, activated,
+            label, subLabel, activatedLabel, pressedLabel, lockedLabel,
+            border, false, 0f, 10f * density, 1f,
+            0.25f, 0.5f, actionLabel, actionLabel, null, 0, 0,
+            function, functionLabel
+        );
+    }
+
+    /**
+     * Flat Material You palette: opaque role fills, no glass translucency, no gradients and no
+     * rims. The keyboard tray and the floating card share {@code surfaceContainerHigh}; letter
+     * and space keys step up to {@code surfaceContainerHighest}, function keys step down to
+     * {@code surfaceContainer}, Enter is a filled {@code primary}/{@code onPrimary} button and a
+     * pressed/activated key is {@code primaryContainer}/{@code onPrimaryContainer}. Legends are
+     * the paired {@code onSurface}/{@code onSurfaceVariant} roles, held to the body-text floor
+     * against the cap they sit on.
+     */
+    @NonNull
+    public static Theme.Palette createMaterialYou(@NonNull Context context) {
+        int keyboard = opaque(M3.surfaceContainerHigh(context));
+        int key = opaque(M3.surfaceContainerHighest(context));
+        int function = opaque(M3.surfaceContainer(context));
+        int space = key;
+        int action = opaque(M3.primary(context));
+        int activated = opaque(M3.primaryContainer(context));
+        int label = ensureContrast(M3.onSurface(context), key);
+        int subLabel = ensureContrast(M3.onSurfaceVariant(context), key);
+        int functionLabel = ensureContrast(M3.onSurfaceVariant(context), function);
+        int actionLabel = ensureContrast(M3.onPrimary(context), action);
+        int activatedLabel = ensureContrast(M3.onPrimaryContainer(context), activated);
+        // The same pressed/locked blends the glass and legacy palettes use, chosen on the
+        // pressed role's own fill rather than the letter cap.
+        int pressedLabel = ColorUtils.blendARGB(activated, activatedLabel, 130f / 255f);
+        int lockedLabel = ensureContrast(M3.secondary(context), activated);
+        int border = opaque(M3.outlineVariant(context));
+        float density = context.getResources().getDisplayMetrics().density;
+        return new Theme.Palette(
+            keyboard, key, action, space, activated,
             label, subLabel, activatedLabel, pressedLabel, lockedLabel,
             border, false, 0f, 10f * density, 1f,
             0.25f, 0.5f, actionLabel, actionLabel, null, 0, 0,

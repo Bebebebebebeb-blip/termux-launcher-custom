@@ -1,10 +1,12 @@
 package com.termux.app.terminal.inappkeyboard;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -24,6 +26,9 @@ import com.termux.R;
 import com.termux.app.chrome.CornerBracket;
 import com.termux.app.chrome.CornerZones;
 import com.termux.app.chrome.GrabHandle;
+import com.termux.app.chrome.MaterialYouSurface;
+import com.termux.app.material.M3;
+import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.util.Collections;
@@ -73,6 +78,9 @@ public final class FloatingKeyboardFrame extends LinearLayout {
     private static final float GRIP_LONG_DP = 16f;
     private static final float GRIP_SHORT_DP = 9f;
 
+    /** The floating card's corner radius; {@code floating_keyboard_card.xml}'s own 24dp. */
+    static final float CARD_RADIUS_DP = 24f;
+
     /** The user's floating width, read at measure time so the frame is never a pass behind it. */
     public interface WidthScaleSource {
         float widthScale();
@@ -104,6 +112,12 @@ public final class FloatingKeyboardFrame extends LinearLayout {
 
     private final FrameLayout mHandle;
     private final FrameLayout mContentHost;
+    private final SharedPreferences mAppPreferences;
+    @Nullable private SharedPreferences.OnSharedPreferenceChangeListener mModeListener;
+    private boolean mCardAppearanceApplied;
+    private boolean mCardMaterialYou;
+    private int mCardFill;
+    private int mCardStroke;
 
     @Nullable private OnFrameMovedListener mListener;
     @Nullable private OnFrameResizedListener mResizeListener;
@@ -165,12 +179,16 @@ public final class FloatingKeyboardFrame extends LinearLayout {
     private final List<Rect> mGripExclusionRects = Collections.singletonList(mGripExclusionRect);
 
     public FloatingKeyboardFrame(@NonNull Context context) {
+        this(context, appPreferences(context));
+    }
+
+    FloatingKeyboardFrame(@NonNull Context context, @NonNull SharedPreferences appPreferences) {
         super(context);
+        mAppPreferences = appPreferences;
         setOrientation(VERTICAL);
         setClipChildren(false);
         setClipToPadding(false);
-        setBackgroundResource(R.drawable.floating_keyboard_card);
-        setElevation(dp(8f));
+        applyCardAppearance();
         // The card is opaque, so it takes the taps that land on its rim rather than letting them
         // through to the place it is parked over.
         setClickable(true);
@@ -191,6 +209,81 @@ public final class FloatingKeyboardFrame extends LinearLayout {
             LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         mHandle.setOnTouchListener((view, event) -> onHandleTouch(event));
+    }
+
+    @NonNull
+    private static SharedPreferences appPreferences(@NonNull Context context) {
+        return context.getSharedPreferences(
+            TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
+            Context.MODE_PRIVATE);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (mModeListener == null) {
+            mModeListener = (prefs, key) -> {
+                if (key == null || TERMUX_APP.KEY_SURFACE_RENDERING_MODE.equals(key))
+                    applyCardAppearance();
+            };
+            mAppPreferences.registerOnSharedPreferenceChangeListener(mModeListener);
+        }
+        // Wallpaper/scheme changes can move the roles without touching the mode key.
+        applyCardAppearance();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (mModeListener != null) {
+            mAppPreferences.unregisterOnSharedPreferenceChangeListener(mModeListener);
+            mModeListener = null;
+        }
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility == VISIBLE && mAppPreferences != null)
+            applyCardAppearance();
+    }
+
+    /**
+     * Glass keeps the shipped floating-keyboard card (24dp, {@code ?attr/termuxColorSurfacePanelHigh},
+     * 8dp elevation). Material You paints the same {@code surfaceContainerHigh} card flat with
+     * an {@code outlineVariant} hairline and no shadow — tonal separation instead (D3); geometry,
+     * radius and touch behaviour are unchanged.
+     */
+    void applyCardAppearance() {
+        boolean materialYou = TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU.equals(
+            mAppPreferences.getString(TERMUX_APP.KEY_SURFACE_RENDERING_MODE,
+                TERMUX_APP.DEFAULT_SURFACE_RENDERING_MODE));
+        if (materialYou) {
+            int fill = M3.surfaceContainerHigh(getContext());
+            int stroke = MaterialYouSurface.hairlineColor(getContext());
+            if (mCardAppearanceApplied && mCardMaterialYou
+                    && fill == mCardFill && stroke == mCardStroke)
+                return;
+            mCardAppearanceApplied = true;
+            mCardMaterialYou = true;
+            mCardFill = fill;
+            mCardStroke = stroke;
+            GradientDrawable card = new GradientDrawable();
+            card.setShape(GradientDrawable.RECTANGLE);
+            card.setColor(fill);
+            card.setDither(true);
+            card.setCornerRadius(dp(CARD_RADIUS_DP));
+            card.setStroke(Math.max(1, Math.round(dp(1f))), stroke);
+            setBackground(card);
+            setElevation(0f);
+        } else {
+            if (mCardAppearanceApplied && !mCardMaterialYou)
+                return;
+            mCardAppearanceApplied = true;
+            mCardMaterialYou = false;
+            setBackgroundResource(R.drawable.floating_keyboard_card);
+            setElevation(dp(8f));
+        }
     }
 
     /** Where the keyboard's own container goes. */

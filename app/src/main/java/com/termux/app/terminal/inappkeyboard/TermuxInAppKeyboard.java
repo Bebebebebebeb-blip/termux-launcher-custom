@@ -19,6 +19,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.terminal.TerminalClipboard;
@@ -874,7 +875,7 @@ public final class TermuxInAppKeyboard {
         mKeyOpacity = clamped;
         if (mKeyboardView == null || mDestroyed)
             return;
-        mKeyboardView.setKeyOpacity(mKeyOpacity < 0 ? -1f : mKeyOpacity / 100f);
+        applyViewKeyOpacity();
         // The legends are chosen on the caps as drawn at this opacity: repaint them only when
         // that moved a colour the keyboard draws.
         juloo.keyboard2.Theme.Palette next = createPalette();
@@ -884,6 +885,21 @@ public final class TermuxInAppKeyboard {
         mAppliedPalette = next;
         applyCustomColorScheme();
         if (mKeyPopup != null) mKeyPopup.refresh();
+    }
+
+    /**
+     * Material You keys are opaque role fills, so the user's key-opacity override is not
+     * consulted there: {@code -1} hands the caps back to the palette's own (opaque) alphas.
+     * Glass keeps the stored override byte-for-byte.
+     */
+    private float keyOpacityOverride() {
+        if (MaterialYouSurface.isMaterialYou(mPreferences)) return -1f;
+        return mKeyOpacity < 0 ? -1f : mKeyOpacity / 100f;
+    }
+
+    private void applyViewKeyOpacity() {
+        if (mKeyboardView != null)
+            mKeyboardView.setKeyOpacity(keyOpacityOverride());
     }
 
     /** Configured absolute key opacity, or the theme's current effective one when unset. */
@@ -905,7 +921,7 @@ public final class TermuxInAppKeyboard {
      */
     @Nullable
     public int[] letterKeyLegibilityInks() {
-        if (mDestroyed || mKeyboardView == null)
+        if (mDestroyed || mKeyboardView == null || MaterialYouSurface.isMaterialYou(mPreferences))
             return null;
         juloo.keyboard2.Theme.Palette palette = createPalette();
         int alpha = Math.max(0, Math.min(255,
@@ -1478,12 +1494,11 @@ public final class TermuxInAppKeyboard {
         mKeyboardView = new Keyboard2View(requireContainer().getContext(),
             configBuilder.build(), recordedPalette());
         mAppliedPaletteInputs = paletteInputsSignature();
-        mAppliedPaletteSignature = InAppKeyboardPaletteFactory.signature(
-            requireContainer().getContext());
+        mAppliedPaletteSignature = currentPaletteSignature();
         mKeyboardView.setHeightScale(effectiveHeightScale());
         mKeyboardView.setKeyMarginScale(mKeyMarginScale);
         mKeyboardView.setKeyCornerRadiusOverride(radiusDpToPx(mKeyCornerRadiusDp));
-        mKeyboardView.setKeyOpacity(mKeyOpacity < 0 ? -1f : mKeyOpacity / 100f);
+        mKeyboardView.setKeyOpacity(keyOpacityOverride());
         mTapCorrection.setLayoutId(tapLayoutKey(mSelectedLayoutId));
         mKeyboardView.setTapResolver(mTapCorrection);
         mKeyboardView.setPasteShowsPicture(mPasteOffer.showsPicture());
@@ -1565,6 +1580,10 @@ public final class TermuxInAppKeyboard {
         mGlassTone = tone;
         if (mDestroyed || mKeyboardView == null)
             return;
+        // Material You paints opaque roles, so there is no glass face to re-choose legends on;
+        // the latest faces are still remembered for the return trip to glass.
+        if (MaterialYouSurface.isMaterialYou(mPreferences))
+            return;
         juloo.keyboard2.Theme.Palette next = createPalette();
         if (mAppliedPalette != null && sameInks(mAppliedPalette, next))
             return;
@@ -1605,10 +1624,14 @@ public final class TermuxInAppKeyboard {
     private juloo.keyboard2.Theme.Palette createPalette() {
         Context context = requireContainer().getContext();
         String theme = mPreferences.getInAppKeyboardTheme();
-        juloo.keyboard2.Theme.Palette palette =
-            InAppKeyboardPaletteFactory.createGlass(context, theme,
+        juloo.keyboard2.Theme.Palette palette;
+        if (MaterialYouSurface.isMaterialYou(mPreferences)) {
+            palette = InAppKeyboardPaletteFactory.createMaterialYou(context);
+        } else {
+            palette = InAppKeyboardPaletteFactory.createGlass(context, theme,
                 com.termux.app.chrome.GlassLook.of(mPreferences), mGlassFaces, mKeyOpacity,
                 mGlassTone);
+        }
         InAppKeyboardColorScheme scheme = InAppKeyboardColorScheme.fromJson(context,
             mPreferences.getInAppKeyboardColorScheme());
         return scheme.shouldApplyImportedPalette(theme) ? scheme.applyToPalette(palette) : palette;
@@ -1680,9 +1703,9 @@ public final class TermuxInAppKeyboard {
         }
         mAppliedPaletteInputs = paletteInputs;
         mKeyboardView.setPalette(recordedPalette());
+        applyViewKeyOpacity();
         if (mKeyPopup != null) mKeyPopup.refresh();
-        mAppliedPaletteSignature = InAppKeyboardPaletteFactory.signature(
-            requireContainer().getContext());
+        mAppliedPaletteSignature = currentPaletteSignature();
         applyCustomColorScheme();
         if (mHeightAdjusting)
             mHost.setKeyboardHeightAdjustmentVisible(true);
@@ -1694,7 +1717,17 @@ public final class TermuxInAppKeyboard {
     private String paletteInputsSignature() {
         return mPreferences.getInAppKeyboardTheme() + "|" + mPreferences.getInAppKeyboardColorScheme()
             + "|" + mPreferences.getSurfaceGlassTint()
+            + "|" + (MaterialYouSurface.isMaterialYou(mPreferences) ? "material_you" : "glass")
             + "|" + InAppKeyboardPaletteFactory.signature(requireContainer().getContext());
+    }
+
+    /**
+     * Material role signature with the rendering mode folded in, so a mode switch alone is seen
+     * as a palette move even when the wallpaper roles did not change.
+     */
+    private int currentPaletteSignature() {
+        int roles = InAppKeyboardPaletteFactory.signature(requireContainer().getContext());
+        return MaterialYouSurface.isMaterialYou(mPreferences) ? ~roles : roles;
     }
 
     /**
@@ -1723,7 +1756,7 @@ public final class TermuxInAppKeyboard {
     private boolean refreshMaterialPaletteIfSignatureMoved() {
         if (mKeyboardView == null)
             return false;
-        int signature = InAppKeyboardPaletteFactory.signature(requireContainer().getContext());
+        int signature = currentPaletteSignature();
         if (signature == mAppliedPaletteSignature)
             return false;
         mAppliedPaletteSignature = signature;
@@ -1731,6 +1764,7 @@ public final class TermuxInAppKeyboard {
         // Both of these reload the stored scheme, so dynamic slots re-resolve against the new
         // Material roles while pinned and imported swatches keep their persisted colors.
         mKeyboardView.setPalette(recordedPalette());
+        applyViewKeyOpacity();
         applyCustomColorScheme();
         if (mKeyPopup != null) mKeyPopup.refresh();
         return true;

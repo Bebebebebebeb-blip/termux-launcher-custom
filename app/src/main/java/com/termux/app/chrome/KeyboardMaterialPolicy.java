@@ -46,10 +46,22 @@ public final class KeyboardMaterialPolicy {
     /** The material the keyboard's surface host paints for one arrangement. */
     @NonNull
     public static Material hostMaterial(@NonNull KeyboardForm form, boolean overlays) {
+        return hostMaterial(form, overlays, false);
+    }
+
+    /**
+     * {@link #hostMaterial(KeyboardForm, boolean)} in Material You mode. Material You has no
+     * glass stack to stand down: the docked and split keyboards paint the same opaque panel in
+     * resizing and overlay places alike, while a floating keyboard is still the card's own
+     * panel with no host fill underneath.
+     */
+    @NonNull
+    public static Material hostMaterial(@NonNull KeyboardForm form, boolean overlays,
+                                        boolean materialYou) {
         // The card behind a floating keyboard is already the solid panel; a host fill under it
         // would be a second material inside the first.
         if (form == KeyboardForm.FLOATING) return Material.NONE;
-        return overlays ? Material.SOLID : Material.GLASS;
+        return materialYou || overlays ? Material.SOLID : Material.GLASS;
     }
 
     /**
@@ -59,7 +71,13 @@ public final class KeyboardMaterialPolicy {
      * about it. The side gap is not on this list; it applies to every form.
      */
     public static boolean opacityApplies(@NonNull KeyboardForm form, boolean overlays) {
-        return hostMaterial(form, overlays) == Material.GLASS;
+        return opacityApplies(form, overlays, false);
+    }
+
+    /** {@link #opacityApplies(KeyboardForm, boolean)} in Material You mode: never; all opaque. */
+    public static boolean opacityApplies(@NonNull KeyboardForm form, boolean overlays,
+                                         boolean materialYou) {
+        return hostMaterial(form, overlays, materialYou) == Material.GLASS;
     }
 
     /**
@@ -69,7 +87,13 @@ public final class KeyboardMaterialPolicy {
      */
     public static boolean solidFillIsRounded(@NonNull KeyboardForm form, boolean overlays,
                                              boolean capsule) {
-        return hostMaterial(form, overlays) == Material.SOLID && capsule;
+        return solidFillIsRounded(form, overlays, capsule, false);
+    }
+
+    /** {@link #solidFillIsRounded(KeyboardForm, boolean, boolean)} in Material You mode. */
+    public static boolean solidFillIsRounded(@NonNull KeyboardForm form, boolean overlays,
+                                             boolean capsule, boolean materialYou) {
+        return hostMaterial(form, overlays, materialYou) == Material.SOLID && capsule;
     }
 
     /** A material that is not blending between two places: the host paints one of the table's rows. */
@@ -90,9 +114,22 @@ public final class KeyboardMaterialPolicy {
     public static float travelSolidness(@NonNull KeyboardForm form, boolean fromOverlays,
                                         boolean towardOverlays, boolean fromKeyboardUp,
                                         boolean towardKeyboardUp, float fraction) {
+        return travelSolidness(form, fromOverlays, towardOverlays, fromKeyboardUp,
+            towardKeyboardUp, fraction, false);
+    }
+
+    /**
+     * {@link #travelSolidness(KeyboardForm, boolean, boolean, boolean, boolean, float)} in
+     * Material You mode. Both ends of the docked/split keyboard are already the opaque panel, so
+     * the wall never blends between glass and panel.
+     */
+    public static float travelSolidness(@NonNull KeyboardForm form, boolean fromOverlays,
+                                        boolean towardOverlays, boolean fromKeyboardUp,
+                                        boolean towardKeyboardUp, float fraction,
+                                        boolean materialYou) {
         if (form == KeyboardForm.FLOATING || !fromKeyboardUp || !towardKeyboardUp) return NO_TRAVEL;
-        Material from = hostMaterial(form, fromOverlays);
-        Material toward = hostMaterial(form, towardOverlays);
+        Material from = hostMaterial(form, fromOverlays, materialYou);
+        Material toward = hostMaterial(form, towardOverlays, materialYou);
         if (from == toward) return NO_TRAVEL;
         float clamped = fraction < 0f ? 0f : fraction > 1f ? 1f : fraction;
         float a = from == Material.SOLID ? 1f : 0f;

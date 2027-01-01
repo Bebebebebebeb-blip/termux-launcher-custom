@@ -13,6 +13,34 @@ import org.junit.Test;
 public class KeyboardMaterialPolicyTest {
 
     @Test
+    public void materialYouMakesEveryNonFloatingHostOpaque() {
+        for (KeyboardForm form : new KeyboardForm[] {KeyboardForm.DOCKED, KeyboardForm.SPLIT}) {
+            assertEquals("docked/split with its place shrinking",
+                Material.SOLID, KeyboardMaterialPolicy.hostMaterial(form, false, true));
+            assertEquals("docked/split with its place covered",
+                Material.SOLID, KeyboardMaterialPolicy.hostMaterial(form, true, true));
+            assertFalse("MY never uses glass opacity while shrinking",
+                KeyboardMaterialPolicy.opacityApplies(form, false, true));
+            assertFalse("MY never uses glass opacity while covered",
+                KeyboardMaterialPolicy.opacityApplies(form, true, true));
+        }
+        assertEquals("floating remains card-owned",
+            Material.NONE, KeyboardMaterialPolicy.hostMaterial(KeyboardForm.FLOATING, false, true));
+        assertEquals("floating remains card-owned over a page",
+            Material.NONE, KeyboardMaterialPolicy.hostMaterial(KeyboardForm.FLOATING, true, true));
+    }
+
+    @Test
+    public void materialYouHasNoGlassToPanelTravel() {
+        assertEquals(KeyboardMaterialPolicy.NO_TRAVEL,
+            KeyboardMaterialPolicy.travelSolidness(KeyboardForm.DOCKED,
+                false, true, true, true, 0f, true), 0f);
+        assertEquals(KeyboardMaterialPolicy.NO_TRAVEL,
+            KeyboardMaterialPolicy.travelSolidness(KeyboardForm.SPLIT,
+                true, false, true, true, 0.6f, true), 0f);
+    }
+
+    @Test
     public void theTerminalsDockedKeyboardIsTheGlassAndKeepsItsOpacity() {
         assertEquals(Material.GLASS, KeyboardMaterialPolicy.hostMaterial(KeyboardForm.DOCKED, false));
         assertTrue(KeyboardMaterialPolicy.opacityApplies(KeyboardForm.DOCKED, false));
