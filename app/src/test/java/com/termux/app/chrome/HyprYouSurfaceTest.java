@@ -50,9 +50,9 @@ public class HyprYouSurfaceTest {
     }
 
     @Test
-    public void hyprYouIsTheDefaultAndMaterialYouIsItsOwnMode() {
-        assertEquals(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU, preferences.getSurfaceRenderingMode());
-        assertTrue(HyprYouSurface.isHyprYou(preferences));
+    public void expressiveIsTheDefaultAndHyprYouIsLegacy() {
+        assertEquals(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU,
+            preferences.getSurfaceRenderingMode());
         assertFalse(HyprYouSurface.isHyprYou(null));
 
         preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
@@ -61,7 +61,7 @@ public class HyprYouSurfaceTest {
             MaterialYouSurface.isMaterialYou(preferences));
 
         preferences.setSurfaceRenderingMode("from-a-newer-build");
-        assertEquals(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU,
+        assertEquals(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU,
             preferences.getSurfaceRenderingMode());
     }
 

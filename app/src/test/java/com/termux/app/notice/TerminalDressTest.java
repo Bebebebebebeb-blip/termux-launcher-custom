@@ -30,6 +30,18 @@ import static org.junit.Assert.assertTrue;
 @LooperMode(LooperMode.Mode.LEGACY)
 public class TerminalDressTest {
 
+    @org.junit.Before
+    public void useLegacyGlassForTheseAssertions() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(org.robolectric.RuntimeEnvironment.getApplication(), false).setSurfaceRenderingMode(
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_GLASS);
+    }
+
+    @org.junit.After
+    public void restoreFlatDefault() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(org.robolectric.RuntimeEnvironment.getApplication(), false).setSurfaceRenderingMode(
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
+    }
+
     /** The pill takes the terminal's radius whole, until half its own height is less. */
     @Test
     public void theRadiusIsTheTerminalsCappedAtHalfTheHeight() {

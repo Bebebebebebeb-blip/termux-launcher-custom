@@ -60,7 +60,8 @@ public class MaterialYouSurfaceTest {
         assertFalse(MaterialYouSurface.isMaterialYou(null));
 
         preferences.setSurfaceRenderingMode("from-a-newer-build");
-        assertEquals(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU, preferences.getSurfaceRenderingMode());
+        assertEquals(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU,
+            preferences.getSurfaceRenderingMode());
         assertFalse(MaterialYouSurface.isMaterialYou(preferences));
 
         preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);

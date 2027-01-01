@@ -53,6 +53,18 @@ import org.robolectric.util.ReflectionHelpers;
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class TerminalSheetControllerTest {
 
+    @org.junit.Before
+    public void useLegacyGlassForTheseAssertions() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(org.robolectric.RuntimeEnvironment.getApplication(), false).setSurfaceRenderingMode(
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_GLASS);
+    }
+
+    @org.junit.After
+    public void restoreFlatDefault() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(org.robolectric.RuntimeEnvironment.getApplication(), false).setSurfaceRenderingMode(
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
+    }
+
     @Test
     public void aSheetOpensAndCloses() {
         TermuxActivity activity = laidOutActivity();
