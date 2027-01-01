@@ -61,14 +61,16 @@ The Look tab has a slider with five stops: **Clear**, **Mist**, **Tint**, **Soli
 **Custom**. Clear is the most see-through and Solid the least. Custom starts from the Look that is
 on screen, so you tune what you see; **Undo** puts back what you opened with.
 
-At the top of the Look tab, **Liquid glass | Material You** chooses how the bars are dressed.
-Liquid glass is the blurred look described below. Material You dresses them in flat colour
-taken from your wallpaper or your terminal scheme instead, with the rounder corners of
-Material You Expressive: the floating dock, the status card and a floating keyboard take
-larger, softer corners, while the docked style stays square at rest as always. The editor
-itself opens and closes with Material You's motion — it leaves quickly and lands softly —
-and app icons follow the palette's tint. Switching back to Liquid glass puts your glass
-look back exactly as it was; nothing you tuned under it is changed.
+At the top of the Look tab, **Liquid glass | HyprYou | Material You** chooses how the bars
+are dressed. Liquid glass is the blurred look described below. HyprYou frosts the same
+glass machinery as Liquid glass but with the desktop's flat recipe — no refraction edge at
+all — and moves on Hyprland's curves. Material You dresses them in flat colour taken from
+your wallpaper or your terminal scheme instead, with the rounder corners of Material You
+Expressive: the floating dock, the status card and a floating keyboard take larger, softer
+corners, while the docked style stays square at rest as always. The editor itself opens
+and closes with Material You's motion — it leaves quickly and lands softly — and app
+icons follow the palette's tint. Switching back to Liquid glass puts your glass look
+back exactly as it was; nothing you tuned under it is changed.
 
 At **Custom**, vertical sliders appear:
 

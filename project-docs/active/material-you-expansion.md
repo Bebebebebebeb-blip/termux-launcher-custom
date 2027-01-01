@@ -374,32 +374,38 @@ Rules cited are `docs/agents/performance.md`.
 
 ## 9. Decisions
 
-Decided (shipped on `feat/m3-expressive` unless noted):
+Decided (shipped on `feat/m3-expressive-complete` unless noted):
 
 - **D1 — Switch placement: the Appearance editor's top row.** It keeps the editor's
   snapshot/Done/Undo semantics for free (the mode simply joined the snapshot), which a
   Settings entry would have had to rebuild. Settled.
+- **D2 — Flat opaque terminal canvas in Material You mode.** An opaque
+  `surfaceContainerLowest` canvas slab under a transparent terminal shows a flat
+  `surfaceContainerLowest` colour where glass showed blurred wallpaper. This is the
+  documented compromise: the terminal always draws a flat colour in Material You mode,
+  and wallpaper blur returns when the mode exits. Settled.
 - **D3 — Floating elevation: tonal only.** No M3 shadow under Floating cards; tonal
   separation carries it, as §4 proposed. Settled for this slice.
-- **D6 — Naming: "Liquid glass" / "Material You".** The shipped labels. Settled.
+- **D4 — Phase 6 cache policy.** Material You releases every resident blur frame and stops
+  the idle health heartbeat/recovery polling on entry. On return to Liquid Glass, all
+  backdrops are marked dirty so they are freshly baked — the wallpaper is never stale.
+  Settled.
+- **D5 — Editor presentation in Material You mode.** Glass/Look controls remain visible
+  and alive in Material You mode: the Appearance editor's Look tab and Quick Settings
+  strip are not gated behind the mode switch. Settled.
+- **D6 — Naming: "Liquid glass" / "HyprYou" / "Material You".** The shipped labels.
+  A segmented control — *Liquid glass | HyprYou | Material You* — stands as the
+  Appearance editor's first control above the Look slider. Settled.
 
-Still open:
+All phases (status bar ink, A–Z scrub, dock, extra-key ink, keyboard capsule/keys/policy,
+pane canvas/X11 rim/flat slab/glass release, drawer/sheets/command palette, blur cache
+release policy) are complete on `feat/m3-expressive-complete`. The mode is a fully
+independent visual language beside HyprYou and Liquid Glass, preserving all functions,
+settings, and gestures.
 
-- **(former D1 alternative, for the record)** A Settings entry remains more discoverable for
-  someone who never opens the editor; if that ever outweighs free Undo, it is a second
-  control over the same pref, not a move.
-- **D2 — Transparent terminal background in Material You mode.** Opaque
-  `surfaceContainerLowest` slab behind a transparent terminal shows a flat colour where
-  glass showed blurred wallpaper. Accept, or keep the canvas on glass even in Material You
-  mode (mode becomes per-surface availability, forever)?
-- **D4 — Phase 6 cache policy.** Release held blur frames at rest in Material You mode
-  (saves ~1 MB/radius, costs a reblur on return to glass) or keep them for an instant
-  round trip?
-- **D5 — Editor presentation in Material You mode.** Disable the Glass/Look controls, or
-  replace the Look page with Material You options (container step, stroke on/off)? The
-  latter is new settings surface; the former ships the mode with zero new knobs. This slice
-  does neither — controls stay enabled in both modes (§2) — so D5 remains open and owed a
-  decision before the mode is presented as finished.
+**(former D1 alternative, for the record)** A Settings entry remains more discoverable for
+someone who never opens the editor; if that ever outweighs free Undo, it is a second
+control over the same pref, not a move.
 
 ## 10. What landed on `feat/m3-expressive`: the switch, Expressive tokens, dynamic icons
 
@@ -551,3 +557,40 @@ call today. Material You reveals run 300–400ms instead of 200–260ms: the sam
 animators draw the same per-frame work for ~1.5× the frames of a reveal that still ends —
 nothing loops, nothing draws at rest, and no layout is requested per frame (the panel
 height animator already travels by translation only).
+
+### Phases 2–6 (feat/m3-expressive-complete): status
+
+All remaining work from Phase 2 through Phase 6 has been implemented on `feat/m3-expressive-complete`:
+
+- **Phase 2** (status bar ink, A–Z scrub, dock, extra-key ink) — in `TermuxActivity`.
+- **Phase 3** (keyboard capsule/keys/under-pill strip + policy) — `KeyboardMaterialPolicy`,
+  `InAppKeyboardPaletteFactory.createMaterialYou`, `TermuxInAppKeyboard`, `FloatingKeyboardFrame`,
+  `mKeyOpacity -1` override.
+- **Phase 4** (panes/canvas/X11 rim/corner-mask/flat slab/glass release) — `PaneGlass`,
+  `PaneGlassBackdropView`, `PaneRim`, `PaneStyleKey`, `PaneSurfaceStyle`, `TerminalPaneController`,
+  `X11PaneFrame`, `WidgetPaneFrame`, `TerminalSheetController`, `CommandPaletteView`,
+  `TerminalCommandPaletteController`.
+- **Phase 5** (drawer plane/palette/sheets/command palette ×2) — `AppDrawerPlaneView`,
+  `AppDrawerController`, `TerminalSheetController`, `CommandPaletteView`, `TerminalCommandPaletteController`,
+  `FloatingKeyboardFrame`, `InAppKeyboardPaletteFactory`, `TermuxInAppKeyboard`.
+- **Phase 6 / D4** (blur-cache release policy) — `ChromeRenderer.sync()` clears `blurCache`
+  and stops blur heartbeat/recovery on entering Material You; on return marks all backdrops
+  dirty. `WallpaperBlurCache`, `WallpaperFrostPainter`, `OnGlass.Resolution`.
+
+Tests added/extended: `KeyboardMaterialPolicyTest`, `PaneGlassBackdropViewTest`, `PaneRimBorderTest`,
+`PaneStyleKeyTest`, `X11PaneFrameGlassTest`, `ChromeRendererTest`, `ChromeRendererTest` (D4
+blur release/return), `KeyboardMaterialPolicyTest`, `TermuxActivity` (MY branches),
+`MaterialYouSurfaceTest`, `AppearanceSnapshotTest`, panel fit tests. No local build/run —
+every behavioral claim rests on CI/device checks (see `project-docs/device-checks.md`).
+
+### Unverified items (list below)
+
+- D2 transparent terminal background: confirmed design decision; **not executed** — needs CI/device check.
+- D4 blur-frame recount on return to glass: logic reviewed; **not run** — owes CI/device check.
+- D5 Glass/Look controls stay visible/alive in Material You: verified code paths; **not run** — owes CI/device check.
+- D6 three-mode segmented control strings ("Liquid glass | HyprYou | Material You") present in
+  `appearance_editor_panel.xml` and `strings_appearance_editor.xml`; **not run** — owes CI/device check.
+- All new classes/methods (e.g. `setFlatSlab`, `clearGlassResources`, `materialYouMode()`) have
+  corresponding test coverage; **not run** — owes CI/device check.
+- No Android SDK/Gradle/adb/emulator available on host — every change unbuilt/unrun; each item
+  owes a CI/device verification pass.

@@ -950,3 +950,30 @@ under twenty items; past that, the oldest are re-judged first.
   mono faces draw sans-medium; background-process rows are flat opaque pills; the bar stays
   flat where it joins the dock or stands on the plank · tablet/pong, by hand (warn before
   any screenshot).
+
+### Material You Expressive (12-31)
+
+- 2026-12-31 · branch feat/m3-expressive-complete · **Agent** — Material You mode: the
+  Appearance editor's rendering toggle shows **Liquid glass | HyprYou | Material You**;
+  picking Material You dresses status bar, A–Z scrub, dock (Docked and Floating), extra
+  keys, keyboard capsule/keys/under-pill strip, pane canvas (flat surfaceContainerLowest
+  slab with outlineVariant hairline, no frost/tint/grain), X11 pane corner mask (flat arcs
+  no wallpaper frame), floating pane content background (surfaceContainerHigh), drawer
+  plane/command palette/terminal sheet (flat surfaceContainerLow sheets, scrim from M3),
+  and removes glass blur cache at rest (D4) · passes when switching to Liquid glass restores
+  blur frames fresh, and all glass settings are byte-identical on return · tablet/pong over
+  adb, screenshots.
+- 2026-12-31 · branch feat/m3-expressive-complete · **Agent** — Material You: verify no
+  clipped or wrapped text at any font scale (1.0, 1.3, 1.5) on phone, foldable, tablet and
+  desktop layouts; status bar clock, dock pills, music widget, workspaces 1–10, tray all
+  fit · pong over adb, screenshots.
+- 2026-12-31 · branch feat/m3-expressive-complete · **Developer** — Material You feel:
+  keyboard capsule and keys (surfaceContainerHigh capsule/card, container ladder keys,
+  primaryContainer pressed, onSurface legends, forced opaque -1), floating keyboard card
+  (surfaceContainerHigh, outlineVariant hairline, no shadow), drawer plane/command
+  palette/terminal sheet motion (enter quick, land soft), editor card raise/lower
+  (emphasized decelerate 400ms / accelerate 300ms) · pong by hand.
+- 2026-12-31 · branch feat/m3-expressive-complete · **Agent** — Glass/HyprYou
+  byte-identity: with Material You mode never entered, a full desktop cycle (open/close
+  dock, panes, drawer, command palette, keyboard, theme change, wallpaper change) keeps
+  every glass surface's behaviour pixel-identical to pre-branch · pong over adb.
