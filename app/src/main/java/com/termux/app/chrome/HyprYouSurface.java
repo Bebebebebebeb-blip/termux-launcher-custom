@@ -22,14 +22,14 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
  * animation.lua}); see {@code project-docs/reference/launcher/hypryou-profile-values.md}
  * for the full table and what Android cannot express.
  *
- * <p>Where the mode stands: Material You (retired from the toggle; its code stays) dresses
- * surfaces opaque from the colour roles and never frosts; Liquid Glass frosts with its own
- * wet edge (bend, specular, dispersion) under a Look; HyprYou frosts the same glass machinery
+ * <p>Where the modes stand: Liquid Glass frosts with its wet edge (bend, specular,
+ * dispersion) under a Look; Material You dresses surfaces opaque from the colour roles,
+ * never frosts, and never writes glass recipes; HyprYou frosts the same glass machinery
  * but with the desktop's flat recipe — no refraction edge at all — and moves on Hyprland's
- * curves. Everything that asks {@code isMaterialYou} keeps its glass answer here — the mode
- * reuses the glass builders and the backdrop bake, and differs only in the seams below (recipe
- * on entry, motion curves and times, float shadow) plus the two Material You features it
- * carries: the Home page stands down over live video, and shipped monochrome icon layers are
+ * curves. Everything that asks {@code isMaterialYou} answers for Material You mode; the
+ * glass path is shared between Liquid Glass and HyprYou, differing only in the seams below
+ * (recipe on entry, motion curves and times, float shadow) plus the two features they
+ * carry: the Home page stands down over live video, and shipped monochrome icon layers are
  * recoloured solid in the palette accent.</p>
  *
  * <p>The recipe, mapped one value per source setting:</p>

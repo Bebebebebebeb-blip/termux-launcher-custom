@@ -3393,28 +3393,36 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int mTerminalBorderRimStrokePx = -1;
     /** Whether {@link #mTerminalBorderRim} is the Docked opening's line rather than the glass rim. */
     private boolean mTerminalBorderRimIsLine;
+    /** Whether {@link #mTerminalBorderRim} was built for Material You's flat hairline. */
+    private boolean mTerminalBorderRimMaterialYou;
 
     /**
      * The rim the lone pane's frame line wears: the drawable it already has while the radius, the
      * stroke and the Style it was made for still hold — it is drawn from those alone — else a new
-     * one: the opening's line under Docked, the glass's gradient rim under Floating.
+     * one: the opening's line under Docked, the glass's gradient rim under Floating, or the flat
+     * Material You hairline in either dock style.
      */
     @NonNull
     private Drawable terminalBorderRim(@NonNull View borderView, float cornerRadiusPx) {
         int strokePx = Math.max(1, Math.round(dpToPx(1)));
         boolean line = !isRoundedDockStyle();
+        boolean materialYou = MaterialYouSurface.isMaterialYou(mPreferences);
         Drawable rim = mTerminalBorderRim;
         if (rim != null && borderView.getBackground() == rim
             && Float.compare(cornerRadiusPx, mTerminalBorderRimRadiusPx) == 0
-            && strokePx == mTerminalBorderRimStrokePx && line == mTerminalBorderRimIsLine) {
+            && strokePx == mTerminalBorderRimStrokePx && line == mTerminalBorderRimIsLine
+            && materialYou == mTerminalBorderRimMaterialYou) {
             return rim;
         }
         rim = line ? com.termux.app.terminal.PaneRim.openingLine(this, cornerRadiusPx)
-            : mChrome.glass().rimDrawable(cornerRadiusPx);
+            : materialYou
+                ? com.termux.app.terminal.PaneRim.hairline(this, cornerRadiusPx)
+                : mChrome.glass().rimDrawable(cornerRadiusPx);
         mTerminalBorderRim = rim;
         mTerminalBorderRimRadiusPx = cornerRadiusPx;
         mTerminalBorderRimStrokePx = strokePx;
         mTerminalBorderRimIsLine = line;
+        mTerminalBorderRimMaterialYou = materialYou;
         return rim;
     }
 
@@ -3459,7 +3467,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * or Style change that could leave a sheet stale.
      */
     private boolean frameStandsDown() {
-        if (mPreferences == null || isFreeWindowsMode() || !shouldUseWallpaperPassthroughMode()
+        // Material You is opaque paint on every step of the tonal ladder: the frame's canvas is
+        // the ground, and the status strip, dock rows and keyboard capsule still paint their own
+        // one-step-up fills over it. Standing them down is a glass-only notion (one shared sheet
+        // behind translucent sheets), so it never fires here even where the Docked canvas is up.
+        if (mPreferences == null || MaterialYouSurface.isMaterialYou(mPreferences)
+            || isFreeWindowsMode() || !shouldUseWallpaperPassthroughMode()
             || !isTerminalPaneGlassActive()) return false;
         return com.termux.app.chrome.FrameGlassPolicy.sheetsStandDown(true, true,
             hasDockedFrameCard());
@@ -3674,20 +3687,33 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * is what makes a split read as several floating terminals rather than a sheet with lines on it.
      */
     private boolean isTerminalPaneGlassActive() {
+        // Material You: the pane slab is the flat canvas beneath the terminal, not glass, so it
+        // does not depend on glass-only knobs (blur radius, grain). Wallpaper passthrough and the
+        // border switch still decide whether each pane is its own slab, exactly as in glass mode.
+        if (MaterialYouSurface.isMaterialYou(mPreferences)) {
+            return mPreferences != null && shouldUseWallpaperPassthroughMode()
+                && mPreferences.isTerminalBorderEnabled();
+        }
         // Under both Styles: a Floating card's slab, or the Docked insert's, which keeps its
         // frost, tint, grain and Legibility veil.
         return isTerminalGlassConfigured() && mPreferences.isTerminalBorderEnabled();
     }
 
+    /** Empty rect the Material You style answers for the glass frame rect it never asks for. */
+    private final Rect mEmptyPaneBlurRect = new Rect();
+
     /**
      * The glass supplier the pane controller paints from. Every value it reads is the same one the
      * dock and status surfaces use, so "Match all surfaces" moves the panes with everything else.
      */
-    @NonNull
     private com.termux.app.terminal.PaneSurfaceStyle paneSurfaceStyle() {
         return new com.termux.app.terminal.PaneSurfaceStyle() {
             @Override public boolean isPaneGlassActive() {
                 return isTerminalPaneGlassActive();
+            }
+
+            @Override public boolean paneCanvasMaterialYou() {
+                return MaterialYouSurface.isMaterialYou(mPreferences);
             }
 
             @Override public boolean paneBorderEnabled() {
@@ -3695,16 +3721,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override @Nullable public Bitmap paneGlassBlurFrame() {
+                if (MaterialYouSurface.isMaterialYou(mPreferences)) return null;
                 return obtainTerminalPaneGlassFrame();
             }
 
             @Override public boolean paneGlassCrossfade() {
+                if (MaterialYouSurface.isMaterialYou(mPreferences)) return false;
                 int radiusDp = mPreferences != null ? mPreferences.getTerminalGlassBlurRadius() : 0;
                 return mChrome.blurCache().isCrossfadedRadius(radiusDp)
                     && !ReducedMotion.isEnabled(TermuxActivity.this);
             }
 
             @Override @NonNull public Rect paneGlassBlurFrameRect() {
+                if (MaterialYouSurface.isMaterialYou(mPreferences)) return mEmptyPaneBlurRect;
                 return mChrome.blurCache().frameRectRef();
             }
 
@@ -3713,6 +3742,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override @Nullable public com.termux.app.chrome.GlassRefraction.Look paneGlassRefraction() {
+                if (MaterialYouSurface.isMaterialYou(mPreferences)) return null;
                 // Inside a joined Docked frame the insert is a hole in one sheet, not a lens over
                 // the wallpaper: a bend at its rim pulls the blurred wallpaper inward where the
                 // frame glass a pixel outside shows it unbent, which read as colour smeared along
@@ -3724,16 +3754,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override @Nullable public Bitmap paneGlassClearFrame() {
+                if (MaterialYouSurface.isMaterialYou(mPreferences)) return null;
                 // Asked of the look the slabs actually draw: the joined frame's insert keeps no
                 // bend and so no clarity, and holds no clear frame for it.
                 return obtainTerminalPaneGlassClearFrame(paneGlassRefraction());
             }
 
             @Override @Nullable public ColorFilter paneGlassFrostFilter() {
+                if (MaterialYouSurface.isMaterialYou(mPreferences)) return null;
                 return com.termux.app.chrome.GlassFilters.frost(mPreferences != null ? mPreferences.getTerminalBackgroundOpacity() : 100);
             }
 
             @Override @Nullable public Bitmap wallBehindFrame() {
+                if (MaterialYouSurface.isMaterialYou(mPreferences)) return null;
                 View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
                 if (!shouldUseWallpaperPassthroughMode() || wallpaperFrame == null) return null;
                 // Radius 0 is the capture itself: the wallpaper as the wall shows it.
@@ -3743,6 +3776,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public int wallBehindColor() {
+                if (MaterialYouSurface.isMaterialYou(mPreferences)) {
+                    return MaterialYouSurface.paneFill(TermuxActivity.this);
+                }
                 // Exactly what the wall's ground was last painted with, not a re-derivation of
                 // it: the root's dim in wallpaper mode (which folds the terminal tint in when the
                 // panes have no slab of their own), the terminal surface over the base colour
@@ -3752,6 +3788,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public int paneGlassTintColor() {
+                if (MaterialYouSurface.isMaterialYou(mPreferences)) {
+                    // The flat canvas role is the slab's fill; the terminal's own background —
+                    // its scheme colour and opacity setting — still draws over it, so a
+                    // transparent terminal shows surfaceContainerLowest and a dimmer one carries
+                    // its tint on top of that same flat role.
+                    int fill = MaterialYouSurface.paneFill(TermuxActivity.this);
+                    if (!shouldShowTerminalOverlaySurface()) return fill;
+                    return androidx.core.graphics.ColorUtils.compositeColors(
+                        resolveTerminalSurfaceColor(), fill);
+                }
                 // Under both Styles the pane is the frame's glass until Darkness is raised: the
                 // Docked insert reads as a window by the hairline round its opening, not by tone.
                 if (!shouldShowTerminalOverlaySurface()) return Color.TRANSPARENT;
@@ -3762,6 +3808,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public int paneGlassVeil(@NonNull Rect rootRect) {
+                if (MaterialYouSurface.isMaterialYou(mPreferences)) return Color.TRANSPARENT;
                 // The terminal pane band (appearance-layout-editor SPEC §2): the scheme's default
                 // foreground and its dim, veiled toward the terminal's own background. Off the
                 // wallpaper the text stands on the palette's own background (terminalTextGround)
@@ -3778,12 +3825,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override public int paneGlassDimAlpha() {
                 // The user's Pane dim, as an alpha; the preference's default is the veil
-                // floor live video always stood on, so an untuned pane is unchanged.
+                // floor live video always stood on, so an untuned pane is unchanged. The flat
+                // Material You canvas ignores the dim while a still stands, and uses it as the
+                // only veil once a live video makes the canvas stand down.
                 return mPreferences != null ? mPreferences.getTerminalPaneDimAlpha()
                     : com.termux.app.terminal.PaneGlassBackdropView.DEFAULT_PANE_DIM_ALPHA;
             }
 
             @Override public boolean paneGlassRimWanted() {
+                // Material You: the flat slab's own hairline is the frame line, no gradient rim.
+                if (MaterialYouSurface.isMaterialYou(mPreferences)) return false;
                 // Every look wears the dock's gradient rim; over a slab whose program draws its
                 // own edge, the pane's border yields to that edge (PaneRim.SlabEdge).
                 return true;
@@ -3808,6 +3859,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override @Nullable public Drawable paneRimDrawable(float radiusPx) {
+                if (MaterialYouSurface.isMaterialYou(mPreferences)) {
+                    return com.termux.app.terminal.PaneRim.hairline(TermuxActivity.this, radiusPx);
+                }
                 return mChrome.glass().rimDrawable(radiusPx);
             }
 
@@ -3821,6 +3875,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public int paneGlassGrainStrength() {
+                if (MaterialYouSurface.isMaterialYou(mPreferences)) return 0;
                 return mPreferences != null ? mPreferences.getTerminalGlassGrain() : 0;
             }
 
@@ -3859,6 +3914,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @Nullable
     private Bitmap obtainTerminalPaneGlassFrame() {
+        if (MaterialYouSurface.isMaterialYou(mPreferences)) {
+            mPaneGlassFrame = null;
+            return null;
+        }
         int radiusDp = mPreferences != null ? mPreferences.getTerminalGlassBlurRadius() : 0;
         View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
         if (radiusDp <= 0 || wallpaperFrame == null || !isTerminalPaneGlassActive()
@@ -3882,6 +3941,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private Bitmap obtainTerminalPaneGlassClearFrame(
             @Nullable com.termux.app.chrome.GlassRefraction.Look look) {
+        if (MaterialYouSurface.isMaterialYou(mPreferences)) {
+            mPaneGlassClearFrame = null;
+            return null;
+        }
         int radiusDp = mPreferences != null ? mPreferences.getTerminalGlassBlurRadius() : 0;
         View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
         if (wallpaperFrame == null || !isTerminalPaneGlassActive() || !wallpaperPicture().blurs()
@@ -4907,6 +4970,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         float[] hsv = new float[3];
         Color.colorToHSV(color, hsv);
         int seed = hsv[1] < 0.08f ? fallbackAccent : color;
+        if (MaterialYouSurface.isMaterialYou(mPreferences)) return seed;
         OnGlass.Resolution glass = resolveAzGlass();
         return glass == null ? seed
             : glassInk(glass, seed, OnGlass.TARGET_DECORATION, 255);
@@ -5853,7 +5917,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             int strokeEdges = innerRim && !dockGlassDrawsEdge() ? chromeRimEdges(
                 ids.toArray(new com.termux.app.place.ChromeShape.PieceId[0]))
                 : com.termux.app.chrome.ChromeEdgeRule.NONE;
-            surface.setBackground(mChrome.glass().rimUnderGlass(0f, strokeEdges));
+            boolean materialYou = MaterialYouSurface.isMaterialYou(mPreferences);
+            surface.setBackground(materialYou
+                ? MaterialYouSurface.dock(this,
+                    Math.max(1, Math.round(getResources().getDisplayMetrics().density)),
+                    resolveAccessoryOutlineColor(), 0f, strokeEdges)
+                : mChrome.glass().rimUnderGlass(0f, strokeEdges));
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 // Clip the dock to its slice of the frame so the reactive edge-glow's outward blur
                 // can't spill past the dock edges and make it look wider.
@@ -5878,9 +5947,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // and the capsule keeps only the outline it clips to, or the two would read as a double
         // line ("inside rim") over the glass.
         float capsuleRadiusPx = resolveDockCapsuleCornerRadiusPx(surfaceHeightPx);
-        Drawable outline = dockGlassDrawsEdge()
-            ? mChrome.glass().outlineOnly(capsuleRadiusPx)
-            : mChrome.glass().rimUnderGlass(capsuleRadiusPx);
+        boolean materialYou = MaterialYouSurface.isMaterialYou(mPreferences);
+        Drawable outline = materialYou
+            ? MaterialYouSurface.dock(this,
+                Math.max(1, Math.round(getResources().getDisplayMetrics().density)),
+                resolveAccessoryOutlineColor(), capsuleRadiusPx,
+                com.termux.app.chrome.ChromeEdgeRule.ALL)
+            : dockGlassDrawsEdge()
+                ? mChrome.glass().outlineOnly(capsuleRadiusPx)
+                : mChrome.glass().rimUnderGlass(capsuleRadiusPx);
         surface.setBackground(outline);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             surface.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
@@ -6277,7 +6352,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Glass, one opaque panel, or nothing at all — see {@link KeyboardMaterialPolicy}. */
     @NonNull
     private KeyboardMaterialPolicy.Material inAppKeyboardMaterial() {
-        return KeyboardMaterialPolicy.hostMaterial(inAppKeyboardForm(), inAppKeyboardOverlays());
+        return KeyboardMaterialPolicy.hostMaterial(inAppKeyboardForm(), inAppKeyboardOverlays(),
+            MaterialYouSurface.isMaterialYou(mPreferences));
     }
 
     /**
@@ -6461,6 +6537,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The same surface's frost gate: the keyboard blurs by its own radius, the dock by its own. */
     private boolean navStripBlurEnabled(@NonNull ChromeSpec state) {
+        // Material You's strip is an opaque role fill: no frost is sampled under it.
+        if (state.materialYouMode) return false;
         if (!state.keyboardShown) return state.blurEnabled;
         return isInAppKeyboardGlassSurface()
             && ChromePolicy.dockBlurEnabled(getEffectiveInAppKeyboardBlurRadius());
@@ -6480,6 +6558,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private Drawable buildDecorNavBarTint(@NonNull ChromeSpec state) {
         float foot = defaultDockGlassFootFraction();
+        if (MaterialYouSurface.isMaterialYou(mPreferences)) {
+            // In Material You the strip is opaque role paint, never a slice of the glass light
+            // model. With the keyboard down it continues the dock's surfaceContainer fill (the
+            // overlay itself already paints that role); with the keyboard up it takes the
+            // keyboard's own surfaceContainerHigh so both sides of the seam read as one slab.
+            if (!state.keyboardShown) return new ColorDrawable(Color.TRANSPARENT);
+            GradientDrawable strip = new GradientDrawable();
+            strip.setColor(com.termux.app.material.M3.surfaceContainerHigh(this));
+            strip.setDither(true);
+            return strip;
+        }
         if (!state.keyboardShown)
             return mChrome.glass().dockSurface(state.barAlpha, foot, 1f, false);
         // A keyboard overlaying its place is an opaque panel that answers to neither the slider
@@ -6924,8 +7013,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // first. A split keyboard is painted as the docked one is; only its keys part.
         PlaceLayout.KeyboardForm form = inAppKeyboardForm();
         boolean overlays = inAppKeyboardOverlays();
+        boolean materialYou = MaterialYouSurface.isMaterialYou(mPreferences);
         KeyboardMaterialPolicy.Material material =
-            KeyboardMaterialPolicy.hostMaterial(form, overlays);
+            KeyboardMaterialPolicy.hostMaterial(form, overlays, materialYou);
+        // Material You's panel is opaque at both ends of a place travel, so no blend can be
+        // standing when the mode is on; clear any in-flight glass blend's state.
+        if (materialYou) {
+            mKeyboardTravelSolidness = KeyboardMaterialPolicy.NO_TRAVEL;
+            mKeyboardTravelSolidFill = null;
+        }
         if (material == KeyboardMaterialPolicy.Material.NONE) {
             surfaceHost.setBackground(null);
             clearInAppKeyboardBackdrop();
@@ -6946,7 +7042,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // a material that is no longer there. The dock underneath keeps its glass.
         if (material == KeyboardMaterialPolicy.Material.SOLID) {
             surfaceHost.setBackground(buildInAppKeyboardSolidSurface(
-                KeyboardMaterialPolicy.solidFillIsRounded(form, overlays, capsule)
+                KeyboardMaterialPolicy.solidFillIsRounded(form, overlays, capsule, materialYou)
                     ? cornerRadiusPx : 0f));
             clearInAppKeyboardBackdrop();
             return;
@@ -7017,7 +7113,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             KeyboardOverlayPolicy.overlays(frame.from, layout),
             KeyboardOverlayPolicy.overlays(frame.toward, layout),
             chromeRestOf(frame.from).keyboardReveal() > 0f,
-            chromeRestOf(frame.toward).keyboardReveal() > 0f, frame.chromeFraction);
+            chromeRestOf(frame.toward).keyboardReveal() > 0f, frame.chromeFraction,
+            MaterialYouSurface.isMaterialYou(mPreferences));
         if (solidness == mKeyboardTravelSolidness) return;
         boolean wasTravelling = mKeyboardTravelSolidness != KeyboardMaterialPolicy.NO_TRAVEL;
         mKeyboardTravelSolidness = solidness;
@@ -7070,9 +7167,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private GradientDrawable buildInAppKeyboardSolidSurface(float cornerRadiusPx) {
         GradientDrawable fill = new GradientDrawable();
-        fill.setColor(getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfacePanelHigh,
-            R.color.termux_surface_panel_high));
+        boolean materialYou = MaterialYouSurface.isMaterialYou(mPreferences);
+        fill.setColor(materialYou
+            ? com.termux.app.material.M3.surfaceContainerHigh(this)
+            : getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfacePanelHigh,
+                R.color.termux_surface_panel_high));
+        fill.setDither(true);
         fill.setCornerRadius(cornerRadiusPx);
+        if (materialYou && cornerRadiusPx > 0f) {
+            // A capsule wears the shared hairline; a docked frame slice (radius 0) stays flush
+            // and seamed against the adjacent surfaces with no line of its own.
+            fill.setStroke(Math.max(1, Math.round(getResources().getDisplayMetrics().density)),
+                MaterialYouSurface.hairlineColor(this));
+        }
         return fill;
     }
 
@@ -7089,7 +7196,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // overlaying keyboard ignores them for the other reason (D3): it is opaque, and both say
         // how much of the wallpaper shows through.
         boolean normalized = isInAppKeyboardOpacityLinked()
-            || !KeyboardMaterialPolicy.opacityApplies(inAppKeyboardForm(), inAppKeyboardOverlays());
+            || !KeyboardMaterialPolicy.opacityApplies(inAppKeyboardForm(), inAppKeyboardOverlays(),
+                MaterialYouSurface.isMaterialYou(mPreferences));
         Integer schemeBackground = normalized ? null : resolveInAppKeyboardSchemeBackgroundColor();
         int blurRadiusDp = getEffectiveInAppKeyboardBlurRadius();
         // Render only the keyboard's slice of the shared light model — the under-pill nav strip
@@ -10950,32 +11058,73 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Set<Character> letters = new LinkedHashSet<>(mSuggestionBarView.getAvailableAzLetters());
         mAzScrubRowView.setVisibleLetters(letters);
         int base = resolveAzGestureAccentColor();
-        OnGlass.Resolution glass = resolveAzGlass();
-        // The letters are large text at minimum, so they are resolved at that tier and the rest of
-        // the row's colours are taken off the same measurement without asking for any more veil.
-        int letterInk = glass == null ? base : glass.ink;
-        if (mAzScrubRowView.getCurrentTextColor() != letterInk) {
-            mAzScrubRowView.setTextColor(letterInk);
+        if (MaterialYouSurface.isMaterialYou(mPreferences)) {
+            // Opaque role fills need no band measured: the letters take onSurface, the backdrop
+            // stays transparent (the row paints no glass of its own in either mode) and the orb
+            // and edge bloom take primary, the accent every place mark resolves to.
+            int letterInk = com.termux.app.material.M3.onSurface(this);
+            if (mAzScrubRowView.getCurrentTextColor() != letterInk) {
+                mAzScrubRowView.setTextColor(letterInk);
+            }
+            if (mAzTabLayer != null && mAzScrubRowView == mAzTabRowView) {
+                mAzTabLayer.setInk(letterInk);
+            }
+            mAzScrubRowView.setGlassBackdrop(Color.TRANSPARENT);
+            mAzScrubRowView.setInteractionAccentColor(base);
+            mAzScrubRowView.setInteractionMode(AzScrubRowView.InteractionMode.WAVE_TRACK);
+            mAzScrubRowView.setLockedInlineLetter(null);
+            mSuggestionBarView.setGlassInk(Color.TRANSPARENT, Color.TRANSPARENT);
+            applyAzScrubFxColors(base, com.termux.app.material.M3.primary(this));
+        } else {
+            OnGlass.Resolution glass = resolveAzGlass();
+            // The letters are large text at minimum, so they are resolved at that tier and the rest of
+            // the row's colours are taken off the same measurement without asking for any more veil.
+            int letterInk = glass == null ? base : glass.ink;
+            if (mAzScrubRowView.getCurrentTextColor() != letterInk) {
+                mAzScrubRowView.setTextColor(letterInk);
+            }
+            // The pull tab's A and grip are the same letters' ink.
+            if (mAzTabLayer != null && mAzScrubRowView == mAzTabRowView) mAzTabLayer.setInk(letterInk);
+            mAzScrubRowView.setGlassBackdrop(glass == null ? Color.TRANSPARENT : glass.surface);
+            mAzScrubRowView.setInteractionAccentColor(base);
+            mAzScrubRowView.setInteractionMode(AzScrubRowView.InteractionMode.WAVE_TRACK);
+            mAzScrubRowView.setLockedInlineLetter(null);
+            // The same glass reaches the page ticks and the drawer's A-Z rope through the dock, which
+            // is the only thing either of them can ask.
+            mSuggestionBarView.setGlassInk(glass == null ? Color.TRANSPARENT : glass.surface,
+                glass == null ? Color.TRANSPARENT : glass.ink);
+            // The orb carries the letter the finger is on, so it is read as a graphic and takes the
+            // large-text tier. The edge bloom carries nothing — it is a bloom off the screen's rim —
+            // so it takes the decoration tier and stays the quieter of the two, which is the relation
+            // the two had before and the one the design wants.
+            int orbColor = glass == null ? base
+                : glassInk(glass, base, OnGlass.TARGET_LARGE_TEXT, 0xF6);
+            int edgeSeed = GlassInk.hueRotated(base, 24f);
+            int edgeColor = glass == null ? edgeSeed
+                : glassInk(glass, edgeSeed, OnGlass.TARGET_DECORATION, 0xE0);
+            applyAzScrubFxColors(orbColor, edgeColor);
         }
-        // The pull tab's A and grip are the same letters' ink.
-        if (mAzTabLayer != null && mAzScrubRowView == mAzTabRowView) mAzTabLayer.setInk(letterInk);
-        mAzScrubRowView.setGlassBackdrop(glass == null ? Color.TRANSPARENT : glass.surface);
-        mAzScrubRowView.setInteractionAccentColor(base);
-        mAzScrubRowView.setInteractionMode(AzScrubRowView.InteractionMode.WAVE_TRACK);
-        mAzScrubRowView.setLockedInlineLetter(null);
-        // The same glass reaches the page ticks and the drawer's A-Z rope through the dock, which
-        // is the only thing either of them can ask.
-        mSuggestionBarView.setGlassInk(glass == null ? Color.TRANSPARENT : glass.surface,
-            glass == null ? Color.TRANSPARENT : glass.ink);
-        // The orb carries the letter the finger is on, so it is read as a graphic and takes the
-        // large-text tier. The edge bloom carries nothing — it is a bloom off the screen's rim —
-        // so it takes the decoration tier and stays the quieter of the two, which is the relation
-        // the two had before and the one the design wants.
-        int orbColor = glass == null ? base
-            : glassInk(glass, base, OnGlass.TARGET_LARGE_TEXT, 0xF6);
-        int edgeSeed = GlassInk.hueRotated(base, 24f);
-        int edgeColor = glass == null ? edgeSeed
-            : glassInk(glass, edgeSeed, OnGlass.TARGET_DECORATION, 0xE0);
+        updateAzOverflowAffordance();
+        mAzScrubRowView.setBackgroundColor(Color.TRANSPARENT);
+        mAzScrubRowView.bringToFront();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            mAzScrubRowView.setElevation(dpToPx(24));
+            mAzScrubRowView.setTranslationZ(dpToPx(24));
+        }
+        if (mAzScrubRowView.getParent() instanceof ViewGroup) {
+            ViewGroup parent = (ViewGroup) mAzScrubRowView.getParent();
+            parent.setClipChildren(false);
+            parent.setClipToPadding(false);
+            if (parent.getParent() instanceof ViewGroup) {
+                ViewGroup grandParent = (ViewGroup) parent.getParent();
+                grandParent.setClipChildren(false);
+                grandParent.setClipToPadding(false);
+            }
+        }
+    }
+
+    /** The A&ndash;Z gesture FX colours and layering, shared by both mode paths. */
+    private void applyAzScrubFxColors(int orbColor, int edgeColor) {
         if (mLauncherAzGestureFxUnderlayView != null) {
             mLauncherAzGestureFxUnderlayView.setColors(orbColor, edgeColor);
             mLauncherAzGestureFxUnderlayView.setDarkThemeActive(isNightThemeActive());
@@ -11001,23 +11150,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 mLauncherAzGestureFxLabelOverlayView.setElevation(dpToPx(40));
                 mLauncherAzGestureFxLabelOverlayView.setTranslationZ(dpToPx(40));
-            }
-        }
-        updateAzOverflowAffordance();
-        mAzScrubRowView.setBackgroundColor(Color.TRANSPARENT);
-        mAzScrubRowView.bringToFront();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            mAzScrubRowView.setElevation(dpToPx(24));
-            mAzScrubRowView.setTranslationZ(dpToPx(24));
-        }
-        if (mAzScrubRowView.getParent() instanceof ViewGroup) {
-            ViewGroup parent = (ViewGroup) mAzScrubRowView.getParent();
-            parent.setClipChildren(false);
-            parent.setClipToPadding(false);
-            if (parent.getParent() instanceof ViewGroup) {
-                ViewGroup grandParent = (ViewGroup) parent.getParent();
-                grandParent.setClipChildren(false);
-                grandParent.setClipToPadding(false);
             }
         }
     }
@@ -11758,6 +11890,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void syncDockGlassInks(float dockOpacity) {
         if (mChrome == null) return;
+        if (MaterialYouSurface.isMaterialYou(mPreferences)) {
+            // Opaque role fills need no band measured: the letters and keys take their paired
+            // on-colours directly, in both dock and plank homes.
+            syncAzScrubLettersAndTint();
+            syncExtraKeysInk(dockOpacity);
+            return;
+        }
         // The pull tab keeps a floor under the dock's opacity (refreshAzTabGlass); every other
         // home of the letters (the dock, the plank, their own capsule) wears the dock's own.
         float azOpacity = mAzScrubRowView != null && mAzScrubRowView == mAzTabRowView
@@ -11775,6 +11914,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void syncExtraKeysInk(float dockOpacity) {
         ExtraKeysView keys = mExtraKeysView;
         if (keys == null || keys.getWidth() <= 0 || keys.getHeight() <= 0) return;
+        if (MaterialYouSurface.isMaterialYou(mPreferences)) {
+            int roleInk = com.termux.app.material.M3.onSurface(this);
+            mExtraKeysInk = roleInk;
+            for (ExtraKeysView view : mExtraKeysViews) {
+                if (view == null || view.getButtonTextColor() == roleInk) continue;
+                view.setButtonTextColor(roleInk);
+                view.refreshKeyStyles();
+            }
+            return;
+        }
         mChrome.glass().noteDockGlassUnder(GlassBackdropCache.Band.DOCK, dockOpacity);
         keys.getLocationOnScreen(mExtraKeysInkLocation);
         mExtraKeysInkRect.set(mExtraKeysInkLocation[0], mExtraKeysInkLocation[1],
@@ -23995,6 +24144,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * band's veil moves.</p>
      */
     private void syncStatusBarInk() {
+        if (MaterialYouSurface.isMaterialYou(mPreferences)) {
+            syncMaterialYouStatusBarInk();
+            return;
+        }
         com.termux.app.chrome.ChromeInk ink = mChrome.ink();
         if (!ink.bandRect(com.termux.app.chrome.GlassBackdropCache.Band.STATUS_BAR, mStatusInkRect))
             return;
@@ -24064,6 +24217,50 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             androidx.core.widget.ImageViewCompat.setImageTintList(settingsButton,
                 ColorStateList.valueOf(ink.inkOn(band, settingsSeed, settingsSeed,
                     com.termux.app.chrome.OnGlass.TARGET_LARGE_TEXT)));
+        }
+    }
+
+    /**
+     * The status row in Material You mode: paired roles on the opaque {@code surfaceContainerLow}
+     * strip, with no glass band measured and no veil asked for. Widget labels take {@code onSurface},
+     * their muted state {@code onSurfaceVariant} at the fade alpha, separator dots and the tap
+     * affordance the quieter {@code onSurfaceVariant}, and each band-aware child is told the role
+     * fill it stands on so its own content resolves against the same surface.
+     */
+    private void syncMaterialYouStatusBarInk() {
+        int surface = com.termux.app.material.M3.surfaceContainerLow(this);
+        int label = com.termux.app.material.M3.onSurface(this);
+        int quiet = com.termux.app.material.M3.onSurfaceVariant(this);
+        int muted = com.termux.app.theme.SchemeTone.withAlpha(quiet, 160f / 255f);
+        for (int widgetId : STATUS_INK_WIDGET_IDS) {
+            com.termux.app.statusbar.StatusBarWidgetView widget = findViewById(widgetId);
+            if (widget != null) widget.setInk(label, label, muted);
+        }
+        for (int dotId : STATUS_INK_DOT_IDS) {
+            com.termux.app.statusbar.MaterialDotSeparatorView dot = findViewById(dotId);
+            if (dot != null) dot.setInk(quiet);
+        }
+        com.termux.app.statusbar.StatusBarLensView lens = findViewById(R.id.terminal_status_lens);
+        if (lens != null) lens.setBandSurface(surface);
+        com.termux.app.statusbar.SessionsIndicatorView sessions =
+            findViewById(R.id.terminal_sessions_indicator);
+        if (sessions != null) sessions.setBandSurface(surface);
+        com.termux.app.statusbar.PinnedNotificationsView pinned =
+            findViewById(R.id.terminal_pinned_notifications);
+        if (pinned != null) pinned.setBandSurface(surface);
+        com.termux.app.statusbar.MediaWidgetView media = findViewById(R.id.terminal_media_widget);
+        if (media != null) media.onThemeChanged();
+        com.termux.app.terminal.TerminalClockWidget clock = findViewById(R.id.terminal_clock_widget);
+        View slotView = findViewById(R.id.terminal_top_widget_area);
+        if (slotView instanceof com.termux.app.statusbar.TopPaneWidgetSlot) {
+            ((com.termux.app.statusbar.TopPaneWidgetSlot) slotView).onThemeChanged();
+        } else if (clock != null) {
+            clock.onThemeChanged();
+        }
+        ImageView settingsButton = findViewById(R.id.terminal_status_quick_settings);
+        if (settingsButton != null) {
+            androidx.core.widget.ImageViewCompat.setImageTintList(settingsButton,
+                ColorStateList.valueOf(quiet));
         }
     }
 
