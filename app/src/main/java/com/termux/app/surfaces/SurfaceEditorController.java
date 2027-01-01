@@ -1931,14 +1931,12 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         syncDirty();
     }
 
-    /** The toggle segment the stored rendering mode stands on; unknown values read as glass. */
+    /** The toggle segment the stored rendering mode stands on; unknown values read as HyprYou. */
     private static int renderingModeSegment(@NonNull TermuxAppSharedPreferences prefs) {
         String mode = prefs.getSurfaceRenderingMode();
-        if (TERMUX_APP.SURFACE_RENDERING_HYPR_YOU.equals(mode))
-            return AppearanceEditorPanel.RENDERING_HYPR_YOU;
         if (TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU.equals(mode))
             return AppearanceEditorPanel.RENDERING_MATERIAL_YOU;
-        return AppearanceEditorPanel.RENDERING_GLASS;
+        return AppearanceEditorPanel.RENDERING_HYPR_YOU;
     }
 
     /**
@@ -2198,32 +2196,19 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             int current = renderingModeSegment(prefs);
             if (segment == current)
                 return;
-            String mode = segment == AppearanceEditorPanel.RENDERING_HYPR_YOU
-                ? TERMUX_APP.SURFACE_RENDERING_HYPR_YOU
-                : segment == AppearanceEditorPanel.RENDERING_MATERIAL_YOU
-                    ? TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU
-                    : TERMUX_APP.SURFACE_RENDERING_GLASS;
+            String mode = segment == AppearanceEditorPanel.RENDERING_MATERIAL_YOU
+                ? TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU
+                : TERMUX_APP.SURFACE_RENDERING_HYPR_YOU;
             prefs.setSurfaceRenderingMode(mode);
             if (segment == AppearanceEditorPanel.RENDERING_HYPR_YOU) {
                 SurfacePresets.applyLook(prefs, SurfacePresets.HYPR_YOU);
                 writeCorners(HyprYouSurface.CORNERS_DP);
                 writeMargin(HyprYouSurface.MARGIN_DP);
-            } else if (segment == AppearanceEditorPanel.RENDERING_GLASS
-                && current == AppearanceEditorPanel.RENDERING_HYPR_YOU) {
-                // Leaving HyprYou for Liquid Glass restores the stock recipe whole, symmetric to
-                // the entry above: without it the pinned HyprYou values in the shared sliders
-                // keep dressing every glass surface under the Liquid name. Coming from Material
-                // You writes nothing: it has no recipe of its own, so stored glass values stay.
-                SurfacePresets.applyLook(prefs, SurfacePresets.LIQUID);
-                writeCorners(LIQUID_CORNERS_DP);
-                writeMargin(TERMUX_APP.DEFAULT_SURFACE_BASE_SIDE_GAP);
-                prefs.setTerminalPaneGap(LIQUID_PANE_GAP_DP);
             }
             // The same dress a launch gives, as for Style: nothing decided under the old mode is
             // carried over, and every dock-path rebuild reads the mode fresh from the factory.
             mHost.redressChrome();
-            // The icons are part of the mode's dress: HyprYou and Material You monochromise them
-            // through the role tint, glass hands them back to the themed-icons preference.
+            // Both modes monochromise icons through the role tint.
             mHost.refreshDockIconTint();
             applyStructuralPreview();
             syncLayoutControls();

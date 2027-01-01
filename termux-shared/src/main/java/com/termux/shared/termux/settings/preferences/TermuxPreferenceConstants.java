@@ -1573,9 +1573,10 @@ public final class TermuxPreferenceConstants {
         public static final int DEFAULT_SURFACE_MATERIAL_INTENSITY = 50;
 
         /**
-         * Which rendering mode dresses the surfaces: {@link #SURFACE_RENDERING_GLASS} (the
-         * default, today's liquid glass), {@link #SURFACE_RENDERING_MATERIAL_YOU} or
-         * {@link #SURFACE_RENDERING_HYPR_YOU}.
+         * Which rendering mode dresses the surfaces: {@link #SURFACE_RENDERING_HYPR_YOU} (the
+         * default glass look) or {@link #SURFACE_RENDERING_MATERIAL_YOU}. The legacy
+         * {@link #SURFACE_RENDERING_GLASS} value is still honoured as HyprYou for existing
+         * installs; it has no selector of its own.
          *
          * <p>Orthogonal to the material family above, to a Look and to the dock Style: it is the
          * Material You mode beside Liquid Glass, not a Look. A Look never writes it, a stored
@@ -1589,7 +1590,7 @@ public final class TermuxPreferenceConstants {
         public static final String SURFACE_RENDERING_MATERIAL_YOU = "material_you";
         /** HyprYou (hyprland-material-you) beside Liquid Glass and Material You, as a mode. */
         public static final String SURFACE_RENDERING_HYPR_YOU = "hypr_you";
-        public static final String DEFAULT_SURFACE_RENDERING_MODE = SURFACE_RENDERING_GLASS;
+        public static final String DEFAULT_SURFACE_RENDERING_MODE = SURFACE_RENDERING_HYPR_YOU;
 
         /*
          * What a preset carries beyond the numbers: the glass's tint colour, its rim, and how glass

@@ -73,10 +73,9 @@ import java.util.Map;
  */
 final class AppearanceEditorPanel {
 
-    /** The rendering toggle's segments: Liquid Glass, HyprYou, Material You. */
-    static final int RENDERING_GLASS = 0;
-    static final int RENDERING_HYPR_YOU = 1;
-    static final int RENDERING_MATERIAL_YOU = 2;
+    /** The rendering toggle's segments: HyprYou, Material You. */
+    static final int RENDERING_HYPR_YOU = 0;
+    static final int RENDERING_MATERIAL_YOU = 1;
 
     /** What the user did in the bottom area. */
     interface Listener {
@@ -1121,22 +1120,18 @@ final class AppearanceEditorPanel {
         mRestating = false;
     }
 
-    /** The toggle's checked id for a RENDERING_* segment; unknown values land on glass. */
+    /** The toggle's checked id for a RENDERING_* segment; unknown values land on HyprYou. */
     private static int renderingModeId(int mode) {
-        if (mode == RENDERING_HYPR_YOU)
-            return R.id.appearance_editor_rendering_hypr_you;
         if (mode == RENDERING_MATERIAL_YOU)
             return R.id.appearance_editor_rendering_material_you;
-        return R.id.appearance_editor_rendering_glass;
+        return R.id.appearance_editor_rendering_hypr_you;
     }
 
     /** The RENDERING_* segment a checked id stands for. */
     private static int renderingModeOf(int checkedId) {
-        if (checkedId == R.id.appearance_editor_rendering_hypr_you)
-            return RENDERING_HYPR_YOU;
         if (checkedId == R.id.appearance_editor_rendering_material_you)
             return RENDERING_MATERIAL_YOU;
-        return RENDERING_GLASS;
+        return RENDERING_HYPR_YOU;
     }
 
     /** Whether the rendering mode toggle stands on HyprYou now. */

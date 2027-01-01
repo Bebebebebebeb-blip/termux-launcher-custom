@@ -3363,8 +3363,8 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     /**
      * Which rendering mode dresses the surfaces: {@code material_you} only when that exact
-     * value is stored, {@code glass} (today's liquid glass) otherwise. An unknown value from a
-     * newer build reads as glass rather than failing.
+     * value is stored, {@code hypr_you} by default; the legacy {@code glass} value still reads
+     * as HyprYou. An unknown value from a newer build reads as the default rather than failing.
      */
     @NonNull
     public String getSurfaceRenderingMode() {

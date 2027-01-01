@@ -53,13 +53,13 @@ public class MaterialYouSurfaceTest {
     }
 
     @Test
-    public void glassIsTheDefaultAndTheFallbackForAnythingUnknown() {
-        assertEquals(TERMUX_APP.SURFACE_RENDERING_GLASS, preferences.getSurfaceRenderingMode());
+    public void hyprYouIsTheDefaultAndTheFallbackForAnythingUnknown() {
+        assertEquals(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU, preferences.getSurfaceRenderingMode());
         assertFalse(MaterialYouSurface.isMaterialYou(preferences));
         assertFalse(MaterialYouSurface.isMaterialYou(null));
 
         preferences.setSurfaceRenderingMode("from-a-newer-build");
-        assertEquals(TERMUX_APP.SURFACE_RENDERING_GLASS, preferences.getSurfaceRenderingMode());
+        assertEquals(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU, preferences.getSurfaceRenderingMode());
         assertFalse(MaterialYouSurface.isMaterialYou(preferences));
 
         preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
