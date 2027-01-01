@@ -111,8 +111,8 @@
 
     <!-- ============================================================ Appearance mode -->
 
-    <!-- The rendering mode: which paint dresses the surfaces — HyprYou or Material You.
-         It stands above the Look slider because the Looks are looks within HyprYou's glass
+    <!-- The rendering mode: which paint dresses the surfaces — Material You Light or Material You Expressive.
+         It stands above the Look slider because the Looks are looks within Material You Light's glass
          mode; the toggle takes the full content width in two equal segments, each minWidth 0
          with autosizing text and one ellipsised line, so Large text shrinks the words rather
          than pushing the row out. The autosize floor is 10sp, like the other two-segment

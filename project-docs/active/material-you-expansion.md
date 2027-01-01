@@ -393,10 +393,10 @@ Decided (shipped on `feat/m3-expressive-complete` unless noted):
 - **D5 — Editor presentation in Material You mode.** Glass/Look controls remain visible
   and alive in Material You mode: the Appearance editor's Look tab and Quick Settings
   strip are not gated behind the mode switch. Settled.
-- **D6 — Naming: "HyprYou" / "Material You".** The shipped labels after Part B retired
-  the Liquid Glass mode. A two-segment control — *HyprYou | Material You* — stands as the
+- **D6 — Naming: "Material You Light" / "Material You Expressive".** The shipped labels after Part B retired
+  the Liquid Glass mode. A two-segment control — *Material You Light | Material You Expressive* — stands as the
   Appearance editor's first control above the Look slider; legacy `glass` values map to
-  HyprYou. Settled.
+  Material You Light. Settled.
 
 All phases (status bar ink, A–Z scrub, dock, extra-key ink, keyboard capsule/keys/policy,
 pane canvas/X11 rim/flat slab/glass release, drawer/sheets/command palette, blur cache

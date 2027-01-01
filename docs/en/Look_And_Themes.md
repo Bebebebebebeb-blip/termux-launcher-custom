@@ -61,14 +61,14 @@ The Look tab has a slider with five stops: **Clear**, **Mist**, **Tint**, **Soli
 **Custom**. Clear is the most see-through and Solid the least. Custom starts from the Look that is
 on screen, so you tune what you see; **Undo** puts back what you opened with.
 
-At the top of the Look tab, **HyprYou | Material You** chooses how the bars are dressed.
-HyprYou is the frosted look described below, with the desktop's flat recipe — no refraction
-edge at all — and moves on Hyprland's curves. Material You dresses them in flat colour taken
+At the top of the Look tab, **Material You Light | Material You Expressive** chooses how the bars are dressed.
+Material You Light is the frosted look described below, with the desktop's flat recipe — no refraction
+edge at all — and moves on Hyprland's curves. Material You Expressive dresses them in flat colour taken
 from your wallpaper or your terminal scheme instead, with the rounder corners of Material You
 Expressive: the floating dock, the status card and a floating keyboard take larger, softer
 corners, while the docked style stays square at rest as always. The editor itself opens
-and closes with Material You's motion — it leaves quickly and lands softly — and app
-icons follow the palette's tint. Switching back to HyprYou puts your glass look back
+and closes with Material You Expressive's motion — it leaves quickly and lands softly — and app
+icons follow the palette's tint. Switching back to Material You Light puts your glass look back
 exactly as it was; nothing you tuned under it is changed.
 
 At **Custom**, vertical sliders appear:

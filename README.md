@@ -28,11 +28,11 @@ Captured on a Lenovo TB128FU running this fork (1.3.0+dev), with a live video wa
 the HyprYou look:
 
 <p align="center">
-  <img src="screenshots/01-home-terminal.png" alt="Home terminal: a fastfetch pane floating over a live video wallpaper, app tiles on the left, clock, music and GitHub widgets on the right, under the HyprYou top bar" width="100%">
+  <img src="screenshots/01-home-terminal.png" alt="Home terminal: a fastfetch pane floating over a live video wallpaper, app tiles on the left, clock, music and GitHub widgets on the right, under the Material You Light top bar" width="100%">
 </p>
 
 <p align="center">
-  <img src="screenshots/02-hypryou-top-bar.png" alt="Close view of the HyprYou top bar: window chip, new-window button, CPU and RAM pills" width="100%">
+  <img src="screenshots/02-hypryou-top-bar.png" alt="Close view of the Material You Light top bar: window chip, new-window button, CPU and RAM pills" width="100%">
 </p>
 
 <p align="center">
@@ -79,9 +79,9 @@ the HyprYou look:
 
 **Looks — two independent visual languages**
 
-- **HyprYou** — frosted glass with a desktop-bar top strip and Material 3 surfaces, on Hyprland's
+- **Material You Light** — frosted glass with a desktop-bar top strip and Material 3 surfaces, on Hyprland's
   motion curves; the default look
-- **Material You** — flat, opaque Material You Expressive colour roles: capsule shapes, larger
+- **Material You Expressive** — flat, opaque colour roles: capsule shapes, larger
   soft corners on floating cards, system themed icons in your accent colour, an opaque keyboard
   and flat panes with an outline hairline instead of blur
 - Switch between them at the top of the Appearance editor. All Look sliders stay live in both
@@ -152,7 +152,7 @@ TermYou began as a fork of [termux-app](https://github.com/termux/termux-app) (t
 project), was developed into a home launcher by [PickleHik3/termux-launcher](https://github.com/PickleHik3/termux-launcher)
 (inspired by [TEL](https://github.com/t-e-l/tel) and built partly on
 [termux-monet](https://github.com/Termux-Monet/termux-monet)), and this repository is a personal
-fork adding HyprYou and Material You looks, live video wallpapers, free windows and theme packs.
+fork adding Material You Light and Material You Expressive looks, live video wallpapers, free windows and theme packs.
 All credit for the foundations belongs to the Termux, TEL, Termux:Monet and upstream launcher
 developers and contributors; [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists exactly what
 is included or adapted (Unexpected Keyboard, kitty's terminal protocols, Termux:X11, Noctalia
