@@ -1,8 +1,9 @@
-# Termux Launcher — custom fork
+# TermYou
 
-A personal fork of [PickleHik3/termux-launcher](https://github.com/PickleHik3/termux-launcher),
-itself a fork of [termux/termux-app](https://github.com/termux/termux-app): the terminal is the
-home screen.
+**Your terminal. Your home screen.** TermYou is a personal fork of
+[PickleHik3/termux-launcher](https://github.com/PickleHik3/termux-launcher), itself a fork of
+[termux/termux-app](https://github.com/termux/termux-app): the terminal is the Android home
+screen, dressed in the look you choose.
 
 <p align="center">
   <a href="https://github.com/Bebebebebebeb-blip/termux-launcher-custom/releases"><b>Releases</b></a> ·
@@ -14,18 +15,17 @@ home screen.
 > [!NOTE]
 > This is an independent personal fork, not affiliated with the Termux project or with
 > PickleHik3/termux-launcher. Report issues [here](https://github.com/Bebebebebebeb-blip/termux-launcher-custom/issues),
-> not to Termux. The first public release of this fork (v1.3.0) is being prepared — see
-> [Releases](#releases).
+> not to Termux.
 
-Termux Launcher turns Android's home screen into a working terminal. A live shell session sits in
-the middle of the screen, with an app dock and drawer, a widgets page, status chrome and an
-embedded keyboard drawn around it. Split and floating panes, workspaces and an optional X11
-display let several programs share the home screen; the whole surface — blur, opacity, grain,
-corner radius, edge gap — is themable per surface.
+A live shell session sits in the middle of the screen, with an app dock and drawer, a widgets
+page, status chrome and an embedded keyboard drawn around it. Split and floating panes,
+workspaces and an optional X11 display let several programs share the home screen; every
+surface — blur, opacity, grain, corner radius, edge gap — is themable on its own.
 
 ## Screenshots
 
-Captured on a Lenovo TB128FU running this fork (1.3.0+dev), with a live video wallpaper:
+Captured on a Lenovo TB128FU running this fork (1.3.0+dev), with a live video wallpaper and
+the HyprYou look:
 
 <p align="center">
   <img src="screenshots/01-home-terminal.png" alt="Home terminal: a fastfetch pane floating over a live video wallpaper, app tiles on the left, clock, music and GitHub widgets on the right, under the HyprYou top bar" width="100%">
@@ -77,11 +77,15 @@ Captured on a Lenovo TB128FU running this fork (1.3.0+dev), with a live video wa
 - On-device voice dictation and read-aloud with downloadable models — audio never leaves the
   phone — plus local OpenAI/Ollama-compatible endpoints. Nothing needs a model to work
 
-**Looks — what this fork adds**
+**Looks — two independent visual languages**
 
-- Three rendering modes: **Material You Expressive** (capsule shapes, system themed icons in your
-  accent colour), **Liquid Glass** (blurred transparency with living edge light) and **HyprYou**
-  (a desktop-bar top strip and MD3 surfaces)
+- **HyprYou** — frosted glass with a desktop-bar top strip and Material 3 surfaces, on Hyprland's
+  motion curves; the default look
+- **Material You** — flat, opaque Material You Expressive colour roles: capsule shapes, larger
+  soft corners on floating cards, system themed icons in your accent colour, an opaque keyboard
+  and flat panes with an outline hairline instead of blur
+- Switch between them at the top of the Appearance editor. All Look sliders stay live in both
+  modes, and switching back to HyprYou brings your glass values back exactly as you left them
 - **Live video wallpapers**, picked in the theme picker (Ctrl+Alt+T) or with
   `launcherctl wallpaper set`, playing through glass panes and the widgets page
 - The Appearance editor tunes every surface separately: blur, opacity, grain, corner radius and
@@ -95,8 +99,8 @@ Captured on a Lenovo TB128FU running this fork (1.3.0+dev), with a live video wa
 ## Installation
 
 Download the **arm64-v8a** APK from [Releases](https://github.com/Bebebebebebeb-blip/termux-launcher-custom/releases),
-install it, then choose Termux Launcher as your home app (Settings → Apps → Default apps → Home
-app). The first launch downloads the Termux bootstrap, so it needs a network connection once.
+install it, then choose TermYou as your home app (Settings → Apps → Default apps → Home app).
+The first launch downloads the Termux bootstrap, so it needs a network connection once.
 [Get started](docs/en/Get_Started.md) walks through the first launch.
 
 Upgrading keeps your data: install the new APK over the existing build and your files, settings
@@ -108,14 +112,14 @@ and sessions carry over.
 > Termux afterwards means uninstalling first (which deletes your Termux home) — copy `~` to
 > shared storage before you switch.
 
-[Obtainium](https://github.com/ImranR98/Obtainium) can also install and update the launcher from
+[Obtainium](https://github.com/ImranR98/Obtainium) can also install and update TermYou from
 this repository — add the repo URL and filter APKs by `_termux_`.
 
 ## Build from source
 
-Development happens on the `feat/build-next` branch. Builds use the checked-in Gradle wrapper
-and need an Android SDK and a compatible JDK (the code targets Java 11); see
-[AGENTS.md](AGENTS.md) for the full reference.
+Development happens on `feat/build-next` and `feat/m3-expressive-complete`. Builds use the
+checked-in Gradle wrapper and need an Android SDK and a compatible JDK (the code targets Java
+11); see [AGENTS.md](AGENTS.md) for the full reference.
 
 ```sh
 ./gradlew :app:assembleStaging   # shrunk, debuggable test-signed build — what CI ships
@@ -138,18 +142,17 @@ In-repo guides live in [docs/en/](docs/en/):
 
 ## Releases
 
-> [!IMPORTANT]
-> **The first public release of this fork (v1.3.0) is being prepared.** When it is published,
-> the arm64 APK will appear on the [Releases page](https://github.com/Bebebebebebeb-blip/termux-launcher-custom/releases).
-> Until then, install a build you compile yourself (see above) or wait for the release.
+Release APKs are published on the [Releases page](https://github.com/Bebebebebebeb-blip/termux-launcher-custom/releases).
+Every build shares the same test signing key, so an upgrade installs straight over a previous
+build. Nightly builds from CI are attached to workflow runs under Actions.
 
 ## Credits and license
 
-Termux Launcher began as a fork of [termux-app](https://github.com/termux/termux-app) (the Termux
+TermYou began as a fork of [termux-app](https://github.com/termux/termux-app) (the Termux
 project), was developed into a home launcher by [PickleHik3/termux-launcher](https://github.com/PickleHik3/termux-launcher)
 (inspired by [TEL](https://github.com/t-e-l/tel) and built partly on
 [termux-monet](https://github.com/Termux-Monet/termux-monet)), and this repository is a personal
-fork of that launcher with additional looks, live video wallpapers, free windows and theme packs.
+fork adding HyprYou and Material You looks, live video wallpapers, free windows and theme packs.
 All credit for the foundations belongs to the Termux, TEL, Termux:Monet and upstream launcher
 developers and contributors; [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists exactly what
 is included or adapted (Unexpected Keyboard, kitty's terminal protocols, Termux:X11, Noctalia
