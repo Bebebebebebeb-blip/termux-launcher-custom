@@ -27,7 +27,7 @@
      up (appearance_page_frame, AppearanceEditorPage), and Undo and Done are the bar's end actions,
      so the sheet starts at its first row and has no top padding.
 
-     Appearance rows. Row A: the rendering mode toggle (Liquid glass | HyprYou | Material You,
+     Appearance rows. Row A: the rendering mode toggle (Material You Light | Material You Expressive,
      three equal 48dp text segments; the mode every Look below dresses, written live like every
      other control and covered by the one Undo), then the Look slider, a label centred under each of its five
      stops (placed in code: the stops sit inside the slider's track padding, so equal-width
