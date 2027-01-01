@@ -22,7 +22,6 @@
     <string name="appearance_editor_style_floating">Floating</string>
     <!-- The rendering mode switch that stands above the Look slider: glass beside Material You. -->
     <string name="appearance_editor_rendering_description">Surface</string>
-    <string name="appearance_editor_rendering_glass">Liquid glass</string>
     <string name="appearance_editor_rendering_material_you">Material You</string>
     <string name="appearance_editor_rendering_hypr_you">HyprYou</string>
 

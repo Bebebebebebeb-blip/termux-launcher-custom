@@ -3268,7 +3268,6 @@
     <string name="appearance_editor_mode_description">Режим редактора</string>
     <string name="appearance_editor_mode_look">Внешний вид</string>
     <string name="appearance_editor_rendering_description">Поверхность</string>
-    <string name="appearance_editor_rendering_glass">Жидкое стекло</string>
     <string name="appearance_editor_rendering_material_you">Material You</string>
     <string name="appearance_editor_rendering_hypr_you">HyprYou</string>
     <string name="appearance_editor_style_description">Стиль</string>
