@@ -63,7 +63,8 @@ public class ChromePolicyTest {
     @Test
     public void testBlurAndGrainDoNotDependOnTintOpacity() {
         Assert.assertFalse(ChromePolicy.dockBlurEnabled(0));
-        Assert.assertTrue(ChromePolicy.dockBlurEnabled(22));
+        Assert.assertFalse("TermYou is flat: no live blur in any look",
+            ChromePolicy.dockBlurEnabled(22));
         Assert.assertEquals(0, ChromePolicy.dockGlassGrainAlpha(0));
         Assert.assertEquals(30, ChromePolicy.dockGlassGrainAlpha(50));
         Assert.assertEquals(60, ChromePolicy.dockGlassGrainAlpha(100));

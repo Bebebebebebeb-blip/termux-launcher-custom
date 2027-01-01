@@ -73,9 +73,9 @@ import java.util.Map;
  */
 final class AppearanceEditorPanel {
 
-    /** The rendering toggle's segments: HyprYou, Material You. */
-    static final int RENDERING_HYPR_YOU = 0;
-    static final int RENDERING_MATERIAL_YOU = 1;
+    /** The rendering toggle's two flat Material You segments. */
+    static final int RENDERING_LIGHT = 0;
+    static final int RENDERING_EXPRESSIVE = 1;
 
     /** What the user did in the bottom area. */
     interface Listener {
@@ -1120,21 +1120,21 @@ final class AppearanceEditorPanel {
         mRestating = false;
     }
 
-    /** The toggle's checked id for a RENDERING_* segment; unknown values land on HyprYou. */
+    /** The toggle's checked id for a RENDERING_* segment; unknown values land on Expressive. */
     private static int renderingModeId(int mode) {
-        if (mode == RENDERING_MATERIAL_YOU)
-            return R.id.appearance_editor_rendering_material_you;
-        return R.id.appearance_editor_rendering_hypr_you;
+        if (mode == RENDERING_LIGHT)
+            return R.id.appearance_editor_rendering_hypr_you;
+        return R.id.appearance_editor_rendering_material_you;
     }
 
     /** The RENDERING_* segment a checked id stands for. */
     private static int renderingModeOf(int checkedId) {
-        if (checkedId == R.id.appearance_editor_rendering_material_you)
-            return RENDERING_MATERIAL_YOU;
-        return RENDERING_HYPR_YOU;
+        if (checkedId == R.id.appearance_editor_rendering_hypr_you)
+            return RENDERING_LIGHT;
+        return RENDERING_EXPRESSIVE;
     }
 
-    /** Whether the rendering mode toggle stands on HyprYou now. */
+    /** Whether the rendering mode toggle stands on the flat Light look now. */
     boolean isRenderingHyprYou() {
         return mRenderingMode.getCheckedButtonId()
             == R.id.appearance_editor_rendering_hypr_you;

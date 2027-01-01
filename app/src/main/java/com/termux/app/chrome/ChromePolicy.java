@@ -32,8 +32,12 @@ public final class ChromePolicy {
         return DockGlassRendering.grainAlpha(grainPercent);
     }
 
+    /**
+     * TermYou is flat: no blur view or wallpaper frost is ever enabled in either look.
+     * Kept as a seam so every blur gate answers with one voice.
+     */
     public static boolean dockBlurEnabled(int blurRadiusDp) {
-        return DockGlassRendering.blurEnabled(blurRadiusDp);
+        return false;
     }
 
     /**

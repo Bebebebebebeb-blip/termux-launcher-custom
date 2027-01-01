@@ -53,8 +53,19 @@ public final class MaterialYouSurface {
 
     private MaterialYouSurface() {}
 
-    /** Whether the stored rendering mode is Material You; null preferences are glass. */
+    /**
+     * Whether the stored rendering mode is one of TermYou's two flat Material You looks.
+     * Both take opaque colour roles, flat panes and no blur; null preferences are legacy glass.
+     */
     public static boolean isMaterialYou(@Nullable TermuxAppSharedPreferences preferences) {
+        if (preferences == null) return false;
+        String mode = preferences.getSurfaceRenderingMode();
+        return TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU.equals(mode)
+            || TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU_LIGHT.equals(mode);
+    }
+
+    /** The bolder of the two flat looks: capsule shapes, larger corners, emphasized motion. */
+    public static boolean isExpressive(@Nullable TermuxAppSharedPreferences preferences) {
         return preferences != null
             && TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU.equals(preferences.getSurfaceRenderingMode());
     }
@@ -456,7 +467,7 @@ public final class MaterialYouSurface {
             return Motion.settle();
         if (HyprYouSurface.isHyprYou(preferences))
             return HyprYouSurface.travelInterpolator();
-        if (!isMaterialYou(preferences))
+        if (!isExpressive(preferences))
             return Motion.settle();
         return new PathInterpolator(EMPHASIZED_X1, EMPHASIZED_Y1, EMPHASIZED_X2, EMPHASIZED_Y2);
     }
@@ -476,7 +487,7 @@ public final class MaterialYouSurface {
             return Motion.settle();
         if (HyprYouSurface.isHyprYou(preferences))
             return HyprYouSurface.motionInterpolator(entering);
-        if (!isMaterialYou(preferences))
+        if (!isExpressive(preferences))
             return Motion.settle();
         return entering
             ? new PathInterpolator(EMPHASIZED_DECELERATE_X1, EMPHASIZED_DECELERATE_Y1,
@@ -497,6 +508,6 @@ public final class MaterialYouSurface {
     public static long motionDurationMs(@Nullable TermuxAppSharedPreferences preferences,
                                         long glassMs, long materialYouMs) {
         if (HyprYouSurface.isHyprYou(preferences)) return HyprYouSurface.REVEAL_MS;
-        return isMaterialYou(preferences) ? materialYouMs : glassMs;
+        return isExpressive(preferences) ? materialYouMs : glassMs;
     }
 }

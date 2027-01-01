@@ -3362,15 +3362,17 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     }
 
     /**
-     * Which rendering mode dresses the surfaces: {@code material_you} only when that exact
-     * value is stored, {@code hypr_you} by default; the legacy {@code glass} value still reads
-     * as HyprYou. An unknown value from a newer build reads as the default rather than failing.
+     * Which rendering mode dresses the surfaces: {@code material_you} (Expressive, the
+     * default) or {@code material_you_light} (Light). Both are flat Material You looks with no
+     * blur or frost. Legacy {@code glass}/{@code hypr_you} values are migrated on launch;
+     * an unknown value reads as the default rather than failing.
      */
     @NonNull
     public String getSurfaceRenderingMode() {
         return knownOrDefault(TERMUX_APP.KEY_SURFACE_RENDERING_MODE,
             TERMUX_APP.DEFAULT_SURFACE_RENDERING_MODE,
             TERMUX_APP.SURFACE_RENDERING_GLASS, TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU,
+            TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU_LIGHT,
             TERMUX_APP.SURFACE_RENDERING_HYPR_YOU);
     }
 

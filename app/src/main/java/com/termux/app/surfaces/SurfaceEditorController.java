@@ -1931,12 +1931,12 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         syncDirty();
     }
 
-    /** The toggle segment the stored rendering mode stands on; unknown values read as HyprYou. */
+    /** The toggle segment the stored rendering mode stands on; unknown values read as Expressive. */
     private static int renderingModeSegment(@NonNull TermuxAppSharedPreferences prefs) {
         String mode = prefs.getSurfaceRenderingMode();
-        if (TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU.equals(mode))
-            return AppearanceEditorPanel.RENDERING_MATERIAL_YOU;
-        return AppearanceEditorPanel.RENDERING_HYPR_YOU;
+        if (TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU_LIGHT.equals(mode))
+            return AppearanceEditorPanel.RENDERING_LIGHT;
+        return AppearanceEditorPanel.RENDERING_EXPRESSIVE;
     }
 
     /**
@@ -2196,15 +2196,12 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             int current = renderingModeSegment(prefs);
             if (segment == current)
                 return;
-            String mode = segment == AppearanceEditorPanel.RENDERING_MATERIAL_YOU
-                ? TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU
-                : TERMUX_APP.SURFACE_RENDERING_HYPR_YOU;
+            String mode = segment == AppearanceEditorPanel.RENDERING_LIGHT
+                ? TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU_LIGHT
+                : TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU;
             prefs.setSurfaceRenderingMode(mode);
-            if (segment == AppearanceEditorPanel.RENDERING_HYPR_YOU) {
-                SurfacePresets.applyLook(prefs, SurfacePresets.HYPR_YOU);
-                writeCorners(HyprYouSurface.CORNERS_DP);
-                writeMargin(HyprYouSurface.MARGIN_DP);
-            }
+            // Both looks are flat Material You: neither writes a glass recipe or changes the
+            // stored surface sliders, so switching back and forth is lossless.
             // The same dress a launch gives, as for Style: nothing decided under the old mode is
             // carried over, and every dock-path rebuild reads the mode fresh from the factory.
             mHost.redressChrome();

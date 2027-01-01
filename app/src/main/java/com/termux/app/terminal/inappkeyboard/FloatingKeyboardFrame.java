@@ -255,9 +255,10 @@ public final class FloatingKeyboardFrame extends LinearLayout {
      * radius and touch behaviour are unchanged.
      */
     void applyCardAppearance() {
-        boolean materialYou = TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU.equals(
-            mAppPreferences.getString(TERMUX_APP.KEY_SURFACE_RENDERING_MODE,
-                TERMUX_APP.DEFAULT_SURFACE_RENDERING_MODE));
+        String mode = mAppPreferences.getString(TERMUX_APP.KEY_SURFACE_RENDERING_MODE,
+            TERMUX_APP.DEFAULT_SURFACE_RENDERING_MODE);
+        boolean materialYou = TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU.equals(mode)
+            || TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU_LIGHT.equals(mode);
         if (materialYou) {
             int fill = M3.surfaceContainerHigh(getContext());
             int stroke = MaterialYouSurface.hairlineColor(getContext());

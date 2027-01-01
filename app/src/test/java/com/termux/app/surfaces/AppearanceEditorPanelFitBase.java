@@ -617,16 +617,16 @@ public abstract class AppearanceEditorPanelFitBase {
             @Override public void onRetroEffect(String id) {
             }
         });
-        assertEquals("0 selects HyprYou", 0, AppearanceEditorPanel.RENDERING_HYPR_YOU);
+        assertEquals("0 selects HyprYou", 0, AppearanceEditorPanel.RENDERING_LIGHT);
         assertEquals("1 selects Material You", 1,
-            AppearanceEditorPanel.RENDERING_MATERIAL_YOU);
-        mPanel.setRenderingMode(AppearanceEditorPanel.RENDERING_HYPR_YOU);
+            AppearanceEditorPanel.RENDERING_EXPRESSIVE);
+        mPanel.setRenderingMode(AppearanceEditorPanel.RENDERING_LIGHT);
         assertTrue("the toggle shows HyprYou", mPanel.isRenderingHyprYou());
         assertFalse(mPanel.isRenderingMaterialYou());
         assertEquals("a restatement is not the user's tap", 0, reported.size());
 
         View root = mPanel.view();
-        mPanel.setRenderingMode(AppearanceEditorPanel.RENDERING_MATERIAL_YOU);
+        mPanel.setRenderingMode(AppearanceEditorPanel.RENDERING_EXPRESSIVE);
         assertTrue("the toggle shows Material You", mPanel.isRenderingMaterialYou());
         assertFalse(mPanel.isRenderingHyprYou());
         assertEquals("a restatement is not the user's tap", 0, reported.size());
@@ -634,7 +634,7 @@ public abstract class AppearanceEditorPanelFitBase {
             R.id.appearance_editor_rendering_mode))
             .check(R.id.appearance_editor_rendering_hypr_you);
         assertEquals(java.util.Collections.singletonList(
-            AppearanceEditorPanel.RENDERING_HYPR_YOU), reported);
+            AppearanceEditorPanel.RENDERING_LIGHT), reported);
     }
 
     @Test

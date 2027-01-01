@@ -1588,9 +1588,11 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_SURFACE_RENDERING_MODE = "surface_rendering_mode";
         public static final String SURFACE_RENDERING_GLASS = "glass";
         public static final String SURFACE_RENDERING_MATERIAL_YOU = "material_you";
+        /** The calm flat Material You light look; no glass, blur or frost. */
+        public static final String SURFACE_RENDERING_MATERIAL_YOU_LIGHT = "material_you_light";
         /** HyprYou (hyprland-material-you) beside Liquid Glass and Material You, as a mode. */
         public static final String SURFACE_RENDERING_HYPR_YOU = "hypr_you";
-        public static final String DEFAULT_SURFACE_RENDERING_MODE = SURFACE_RENDERING_HYPR_YOU;
+        public static final String DEFAULT_SURFACE_RENDERING_MODE = SURFACE_RENDERING_MATERIAL_YOU;
 
         /*
          * What a preset carries beyond the numbers: the glass's tint colour, its rim, and how glass

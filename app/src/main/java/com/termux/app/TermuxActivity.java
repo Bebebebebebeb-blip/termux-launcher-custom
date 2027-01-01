@@ -1795,6 +1795,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mIsInvalidState = true;
             return;
         }
+        // Liquid Glass and HyprYou are retired: migrate any stored glass look to the flat
+        // Material You Expressive default before anything reads the mode.
+        String storedMode = mPreferences.getSurfaceRenderingMode();
+        if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                .SURFACE_RENDERING_GLASS.equals(storedMode)
+            || com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                .SURFACE_RENDERING_HYPR_YOU.equals(storedMode)) {
+            mPreferences.setSurfaceRenderingMode(
+                com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                    .SURFACE_RENDERING_MATERIAL_YOU);
+        }
         // The older two-way mode value is mapped once here, before anything reads it.
         com.termux.app.launcher.LauncherUseCaseMode.migrateIfNeeded(mPreferences,
             com.termux.app.x11.X11ServerSupport.isAvailable(this));
@@ -5831,7 +5842,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // content inset already answers radius past the resting baseline, so the chips stay clear.
         return MaterialYouSurface.expressiveCapsuleRadiusPx(layoutCornersPx(), surfaceHeightPx,
             getResources().getDisplayMetrics().density,
-            MaterialYouSurface.isMaterialYou(mPreferences));
+            MaterialYouSurface.isExpressive(mPreferences));
     }
 
     /**
@@ -5872,7 +5883,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // reaches here, and panes keep their own radius (layoutCornersPx itself is untouched).
         return MaterialYouSurface.expressiveCapsuleRadiusPx(layoutCornersPx(), surfaceHeightPx,
             getResources().getDisplayMetrics().density,
-            MaterialYouSurface.isMaterialYou(mPreferences));
+            MaterialYouSurface.isExpressive(mPreferences));
     }
 
     /** The dock's clip: its slice of the Docked frame, or its own card under Floating. */
@@ -7005,7 +7016,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // (Phase 1b); a docked frame slice (no capsule) keeps the model's square corners.
             cornerRadiusPx = MaterialYouSurface.expressiveCapsuleRadiusPx(cornerRadiusPx,
                 Integer.MAX_VALUE, getResources().getDisplayMetrics().density,
-                MaterialYouSurface.isMaterialYou(mPreferences));
+                MaterialYouSurface.isExpressive(mPreferences));
         applyInAppKeyboardSurfaceClip(surfaceHost, capsule, cornerRadiusPx);
         // A floating keyboard paints nothing here: its card is already one solid panel in the
         // same surface role, and a glass slice inside it would draw a second material over the

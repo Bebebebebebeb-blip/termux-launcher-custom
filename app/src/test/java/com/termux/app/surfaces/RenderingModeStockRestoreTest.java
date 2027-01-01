@@ -1,8 +1,6 @@
 package com.termux.app.surfaces;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.content.Context;
@@ -19,7 +17,6 @@ import com.termux.app.place.PlaceLayout;
 import com.termux.app.place.Slot;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceProperty;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceSlot;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import org.junit.Before;
@@ -36,11 +33,9 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * The two rendering modes that remain after Liquid Glass was retired: HyprYou pins its desktop
- * recipe into the shared glass sliders on entry, and Material You owns no recipe of its own —
- * entering and leaving it writes no glass values, so a return to HyprYou finds everything as it
- * was. Driven through the real editor listener, the way {@link GlassDragPreviewTest} drives the
- * sliders.
+ * Both TermYou looks are flat Material You: neither owns a glass recipe, so switching between
+ * Light and Expressive writes no blur, opacity, grain, corner or margin value. Driven through
+ * the real editor listener, the way {@link GlassDragPreviewTest} drives the sliders.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P)
@@ -86,41 +81,29 @@ public class RenderingModeStockRestoreTest {
     }
 
     @Test
-    public void hyprYouPinsItsRecipeAndMaterialYouLeavesGlassValuesUntouched() {
-        preferences.setSurfaceRenderingMode(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU);
-        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_HYPR_YOU);
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        assertHyprYouPin();
-
+    public void switchingBetweenTheTwoFlatLooksWritesNoGlassRecipe() {
         preferences.setSurfaceBaseValue(SurfaceProperty.BLUR, 33);
+        preferences.setSurfaceBaseValue(SurfaceProperty.OPACITY, 60);
         preferences.setTerminalCornerRadius(9);
-        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_MATERIAL_YOU);
+        preferences.setTerminalPaneGap(4);
+
+        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_LIGHT);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertEquals(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU_LIGHT,
+            preferences.getSurfaceRenderingMode());
+
+        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_EXPRESSIVE);
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
         assertEquals(TERMUX_APP.SURFACE_RENDERING_MATERIAL_YOU,
             preferences.getSurfaceRenderingMode());
+
+        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_LIGHT);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
         assertEquals(33, preferences.getSurfaceBaseValue(SurfaceProperty.BLUR));
+        assertEquals(60, preferences.getSurfaceBaseValue(SurfaceProperty.OPACITY));
         assertEquals(9, preferences.getTerminalCornerRadius());
-
-        // Returning to HyprYou pins its recipe again, whole.
-        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_HYPR_YOU);
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        assertHyprYouPin();
-    }
-
-    @Test
-    public void aDetachedTerminalBlurSurvivesTheMaterialYouRoundTrip() {
-        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_HYPR_YOU);
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        preferences.detachSurfaceValue(SurfaceSlot.CANVAS, SurfaceProperty.BLUR, 4);
-        assertEquals(4, preferences.getTerminalGlassBlurRadius());
-        assertFalse(preferences.isSurfaceInheriting(SurfaceSlot.CANVAS, SurfaceProperty.BLUR));
-
-        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_MATERIAL_YOU);
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-
-        assertEquals("Material You never writes glass recipes",
-            4, preferences.getTerminalGlassBlurRadius());
-        assertFalse(preferences.isSurfaceInheriting(SurfaceSlot.CANVAS, SurfaceProperty.BLUR));
+        assertEquals(4, preferences.getTerminalPaneGap());
     }
 
     @Test
@@ -128,29 +111,11 @@ public class RenderingModeStockRestoreTest {
         preferences.setSurfaceBaseValue(SurfaceProperty.BLUR, 33);
         preferences.setTerminalCornerRadius(9);
 
-        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_HYPR_YOU);
+        listener().onRenderingMode(AppearanceEditorPanel.RENDERING_EXPRESSIVE);
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
 
         assertEquals(33, preferences.getSurfaceBaseValue(SurfaceProperty.BLUR));
         assertEquals(9, preferences.getTerminalCornerRadius());
-    }
-
-    private void assertHyprYouPin() {
-        assertEquals(TERMUX_APP.SURFACE_RENDERING_HYPR_YOU,
-            preferences.getSurfaceRenderingMode());
-        assertEquals(7, preferences.getSurfaceBaseValue(SurfaceProperty.BLUR));
-        assertEquals(85, preferences.getSurfaceBaseValue(SurfaceProperty.OPACITY));
-        assertEquals(5, preferences.getSurfaceBaseValue(SurfaceProperty.GRAIN));
-        assertEquals(0, preferences.getFancierGlassBendDp());
-        assertEquals(0, preferences.getFancierGlassSpecularPercent());
-        assertEquals(0, preferences.getFancierGlassDispersionPercent());
-        assertEquals(0, preferences.getFancierGlassClarityPercent());
-        assertEquals(TERMUX_APP.GLASS_MOTION_HYPR_YOU, preferences.getSurfaceGlassMotion());
-        assertEquals(130, preferences.getSurfaceGlassVibrancy());
-        assertEquals(16, preferences.getSurfaceBaseValue(SurfaceProperty.CORNER_RADIUS));
-        assertEquals(16, preferences.getTerminalCornerRadius());
-        assertEquals(12, preferences.getSurfaceBaseValue(SurfaceProperty.SIDE_GAP));
-        assertEquals(12, preferences.getTerminalPaneGap());
     }
 
     private AppearanceEditorPanel.Listener listener() {
