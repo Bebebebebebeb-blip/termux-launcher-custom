@@ -1665,23 +1665,6 @@ public final class PaneWallLayout extends ViewGroup {
      */
     private void engageSink(@NonNull BorderDrag.Border border) {
         // TermYou: no sink or spring-back under a held border — the page stays flat and still.
-        return;
-    }
-
-    // The page the last drag left, still rising, lands at rest before this one goes down.
-        if (mSinkPage != null && mSinkPage != page) finishSink();
-        if (mSinkPage == null) {
-            mSinkPage = page;
-            mSinkPlace = mCurrent;
-            mSinkLayered = canTransform(mCurrent, page);
-            mSinkDimLevel = -1;
-            page.setPivotX(page.getWidth() / 2f);
-            page.setPivotY(page.getHeight() / 2f);
-            if (mSinkLayered) syncPageLayer(page);
-        }
-        mSinkSide = border == BorderDrag.Border.LEFT ? -1
-            : border == BorderDrag.Border.RIGHT ? 1 : 0;
-        springSinkTo(1f, PageSink.SINK_STIFFNESS, PageSink.SINK_DAMPING);
     }
 
     /** The finger let go, or the wall was taken from under it: the sunk page springs back up. */
