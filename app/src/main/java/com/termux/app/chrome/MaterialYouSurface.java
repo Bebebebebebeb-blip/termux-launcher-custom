@@ -128,37 +128,6 @@ public final class MaterialYouSurface {
      * {@link com.termux.app.theme.LauncherSchemeTheme#isSchemeChromeActive} holds. The
      * caller's glass {@code fallback} is only for a theme with no such role at all.</p>
      */
-    /**
-     * Panel tone for the flat looks: a five-step tonal ladder from the darkest canvas to the
-     * brightest container, chosen by the Appearance editor's "Panel tone" control next to the
-     * Light / Expressive toggle. Light stays on its calm container step; Expressive follows the
-     * stored tone. Pure role lookup — no alpha, no blur, no hard-coded colour.
-     */
-    @ColorInt
-    public static int panelFill(@NonNull Context context, int tone) {
-        if (tone <= 20) return M3.surfaceContainerLowest(context);
-        if (tone <= 40) return M3.surfaceContainerLow(context);
-        if (tone <= 60) return M3.surfaceContainer(context);
-        if (tone <= 80) return M3.surfaceContainerHigh(context);
-        return M3.surfaceContainerHighest(context);
-    }
-
-    /** The panel fill for the mode currently in force. */
-    @ColorInt
-    public static int panelFill(@NonNull Context context) {
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context, false);
-        if (!isExpressive(prefs)) return M3.surfaceContainerLow(context);
-        return panelFill(context, prefs.getMaterialYouPanelTone());
-    }
-
-    /** The role's lighter companion one step up, for elevated chips over the panel. */
-    @ColorInt
-    public static int panelChipFill(@NonNull Context context) {
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context, false);
-        if (!isExpressive(prefs)) return M3.surfaceContainer(context);
-        return panelFill(context, Math.min(100, prefs.getMaterialYouPanelTone() + 25));
-    }
-
     @NonNull
     public static Drawable dock(@NonNull Context context, int strokeWidthPx, int outlineColor) {
         return dock(context, strokeWidthPx, outlineColor, 0f, ChromeEdgeRule.ALL);
@@ -175,7 +144,7 @@ public final class MaterialYouSurface {
     public static Drawable dock(@NonNull Context context, int strokeWidthPx, int outlineColor,
                                 float cornerRadiusPx, int strokeEdges) {
         GradientDrawable fill = new GradientDrawable();
-        fill.setColor(panelFill(context));
+        fill.setColor(M3.surfaceContainer(context));
         fill.setDither(true);
         fill.setCornerRadii(cornerRadii(cornerRadiusPx, strokeEdges));
         int edges = strokeEdges & ChromeEdgeRule.ALL;
@@ -207,7 +176,7 @@ public final class MaterialYouSurface {
     public static Drawable status(@NonNull Context context, int strokeWidthPx, int outlineColor,
                                   float cornerRadiusPx, int strokeEdges) {
         GradientDrawable fill = new GradientDrawable();
-        fill.setColor(panelFill(context));
+        fill.setColor(M3.surfaceContainerLow(context));
         fill.setDither(true);
         fill.setCornerRadii(cornerRadii(cornerRadiusPx, strokeEdges));
         int edges = strokeEdges & ChromeEdgeRule.ALL;
@@ -240,7 +209,7 @@ public final class MaterialYouSurface {
     public static Drawable canvas(@NonNull Context context, int strokeWidthPx, int outlineColor,
                                   float cornerRadiusPx) {
         GradientDrawable fill = new GradientDrawable();
-        fill.setColor(panelFill(context));
+        fill.setColor(M3.surfaceContainerLowest(context));
         fill.setDither(true);
         fill.setCornerRadius(Math.max(0f, cornerRadiusPx));
         if (strokeWidthPx > 0)
@@ -256,7 +225,7 @@ public final class MaterialYouSurface {
      */
     @ColorInt
     public static int paneFill(@NonNull Context context) {
-        return panelFill(context);
+        return M3.surfaceContainerLowest(context);
     }
 
     /** The stroke colour a pane slab's hairline carries in Material You mode: {@code outlineVariant}. */
