@@ -304,6 +304,9 @@ public class AzStandaloneStripEmptyPinnedTest {
         screen.setContentView(R.layout.activity_termux);
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(screen, false);
         assertNotNull(preferences);
+        preferences.setSurfaceRenderingMode(
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                .SURFACE_RENDERING_MATERIAL_YOU_LIGHT);
         ReflectionHelpers.setField(screen, "mPreferences", preferences);
 
         SuggestionBarView bar = new SuggestionBarView(screen, null);
