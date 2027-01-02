@@ -4126,7 +4126,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 findViewById(R.id.accessory_under_keyboard_stack),
                 findViewById(R.id.command_palette_wallpaper_backdrop),
                 findViewById(R.id.terminal_sheet_wallpaper_backdrop),
-                findViewById(R.id.quick_settings_wallpaper_backdrop),
                 findViewById(R.id.app_drawer_wallpaper_backdrop),
                 findViewById(R.id.place_off_dock_plank_frost),
                 findViewById(R.id.place_az_bar_host_frost),
@@ -8055,7 +8054,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // fading out of included: the frosts, the dock's backdrop, the under-pill strip and the
         // keyboard host's background.
         int[] frostIds = {R.id.command_palette_wallpaper_backdrop, R.id.terminal_sheet_wallpaper_backdrop,
-            R.id.quick_settings_wallpaper_backdrop,
             R.id.app_drawer_wallpaper_backdrop, R.id.terminal_window_bar_wallpaper_backdrop,
             R.id.terminal_status_bar_wallpaper_backdrop, R.id.accessory_blur_backdrop,
             R.id.place_off_dock_plank_frost, R.id.place_az_bar_host_frost};
