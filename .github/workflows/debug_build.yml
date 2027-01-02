@@ -44,6 +44,14 @@ jobs:
         run: |
           ./.github/scripts/gradle_retry.sh ./gradlew --no-daemon testDebugUnitTest
 
+      - name: Upload unit-test reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: unit-test-reports-${{ github.run_id }}
+          path: app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+
       - name: Build APKs
         shell: bash {0}
         env:
