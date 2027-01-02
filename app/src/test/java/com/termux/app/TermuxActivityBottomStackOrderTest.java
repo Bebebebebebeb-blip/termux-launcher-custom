@@ -448,6 +448,9 @@ public class TermuxActivityBottomStackOrderTest {
     public void theRowsIconStandsInTheMiddleOfItsBand() {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(activity, false);
         assertNotNull(preferences);
+        preferences.setSurfaceRenderingMode(
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                .SURFACE_RENDERING_MATERIAL_YOU_LIGHT);
         ReflectionHelpers.setField(activity, "mPreferences", preferences);
 
         float density = activity.getResources().getDisplayMetrics().density;

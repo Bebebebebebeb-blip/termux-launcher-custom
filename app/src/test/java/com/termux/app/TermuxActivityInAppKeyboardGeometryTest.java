@@ -671,6 +671,9 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         preferences.setAppLauncherAppsRowEnabled(false);
         preferences.setAppLauncherAzRowEnabled(false);
         preferences.setAppLauncherExtraKeysRowEnabled(false);
+        preferences.setSurfaceRenderingMode(
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                .SURFACE_RENDERING_MATERIAL_YOU_LIGHT);
 
         // Production creates this dynamically through TerminalPaneController during onCreate.
         FrameLayout paneHost = mActivity.findViewById(R.id.terminal_pane_host);
