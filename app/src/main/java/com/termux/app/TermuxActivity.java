@@ -15276,6 +15276,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             appsBarHeightPx = Math.round(74f * getResources().getDisplayMetrics().density);
         }
         boolean moved = updateViewHeight(R.id.apps_bar_viewpager, appsBarHeightPx);
+        boolean expressive = mPreferences != null
+            && com.termux.app.chrome.MaterialYouSurface.isExpressive(mPreferences);
+        if (expressive) {
+            // Expressive mockup: the bottom dock is one 74dp flat app band. Legacy letters and
+            // terminal-toolbar bands don't belong in the Expressive composition.
+            View azHost = findViewById(R.id.apps_bar_az_host);
+            View toolbarHost = findViewById(R.id.terminal_toolbar_host);
+            if (azHost != null) azHost.setVisibility(View.GONE);
+            if (toolbarHost != null) toolbarHost.setVisibility(View.GONE);
+            View indicator = findViewById(R.id.apps_bar_indicator_band);
+            if (indicator != null) indicator.setVisibility(View.GONE);
+        }
         moved |= updateViewHeight(R.id.apps_bar_indicator_band, layout.indicatorBandHeightPx);
         moved |= updateViewHeight(R.id.apps_bar_az_row, layout.azRowHeightPx);
         // The dock's chin is the dock's row's; a bar standing elsewhere carries the one its own
