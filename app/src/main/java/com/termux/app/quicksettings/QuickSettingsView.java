@@ -7,6 +7,7 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
 import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -14,9 +15,11 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -25,8 +28,12 @@ import androidx.annotation.StringRes;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
+import com.termux.app.chrome.MaterialYouSurface;
+import com.termux.app.material.M3;
+import com.termux.app.material.MaterialYouTypography;
 import com.termux.launcherctl.LauncherCtlNotificationEvent;
 import com.termux.launcherctl.LauncherCtlNotificationStore;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -40,7 +47,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The content of the quick settings shade: the header, the tile grid, the action row and the
+ * The content of the quick settings shade: the header, tile grid, volume control, actions and
  * notifications, laid out to read at a glance.
  *
  * <p>Every tile shows what the system actually reports — the Wi-Fi name, whether Bluetooth is up,
@@ -57,9 +64,6 @@ public final class QuickSettingsView extends LinearLayout {
 
     /** The launcher's half: its preferences, and where a control that cannot act should hand off. */
     public interface Host {
-        /** Who is signed in, for the header. */
-        @NonNull String userName();
-
         /** The keep-screen-on rule — the idle inhibitor. */
         boolean keepScreenOn();
 
@@ -74,17 +78,27 @@ public final class QuickSettingsView extends LinearLayout {
 
     private static final class Tile {
         final LinearLayout root;
+        final TextView title;
         final TextView subtitle;
-        Tile(LinearLayout root, TextView subtitle) { this.root = root; this.subtitle = subtitle; }
+        final ImageView icon;
+        Tile(LinearLayout root, TextView title, TextView subtitle, ImageView icon) {
+            this.root = root;
+            this.title = title;
+            this.subtitle = subtitle;
+            this.icon = icon;
+        }
     }
 
     /** One thread for every root call the shade makes: `su` is slow and must never sit on a frame. */
     private static final ExecutorService ROOT = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
-    /** Inactive tile over glass. Light enough to read as a surface, not so much it glows. */
+    /** Legacy inactive tile fill outside the opaque Material You shade. */
     private static final int TILE_IDLE = 0x24FFFFFF;
     private static final int TILE_RADIUS_DP = 14;
+    private static final int EXPRESSIVE_TILE_HEIGHT_DP = 80;
+    private static final int EXPRESSIVE_CORNER_DP = 28;
+    private static final int EXPRESSIVE_CORNER_SMALL_DP = 8;
     private static final int TILE_GAP_DP = 8;
     private static final int ICON_DP = 20;
 
@@ -101,9 +115,12 @@ public final class QuickSettingsView extends LinearLayout {
     private volatile boolean mNightLight;
 
     private TextView mDate;
-    private TextView mUser;
+    private TextView mTime;
+    private TextView mVolumeValue;
+    private SeekBar mVolumeSlider;
     private LinearLayout mNotifications;
     private View mClear;
+    @Nullable private View.OnClickListener mCloseListener;
 
     public QuickSettingsView(@NonNull Context context, @NonNull Host host) {
         super(context);
@@ -116,16 +133,21 @@ public final class QuickSettingsView extends LinearLayout {
         bindHeader();
         buildTiles();
         buildActions();
+        bindVolumeCard();
         bindClear();
     }
 
     /** Re-reads every state from the system and repaints. Safe to call whenever something moved. */
     public void refresh() {
+        Date now = new Date();
         if (mDate != null) {
-            mDate.setText(new SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault())
-                .format(new Date()));
+            mDate.setText(new SimpleDateFormat("EEE dd MMM", Locale.getDefault())
+                .format(now).toUpperCase(Locale.getDefault()));
         }
-        if (mUser != null) mUser.setText(mHost.userName());
+        if (mTime != null) {
+            mTime.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(now));
+        }
+        updateVolume();
 
         boolean wifi = wifiOn();
         String ssid = wifi ? wifiSsid() : null;
@@ -153,8 +175,28 @@ public final class QuickSettingsView extends LinearLayout {
     // ---------------------------------------------------------------- header
 
     private void bindHeader() {
+        TextView title = findViewById(R.id.quick_settings_title);
         mDate = findViewById(R.id.quick_settings_date);
-        mUser = findViewById(R.id.quick_settings_user);
+        mTime = findViewById(R.id.quick_settings_time);
+        ImageView close = findViewById(R.id.quick_settings_close);
+        if (title != null) {
+            title.setTextColor(primaryInk());
+            MaterialYouTypography.apply(title, getContext(), MaterialYouTypography.Role.DISPLAY,
+                1, expressive());
+        }
+        if (mDate != null) applyTextRole(mDate, MaterialYouTypography.Role.TEXT, 0);
+        if (mTime != null) applyTextRole(mTime, MaterialYouTypography.Role.TEXT, 0);
+        if (close != null) {
+            close.setColorFilter(primaryInk());
+            installPressMotion(close, 0.9f);
+            close.setOnClickListener(v -> {
+                if (mCloseListener != null) mCloseListener.onClick(v);
+            });
+        }
+    }
+
+    public void setCloseListener(@NonNull View.OnClickListener listener) {
+        mCloseListener = listener;
     }
 
     // ------------------------------------------------------------------ tiles
@@ -186,7 +228,7 @@ public final class QuickSettingsView extends LinearLayout {
         for (int i = 0; i < order.length; i++) {
             LinearLayout row = rows[i / 2];
             if (row == null) continue;
-            Tile tile = makeTile(icons[i], titles[i], i == 0 || i == 1);
+            Tile tile = makeTile(icons[i], titles[i]);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 0, LayoutParams.WRAP_CONTENT, 1f);
             if (!trailing[i]) params.setMarginEnd(dp(TILE_GAP_DP));
@@ -196,57 +238,55 @@ public final class QuickSettingsView extends LinearLayout {
         }
     }
 
-    private Tile makeTile(int iconRes, @StringRes int titleRes, boolean chevron) {
+    private Tile makeTile(int iconRes, @StringRes int titleRes) {
         Context context = getContext();
         LinearLayout root = new LinearLayout(context);
-        root.setOrientation(HORIZONTAL);
-        root.setGravity(Gravity.CENTER_VERTICAL);
-        int pad = dp(12);
-        root.setPadding(pad, pad, pad, pad);
+        root.setOrientation(VERTICAL);
+        root.setGravity(Gravity.START);
+        int horizontalPad = dp(14);
+        int verticalPad = dp(12);
+        root.setPadding(horizontalPad, verticalPad, horizontalPad, verticalPad);
         root.setClickable(true);
         root.setFocusable(true);
+        installPressMotion(root, 0.97f);
+        if (expressive()) {
+            root.setMinimumHeight(dp(EXPRESSIVE_TILE_HEIGHT_DP));
+            root.setClipToOutline(true);
+        }
 
-        LinearLayout body = new LinearLayout(context);
-        body.setOrientation(VERTICAL);
-        body.setGravity(Gravity.START);
-
-        ImageView icon = new ImageView(context);
-        icon.setImageResource(iconRes);
-        icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        body.addView(icon, new LayoutParams(dp(ICON_DP), dp(ICON_DP)));
+        LinearLayout top = new LinearLayout(context);
+        top.setOrientation(HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView title = new TextView(context);
         title.setText(titleRes);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setTextColor(primaryInk());
-        LayoutParams titleParams = new LayoutParams(
-            LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        titleParams.topMargin = dp(9);
-        body.addView(title, titleParams);
+        MaterialYouTypography.apply(title, context, MaterialYouTypography.Role.DISPLAY, 1,
+            expressive());
+        top.addView(title, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+
+        ImageView icon = new ImageView(context);
+        icon.setImageResource(iconRes);
+        icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        top.addView(icon, new LayoutParams(dp(ICON_DP), dp(ICON_DP)));
+        root.addView(top, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         TextView subtitle = new TextView(context);
-        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         subtitle.setSingleLine(true);
         subtitle.setEllipsize(TextUtils.TruncateAt.END);
         subtitle.setTextColor(secondaryInk());
+        MaterialYouTypography.apply(subtitle, context, MaterialYouTypography.Role.TEXT, 0,
+            expressive());
         LayoutParams subParams = new LayoutParams(
-            LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        subParams.topMargin = dp(2);
-        body.addView(subtitle, subParams);
-
-        root.addView(body, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
-
-        if (chevron) {
-            ImageView arrow = new ImageView(context);
-            arrow.setImageResource(R.drawable.ic_symbol_chevron_right);
-            arrow.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            arrow.setAlpha(0.6f);
-            root.addView(arrow, new LayoutParams(dp(14), dp(14)));
-        }
-        return new Tile(root, subtitle);
+            LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        subParams.topMargin = dp(6);
+        root.addView(subtitle, subParams);
+        return new Tile(root, title, subtitle, icon);
     }
 
     /** Sets a tile's subtitle and whether it reads as on. */
@@ -256,12 +296,33 @@ public final class QuickSettingsView extends LinearLayout {
         if (!TextUtils.equals(tile.subtitle.getText(), subtitle)) tile.subtitle.setText(subtitle);
 
         GradientDrawable background = new GradientDrawable();
-        background.setCornerRadius(dp(TILE_RADIUS_DP));
-        background.setColor(active ? accentContainer() : TILE_IDLE);
+        if (expressive()) {
+            // HyprYou quick-settings tiles: asymmetric expressive shapes, primaryContainer for
+            // enabled controls and surfaceContainer for disabled ones, no glass or shadow.
+            float[] radii = active
+                ? new float[] {dp(EXPRESSIVE_CORNER_DP), dp(EXPRESSIVE_CORNER_DP),
+                    dp(EXPRESSIVE_CORNER_SMALL_DP), dp(EXPRESSIVE_CORNER_SMALL_DP),
+                    dp(EXPRESSIVE_CORNER_DP), dp(EXPRESSIVE_CORNER_DP),
+                    dp(EXPRESSIVE_CORNER_SMALL_DP), dp(EXPRESSIVE_CORNER_SMALL_DP)}
+                : new float[] {dp(EXPRESSIVE_CORNER_DP), dp(EXPRESSIVE_CORNER_DP),
+                    dp(EXPRESSIVE_CORNER_DP), dp(EXPRESSIVE_CORNER_DP),
+                    dp(EXPRESSIVE_CORNER_SMALL_DP), dp(EXPRESSIVE_CORNER_SMALL_DP),
+                    dp(EXPRESSIVE_CORNER_DP), dp(EXPRESSIVE_CORNER_DP)};
+            background.setCornerRadii(radii);
+            background.setColor(active
+                ? M3.primaryContainer(getContext()) : M3.surfaceContainer(getContext()));
+        } else {
+            background.setCornerRadius(dp(TILE_RADIUS_DP));
+            background.setColor(active ? accentContainer() : TILE_IDLE);
+        }
         tile.root.setBackground(background);
 
-        int ink = active ? onAccentContainer() : secondaryInk();
+        int ink = expressive()
+            ? (active ? M3.onPrimaryContainer(getContext()) : M3.onSurfaceVariant(getContext()))
+            : (active ? onAccentContainer() : secondaryInk());
+        if (tile.title.getCurrentTextColor() != ink) tile.title.setTextColor(ink);
         if (tile.subtitle.getCurrentTextColor() != ink) tile.subtitle.setTextColor(ink);
+        tile.icon.setColorFilter(ink);
     }
 
     private void wire(@NonNull Slot slot, @NonNull LinearLayout root) {
@@ -485,6 +546,77 @@ public final class QuickSettingsView extends LinearLayout {
         return getContext().getString(on ? R.string.quick_settings_on : R.string.quick_settings_off);
     }
 
+    // --------------------------------------------------------------- volume
+
+    private void bindVolumeCard() {
+        LinearLayout card = findViewById(R.id.quick_settings_volume_card);
+        ImageView icon = findViewById(R.id.quick_settings_volume_icon);
+        TextView label = findViewById(R.id.quick_settings_volume_label);
+        mVolumeValue = findViewById(R.id.quick_settings_volume_value);
+        mVolumeSlider = findViewById(R.id.quick_settings_volume_slider);
+        if (card == null || mVolumeSlider == null) return;
+
+        GradientDrawable background = new GradientDrawable();
+        if (expressive()) {
+            background.setCornerRadii(new float[] {dp(24), dp(24), dp(24), dp(24),
+                dp(EXPRESSIVE_CORNER_SMALL_DP), dp(EXPRESSIVE_CORNER_SMALL_DP),
+                dp(24), dp(24)});
+            background.setColor(M3.surfaceContainer(getContext()));
+        } else {
+            background.setCornerRadius(dp(18));
+            background.setColor(TILE_IDLE);
+        }
+        card.setBackground(background);
+        if (icon != null) icon.setColorFilter(primaryInk());
+        if (label != null) {
+            label.setTextColor(primaryInk());
+            MaterialYouTypography.apply(label, getContext(), MaterialYouTypography.Role.TEXT,
+                1, expressive());
+        }
+        if (mVolumeValue != null) applyTextRole(mVolumeValue, MaterialYouTypography.Role.TEXT, 0);
+        mVolumeSlider.setProgressTintList(android.content.res.ColorStateList.valueOf(
+            M3.primary(getContext())));
+        mVolumeSlider.setThumbTintList(android.content.res.ColorStateList.valueOf(
+            M3.primary(getContext())));
+        mVolumeSlider.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(
+            M3.surfaceContainerHigh(getContext())));
+        mVolumeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                AudioManager audio = audioManager();
+                if (audio == null) return;
+                audio.setStreamVolume(AudioManager.STREAM_MUSIC, progress, 0);
+                showVolume(progress, Math.max(1, bar.getMax()));
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) { }
+            @Override public void onStopTrackingTouch(SeekBar bar) { }
+        });
+        updateVolume();
+    }
+
+    @Nullable private AudioManager audioManager() {
+        Object service = getContext().getSystemService(Context.AUDIO_SERVICE);
+        return service instanceof AudioManager ? (AudioManager) service : null;
+    }
+
+    private void updateVolume() {
+        if (mVolumeSlider == null) return;
+        AudioManager audio = audioManager();
+        if (audio == null) return;
+        int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        int current = Math.min(max, audio.getStreamVolume(AudioManager.STREAM_MUSIC));
+        mVolumeSlider.setMax(max);
+        mVolumeSlider.setProgress(current);
+        showVolume(current, max);
+    }
+
+    private void showVolume(int current, int max) {
+        if (mVolumeValue == null) return;
+        int percent = Math.round(Math.max(0, current) * 100f / Math.max(1, max));
+        mVolumeValue.setText(java.text.NumberFormat.getPercentInstance(Locale.getDefault())
+            .format(percent / 100f));
+    }
+
     // --------------------------------------------------------- notifications
 
     private void bindNotifications() {
@@ -501,7 +633,11 @@ public final class QuickSettingsView extends LinearLayout {
         for (LauncherCtlNotificationEvent row : rows) {
             // The store keeps dismissed rows too; only the live ones are on the shade.
             if (row.removedTime != 0) continue;
-            mNotifications.addView(makeNotification(row));
+            View notification = makeNotification(row);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+            if (shown > 0) params.topMargin = dp(8);
+            mNotifications.addView(notification, params);
             if (++shown >= 6) break;
         }
         mNotifications.setVisibility(shown > 0 ? VISIBLE : GONE);
@@ -516,8 +652,18 @@ public final class QuickSettingsView extends LinearLayout {
         card.setPadding(pad, dp(10), pad, dp(10));
 
         GradientDrawable background = new GradientDrawable();
-        background.setCornerRadius(dp(12));
-        background.setColor(TILE_IDLE);
+        if (expressive()) {
+            background.setCornerRadii(new float[] {
+                dp(EXPRESSIVE_CORNER_DP), dp(EXPRESSIVE_CORNER_DP),
+                dp(EXPRESSIVE_CORNER_DP), dp(EXPRESSIVE_CORNER_DP),
+                dp(EXPRESSIVE_CORNER_SMALL_DP), dp(EXPRESSIVE_CORNER_SMALL_DP),
+                dp(EXPRESSIVE_CORNER_DP), dp(EXPRESSIVE_CORNER_DP)});
+            background.setColor(M3.surfaceContainer(context));
+            card.setClipToOutline(true);
+        } else {
+            background.setCornerRadius(dp(12));
+            background.setColor(TILE_IDLE);
+        }
         card.setBackground(background);
 
         LinearLayout head = new LinearLayout(context);
@@ -529,34 +675,39 @@ public final class QuickSettingsView extends LinearLayout {
             .format(new Date(row.postTime > 0 ? row.postTime : row.messageTime));
         TextView label = new TextView(context);
         label.setText(context.getString(R.string.quick_settings_notification_head, app, stamp));
-        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         label.setSingleLine(true);
         label.setEllipsize(TextUtils.TruncateAt.END);
         label.setTextColor(secondaryInk());
+        MaterialYouTypography.apply(label, context, MaterialYouTypography.Role.TEXT, 0,
+            expressive());
         head.addView(label, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
 
         ImageView dismiss = new ImageView(context);
         dismiss.setImageResource(R.drawable.ic_symbol_close);
         dismiss.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         dismiss.setAlpha(0.7f);
-        dismiss.setPadding(dp(4), dp(4), dp(4), dp(4));
+        dismiss.setPadding(dp(14), dp(14), dp(14), dp(14));
+        installPressMotion(dismiss, 0.92f);
         dismiss.setContentDescription(
             context.getString(R.string.quick_settings_notification_dismiss));
         dismiss.setOnClickListener(v -> {
             com.termux.launcherctl.LauncherCtlNotificationListener.dismissNotification(row.key);
             bindNotifications();
         });
-        head.addView(dismiss, new LayoutParams(dp(20), dp(20)));
+        head.addView(dismiss, new LayoutParams(dp(48), dp(48)));
         card.addView(head, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         if (!TextUtils.isEmpty(row.title)) {
             TextView title = new TextView(context);
             title.setText(row.title);
-            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
             title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             title.setSingleLine(true);
             title.setEllipsize(TextUtils.TruncateAt.END);
             title.setTextColor(primaryInk());
+            MaterialYouTypography.apply(title, context, MaterialYouTypography.Role.DISPLAY, 1,
+                expressive());
             LayoutParams params = new LayoutParams(
                 LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
             params.topMargin = dp(6);
@@ -567,10 +718,12 @@ public final class QuickSettingsView extends LinearLayout {
         if (!TextUtils.isEmpty(body)) {
             TextView text = new TextView(context);
             text.setText(body);
-            text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
             text.setMaxLines(2);
             text.setEllipsize(TextUtils.TruncateAt.END);
             text.setTextColor(secondaryInk());
+            MaterialYouTypography.apply(text, context, MaterialYouTypography.Role.TEXT, 0,
+                expressive());
             LayoutParams params = new LayoutParams(
                 LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
             params.topMargin = dp(3);
@@ -588,8 +741,8 @@ public final class QuickSettingsView extends LinearLayout {
             v -> mHost.openSettings(Settings.ACTION_SETTINGS));
         addAction(row, R.drawable.ic_symbol_power, R.string.quick_settings_action_power,
             v -> mHost.openSettings("android.intent.action.POWER_MENU"));
-        addAction(row, R.drawable.ic_settings, R.string.quick_settings_action_settings,
-            v -> mHost.openSettings(Settings.ACTION_SETTINGS));
+        addAction(row, R.drawable.ic_symbol_grid_view, R.string.quick_settings_action_settings,
+            v -> mHost.openSettings(Settings.ACTION_DISPLAY_SETTINGS));
     }
 
     private void addAction(@NonNull LinearLayout row, int iconRes, @StringRes int labelRes,
@@ -604,16 +757,17 @@ public final class QuickSettingsView extends LinearLayout {
         button.setContentDescription(context.getString(labelRes));
         button.setClickable(true);
         button.setFocusable(true);
+        installPressMotion(button, 0.92f);
         button.setOnClickListener(onClick);
 
         GradientDrawable background = new GradientDrawable();
         background.setShape(GradientDrawable.OVAL);
-        background.setColor(TILE_IDLE);
+        background.setColor(expressive() ? M3.surfaceContainer(context) : TILE_IDLE);
         button.setBackground(background);
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-            dp(36), dp(36));
-        params.setMarginEnd(dp(10));
+            dp(48), dp(48));
+        params.setMarginEnd(dp(8));
         row.addView(button, params);
     }
 
@@ -634,6 +788,34 @@ public final class QuickSettingsView extends LinearLayout {
         mClear.setOnClickListener(v -> {
             LauncherCtlNotificationStore.getInstance().clearAll();
             bindNotifications();
+        });
+    }
+
+    // ------------------------------------------------------------------ expressive mode
+
+    private boolean expressive() {
+        return MaterialYouSurface.isExpressive(
+            TermuxAppSharedPreferences.build(getContext(), false));
+    }
+
+    private void applyTextRole(@NonNull TextView view, @NonNull MaterialYouTypography.Role role,
+                               int weight) {
+        MaterialYouTypography.apply(view, getContext(), role, weight, expressive());
+    }
+
+    private void installPressMotion(@NonNull View view, float pressedScale) {
+        view.setOnTouchListener((target, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                target.animate().cancel();
+                target.setScaleX(pressedScale);
+                target.setScaleY(pressedScale);
+            } else if (event.getActionMasked() == MotionEvent.ACTION_UP
+                || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                target.animate().scaleX(1f).scaleY(1f).setDuration(120L)
+                    .setInterpolator(new android.view.animation.PathInterpolator(
+                        0.2f, 0f, 0f, 1f)).start();
+            }
+            return false;
         });
     }
 

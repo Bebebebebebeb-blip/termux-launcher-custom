@@ -20,7 +20,7 @@ screen, dressed in the look you choose.
 A live shell session sits in the middle of the screen, with an app dock and drawer, a widgets
 page, status chrome and an embedded keyboard drawn around it. Split and floating panes,
 workspaces and an optional X11 display let several programs share the home screen; every
-surface — blur, opacity, grain, corner radius, edge gap — is themable on its own.
+surface — opacity, grain, corner radius, edge gap — is themable on its own.
 
 ## Screenshots
 
@@ -79,17 +79,18 @@ the Material You Light look:
 
 **Looks — two independent visual languages**
 
-- **Material You Light** — frosted glass with a desktop-bar top strip and Material 3 surfaces, on Hyprland's
-  motion curves; the default look
-- **Material You Expressive** — flat, opaque colour roles: capsule shapes, larger
+- **Material You Light** — a flat, clean look with a desktop-bar top strip and restrained
+  Material 3 surfaces; the default look
+- **Material You Expressive** — a flat, opaque colour-role look with capsule shapes, larger
   soft corners on floating cards, system themed icons in your accent colour, an opaque keyboard
-  and flat panes with an outline hairline instead of blur
-- Switch between them at the top of the Appearance editor. All Look sliders stay live in both
-  modes, and switching back to Material You Light brings your glass values back exactly as you left them
+  and flat panes with outline hairlines
+- Switch between them at the top of the Appearance editor. Both looks stay live as you tune
+  the shared appearance controls
 - **Live video wallpapers**, picked in the theme picker (Ctrl+Alt+T) or with
-  `launcherctl wallpaper set`, playing through glass panes and the widgets page
-- The Appearance editor tunes every surface separately: blur, opacity, grain, corner radius and
+  `launcherctl wallpaper set`, shown behind the flat panes and widgets page
+- The Appearance editor tunes every surface separately: opacity, grain, corner radius and
   edge gap, with inheritance from a shared base
+- Both looks use flat Material You surfaces with **zero blur, glass, or frost effects**
 - Themes carry their own icon packs and config files (e.g. a fastfetch config), applied together;
   every keybind announces itself on a pill as it runs, and the `?` hint panel lists every bind
 - `tlstore`, the built-in tool store for companion apps made for this launcher (dawn notes,

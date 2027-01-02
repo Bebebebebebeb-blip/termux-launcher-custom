@@ -1586,6 +1586,9 @@ public final class TermuxPreferenceConstants {
          * after which the sliders stay live as its settings are on the desktop.</p>
          */
         public static final String KEY_SURFACE_RENDERING_MODE = "surface_rendering_mode";
+        /** How dark the flat Material You panel fills are (0 = lowest, 100 = highest container). */
+        public static final String KEY_MATERIAL_YOU_PANEL_TONE = "material_you_panel_tone";
+        public static final int DEFAULT_MATERIAL_YOU_PANEL_TONE = 50;
         public static final String SURFACE_RENDERING_GLASS = "glass";
         public static final String SURFACE_RENDERING_MATERIAL_YOU = "material_you";
         /** The calm flat Material You light look; no glass, blur or frost. */

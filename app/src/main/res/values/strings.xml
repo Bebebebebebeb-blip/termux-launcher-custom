@@ -298,7 +298,7 @@
     <string name="settings_use_as_display">Terminal + Home + Display</string>
     <string name="settings_use_as_display_description">Also run Linux desktop apps</string>
     <string name="settings_use_as_custom">Custom</string>
-    <string name="settings_use_as_still_home_title">Termux Launcher is still your home screen</string>
+    <string name="settings_use_as_still_home_title">TermYou is still your home screen</string>
     <string name="settings_use_as_still_home_message">Pressing Home keeps opening the terminal. You can choose another home app now, or keep it this way.</string>
     <string name="settings_use_as_choose_home">Choose another home app</string>
     <string name="settings_use_as_keep_home">Keep</string>
@@ -471,8 +471,8 @@
     <string name="settings_permissions_header">Permissions</string>
     <string name="settings_files_media_title">Files and media</string>
     <string name="settings_wallpaper_access_title">Wallpaper access</string>
-    <string name="settings_wallpaper_access_allowed_summary">Used for wallpaper blur.</string>
-    <string name="settings_wallpaper_access_fix_summary">Glass bars render flat until allowed.</string>
+    <string name="settings_wallpaper_access_allowed_summary">Used to show your wallpaper.</string>
+    <string name="settings_wallpaper_access_fix_summary">Your wallpaper is hidden until allowed.</string>
     <string name="settings_accessibility_service_title">Accessibility service</string>
     <string name="settings_app_notifications_title">App notifications</string>
     <string name="settings_other_permissions_title">All app permissions</string>
@@ -696,11 +696,11 @@
     <string name="settings_lazy_mode_header">Battery</string>
     <string name="settings_lazy_mode_title">Lazy mode</string>
     <string name="settings_lazy_mode_summary">Stops idle animations and slows status sampling so nothing repaints while you look.</string>
-    <string name="settings_fancier_glass_header">Fancier Glass</string>
-    <string name="settings_fancier_glass_title">Fancier Glass</string>
-    <string name="settings_fancier_glass_summary">Bends the wallpaper at glass edges. Set the wallpaper with the in-app wallpaper picker.</string>
-    <string name="settings_motion_light_title">Living glass</string>
-    <string name="settings_motion_light_summary">Glass flexes as panes move and gives a little under your finger.</string>
+    <string name="settings_fancier_glass_header">Surface motion</string>
+    <string name="settings_fancier_glass_title">Surface motion</string>
+    <string name="settings_fancier_glass_summary">Surfaces settle softly as panes move. Set the wallpaper with the in-app wallpaper picker.</string>
+    <string name="settings_motion_light_title">Living surfaces</string>
+    <string name="settings_motion_light_summary">Surfaces settle softly as panes move and give a little under your finger.</string>
     <string name="terminal_key_binding_failed">%1$s: %2$s</string>
     <!-- Brief confirmation of the binding that just ran: stroke, then the action's name. -->
     <string name="terminal_key_binding_ran">%1$s · %2$s</string>
@@ -769,7 +769,7 @@
     <string name="wallpaper_target_lock_screen">Lock Screen</string>
     <string name="wallpaper_target_home_and_lock_screen">Home &amp; Lock Screen</string>
     <string name="title_wallpaper_read_permission">Allow wallpaper access</string>
-    <string name="msg_wallpaper_read_permission">The status bar, dock and keyboard blur your wallpaper. Allow storage access to turn the blur on.</string>
+    <string name="msg_wallpaper_read_permission">TermYou shows your wallpaper behind the status bar, dock and keyboard. Allow storage access to show it.</string>
     <string name="action_wallpaper_read_permission_allow">Allow</string>
     <string name="action_wallpaper_read_permission_dismiss">Not now</string>
     <string name="status_widget_needs_shizuku_title">Shizuku isn\'t connected</string>
@@ -986,6 +986,7 @@
                 <string name="termux_status_widget_mouse_content_description">Mouse mode on</string>
                 <string name="quick_settings_button_content_description">Quick settings</string>
                 <string name="quick_settings_title">Quick settings</string>
+                <string name="quick_settings_close">Close quick settings</string>
                 <string name="quick_settings_tile_internet">Internet</string>
                 <string name="quick_settings_tile_bluetooth">Bluetooth</string>
                 <string name="quick_settings_tile_dark_mode">Dark Mode</string>
@@ -1000,6 +1001,7 @@
                 <string name="quick_settings_action_settings">Settings</string>
                 <string name="quick_settings_notification_head">%1$s · %2$s</string>
                 <string name="quick_settings_notification_dismiss">Dismiss</string>
+                <string name="quick_settings_media_volume">Media volume</string>
                 <string name="termux_status_widget_ai_loading">…</string>
                 <string name="termux_status_widget_ai_resident">on</string>
                 <string name="termux_status_widget_ai_unloaded">off</string>
@@ -1867,15 +1869,14 @@
             <string name="termux_fullscreen_summary">Hide system bars while using the launcher</string>
                 
             <!-- Extra Keys Category -->
-                <!-- Preset names describe the whole look, deliberately not the material family:
-                     "Glass", "Frost" and "Solid" are what the Material control is called, and a
-                     preset named after one of them read as a shortcut to that control rather than
-                     as a complete look. -->
+                <!-- Preset names describe the whole look, deliberately not a single surface
+                     setting: a preset named after one of them would read as a shortcut to that
+                     control rather than as a complete look. -->
                 <string name="termux_surface_preset_stock">Tint</string>
-                <string name="termux_surface_preset_frost">Mist</string>
+                <string name="termux_surface_preset_frost">Soft</string>
                 <string name="termux_surface_preset_solid">Solid</string>
                 <string name="termux_surface_preset_minimal">Clear</string>
-                <string name="termux_surface_preset_liquid">Liquid</string>
+                <string name="termux_surface_preset_liquid">Expressive</string>
                 <string name="termux_surface_preset_hypryou">Material You Light</string>
                 <string name="termux_surface_preset_custom">Custom</string>
                 <string name="termux_surface_preset_applied">%1$s applied</string>
@@ -1917,8 +1918,8 @@
                 <string name="termux_surface_editor_section_keys">Keys</string>
                 <string name="termux_surface_editor_section_indicator">Indicator</string>
                 <string name="termux_surface_tuning_material_solid">Solid</string>
-                <string name="termux_surface_tuning_material_glass">Glass</string>
-                <string name="termux_surface_tuning_material_frost">Frost</string>
+                <string name="termux_surface_tuning_material_glass">Surface</string>
+                <string name="termux_surface_tuning_material_frost">Soft</string>
                 <!-- Only rendered once a surface has taken a value of its own; tapping it puts
                      the row back on the shared layer. -->
                 <string name="termux_surface_tuning_link_detached">↺</string>
@@ -1939,12 +1940,12 @@
                 <string name="termux_surface_tuning_keyboard_spacing">Key spacing</string>
                 <string name="termux_surface_tuning_keyboard_key_opacity">Key opacity</string>
                 <string name="termux_surface_tuning_edges">Margin</string>
-                <string name="termux_dock_tuning_blur">Blur</string>
-                <!-- Under a Blur row, only while the wallpaper the glass can read may not match the
-                     screen (issue #37); tapping it opens the in-app wallpaper picker. Product copy:
-                     one plain sentence, no mechanism words. -->
-                <string name="termux_surface_editor_blur_hint_best_effort">If the blur looks off, set your wallpaper from here.</string>
-                <string name="termux_surface_editor_blur_hint_no_still">Blur needs a still wallpaper. Set one from here.</string>
+                <string name="termux_dock_tuning_blur">Surface</string>
+                <!-- Under a Surface row, only while the wallpaper the launcher can read may not
+                     match the screen (issue #37); tapping it opens the in-app wallpaper picker.
+                     Product copy: one plain sentence, no mechanism words. -->
+                <string name="termux_surface_editor_blur_hint_best_effort">If the wallpaper looks off, set it from here.</string>
+                <string name="termux_surface_editor_blur_hint_no_still">A still wallpaper is needed here. Set one from here.</string>
                 <string name="termux_dock_tuning_opacity">Opacity</string>
                 <string name="termux_dock_tuning_grain">Grain</string>
                 <string name="termux_dock_tuning_radius">Corners</string>
@@ -2077,9 +2078,9 @@
 
     <!-- About Preference -->
     <string name="about_preference_summary">Version, build, project source</string>
-    <string name="about_program_title">About Termux Launcher</string>
+    <string name="about_program_title">About TermYou</string>
     <string name="about_program_summary">A terminal home screen for Android — apps, widgets and themes around a live shell.</string>
-    <string name="about_program_details">Termux Launcher is a terminal home screen for Android, with your apps, widgets and themes around a live shell.\n\nBased on Termux (termux/termux-app) and the Termux Launcher project (PickleHik3/termux-launcher).\nLicensed under the GNU General Public License v3.\nFork by Bebebebebebeb-blip.\nVersion %1$s (build %2$d)</string>
+    <string name="about_program_details">TermYou is a terminal home screen for Android, with your apps, widgets and themes around a live shell.\n\nBased on Termux (termux/termux-app) and the Termux launcher project (PickleHik3/termux-launcher).\nLicensed under the GNU General Public License v3.\nFork by Bebebebebebeb-blip.\nVersion %1$s (build %2$d)</string>
     <string name="about_version_summary_format">Version %1$s · build %2$d</string>
     <string name="open_source_licenses_preference_title">Open-source licenses</string>
     <string name="open_source_licenses_preference_summary">GNU GPLv3 and other open-source licenses</string>
@@ -2093,7 +2094,7 @@
     <string name="update_check_failed_title">Could not check for updates</string>
     <string name="update_check_failed_message">Check your connection and try again.</string>
     <string name="update_check_open_release">Open release page</string>
-    <string name="settings_upstream_launcher_title">Based on Termux Launcher</string>
+    <string name="settings_upstream_launcher_title">Based on the Termux launcher</string>
     <string name="settings_upstream_launcher_summary">PickleHik3/termux-launcher on GitHub</string>
     <string name="settings_upstream_termux_title">Based on Termux</string>
     <string name="settings_upstream_termux_summary">termux/termux-app on GitHub</string>
@@ -2675,7 +2676,7 @@
     <string name="tour_end_practice">End practice</string>
     <string name="tour_close_description">End the tour</string>
     <string name="tour_got_it">Got it</string>
-    <string name="tour_card_kicker">Termux Launcher</string>
+    <string name="tour_card_kicker">TermYou</string>
     <!-- The chapter label, shown in capitals: "1 of 3 · Getting around". -->
     <string name="tour_chapter_label">%1$d of %2$d · %3$s</string>
     <string name="tour_chapter_getting_around">Getting around</string>
@@ -2774,7 +2775,7 @@
     <string name="help_dock_title">Dock</string>
     <string name="help_az_title">A–Z index</string>
     <string name="help_space_title">Space bar</string>
-    <string name="help_launcher_settings_title">Termux Launcher settings</string>
+    <string name="help_launcher_settings_title">TermYou settings</string>
     <string name="help_display_apps_title">Display apps</string>
     <string name="help_scale_title">Scale</string>
     <string name="help_pad_title">Touchpad</string>
@@ -3019,16 +3020,16 @@
     <string name="help_topic_layout_action">Hold a corner, tap Appearance, then Layout.</string>
     <string name="help_topic_layout_step1">Drag a bar to another edge, or drop it on the eye-off button to hide it. Tap a bar to see where it can go, then use its move button or its handle.</string>
     <string name="help_topic_layout_step2">Tap the eye-off button to see what is hidden, then tap one to bring it back, or drag it to an edge.</string>
-    <string name="help_topic_layout_step3">Docked or Floating: Docked joins the bars into one frame of glass; Floating gives each piece its own card. Portrait, landscape and minimal mode each keep their own layout.</string>
+    <string name="help_topic_layout_step3">Docked or Floating: Docked joins the bars into one frame; Floating gives each piece its own card. Portrait, landscape and minimal mode each keep their own layout.</string>
     <string name="help_topic_layout_back">Undo steps back and Done keeps your changes. Back asks before it drops them.</string>
     <string name="help_topic_layout_aliases">layout, move controls, hide controls, hidden elements, eye-off, restore, arrange, docked, floating, corners, margin, key radius, editor</string>
     <string name="help_topic_appearance_title">Appearance editor</string>
     <string name="help_topic_appearance_summary">The Appearance editor changes how the launcher looks, with one Look for the whole of it.</string>
     <string name="help_topic_appearance_action">Hold a corner, tap Appearance, then Look.</string>
-    <string name="help_topic_appearance_step1">Slide between Clear, Mist, Tint and Solid. The last stop, Custom, sets Blur, Opacity and Grain for everything; tap anything in the frame to tune it on its own.</string>
+    <string name="help_topic_appearance_step1">Switch between Material You Light and Material You Expressive at the top, or slide to Custom to set Opacity, Tint and Grain for everything; tap anything in the frame to tune it on its own.</string>
     <string name="help_topic_appearance_step2">Changes preview as you make them.</string>
     <string name="help_topic_appearance_back">Undo returns to how it was; Done keeps it.</string>
-    <string name="help_topic_appearance_aliases">appearance, look, clear, mist, tint, solid, custom, glass, blur, colours, colors, editor</string>
+    <string name="help_topic_appearance_aliases">appearance, look, material you light, material you expressive, tint, solid, custom, colours, colors, editor</string>
     <string name="help_topic_themes_title">Colours, fonts and wallpaper</string>
     <string name="help_topic_themes_summary">Colour mode, fonts and icons are in Settings; the wallpaper is picked from the corner tab.</string>
     <string name="help_topic_themes_action">Open Settings, under Look, for colours, fonts and icons; hold a corner and tap Appearance to pick a wallpaper.</string>
@@ -3158,9 +3159,9 @@
     <string name="help_term_minimal_title">Minimal mode</string>
     <string name="help_term_minimal_definition">A second saved layout, which starts with only each place\'s content: the bars and the keyboard put away.</string>
     <string name="help_term_look_title">Look</string>
-    <string name="help_term_look_definition">How the glass reads: Clear, Mist, Tint, Solid, or your own Custom.</string>
+    <string name="help_term_look_definition">How the surfaces read: Material You Light, Material You Expressive, or your own Custom.</string>
     <string name="help_term_style_title">Docked or Floating</string>
-    <string name="help_term_style_definition">Docked joins the bars into one frame of glass; Floating gives each its own card.</string>
+    <string name="help_term_style_definition">Docked joins the bars into one frame; Floating gives each its own card.</string>
     <string name="help_term_tray_title">Hidden elements</string>
     <string name="help_term_tray_definition">What you hid in the Layout editor; tap the eye-off button, then tap one to put it back.</string>
     <string name="help_term_pinned_title">Pinned notification</string>

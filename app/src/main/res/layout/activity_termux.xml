@@ -413,7 +413,7 @@
                             android:layout_height="18dp"
                             android:layout_marginStart="7dp"
                             android:scaleType="centerInside"
-                            android:src="@drawable/ic_tune_sliders_24"
+                            android:src="@drawable/ic_settings"
                             android:contentDescription="@string/quick_settings_button_content_description" />
 
                     </LinearLayout>
@@ -1308,7 +1308,7 @@
              HOME, rotation and onStop drop it through the one derived chain. Above the sheet (a
              quick settings surface is modal over a sheet) and below the rename chip, which can be
              started from anywhere. INVISIBLE rather than gone so the host stays measured and the
-             blur gates its own work on isShown(). QuickSettingsController drives it. -->
+             QuickSettingsController drives its flat scrim and panel. -->
         <FrameLayout
             android:id="@+id/quick_settings_host"
             android:layout_width="match_parent"
@@ -1317,28 +1317,18 @@
             android:visibility="invisible">
 
             <FrameLayout
-                android:id="@+id/quick_settings_glass"
+                android:id="@+id/quick_settings_scrim_layer"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:visibility="invisible">
 
-                <!-- Wallpaper-mode frost: the shared pre-blurred wallpaper frame, clipped to the
-                     surface's outline, standing in where a live blur can only see the window's own
-                     mostly-transparent content. -->
-                <ImageView
-                    android:id="@+id/quick_settings_wallpaper_backdrop"
+                <!-- Flat modal scrim for the shade; no blur or wallpaper sampling. -->
+                <View
+                    android:id="@+id/quick_settings_scrim"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:scaleType="fitXY"
-                    android:importantForAccessibility="no"
+                    android:background="@android:color/transparent"
                     android:visibility="gone" />
-
-                <com.github.mmin18.widget.RealtimeBlurView
-                    android:id="@+id/quick_settings_blur"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    app:realtimeBlurRadius="18dp"
-                    app:realtimeOverlayColor="@android:color/transparent" />
             </FrameLayout>
 
             <!-- The cards, oldest first: a surface opened from a surface stacks here rather than
@@ -1347,7 +1337,8 @@
                 android:id="@+id/quick_settings_stack"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:clipChildren="false" />
+                android:clipChildren="false"
+                android:clipToPadding="false" />
         </FrameLayout>
 
     </FrameLayout>

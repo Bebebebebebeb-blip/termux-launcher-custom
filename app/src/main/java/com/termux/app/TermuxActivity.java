@@ -15925,14 +15925,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return findViewById(viewId);
         }
 
-        @Override public boolean applyWallpaperFrost(@NonNull android.widget.ImageView frost) {
-            return applyTerminalSheetWallpaperFrost(frost);
-        }
-
-        @NonNull @Override public android.graphics.drawable.Drawable surface() {
-            return buildTerminalSheetSurface();
-        }
-
         @Override public int statusBarInsetTopPx() {
             return mLastStatusBarInsetTop;
         }
@@ -15943,14 +15935,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (isCommandPaletteOpen()) mCommandPalette.collapse();
             if (isTerminalSheetOpen()) mTerminalSheet.dismissImmediately();
             if (isAppDrawerOpen()) mAppDrawerController.closeImmediate();
-        }
-
-        @NonNull @Override public String userName() {
-            String user = android.os.Build.USER;
-            if (user != null && !user.trim().isEmpty()) return user.trim();
-            String model = android.os.Build.MODEL;
-            if (model != null && !model.trim().isEmpty()) return model.trim();
-            return getString(R.string.quick_settings_title);
         }
 
         @Override public boolean keepScreenOn() {
@@ -16572,13 +16556,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mTerminalSheet != null) mTerminalSheet.dismissImmediately();
             }
         });
-        // Quick settings takes no typing in this stage, so it claims Back and the lifecycle drops
-        // and nothing else — a plain Overlay, not a TypedOverlay.
-        registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
+        // Quick settings owns Back and Escape while visible; every other key remains available
+        // to the terminal once the shade is down.
+        registry.register(new com.termux.app.chrome.OverlayRegistry.TypedOverlay() {
             @Override public boolean onBack() {
+                return mQuickSettings != null && mQuickSettings.onBack();
+            }
+            @Override public boolean onKeyDown(int keyCode, @NonNull KeyEvent event) {
                 if (mQuickSettings == null || !mQuickSettings.isOpen()) return false;
-                mQuickSettings.collapse();
-                return true;
+                if (mQuickSettings.onKeyDown(keyCode, event)) return true;
+                return keyCode != KeyEvent.KEYCODE_BACK;
+            }
+            @Override public boolean onCodePoint(int codePoint, boolean ctrlDown) {
+                return mQuickSettings != null && mQuickSettings.isOpen();
+            }
+            @Override public boolean swallowsKeyUp() {
+                return mQuickSettings != null && mQuickSettings.swallowsKeyUp();
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
                 if (mQuickSettings != null) mQuickSettings.dismissImmediately();

@@ -3367,6 +3367,20 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
      * blur or frost. Legacy {@code glass}/{@code hypr_you} values are migrated on launch;
      * an unknown value reads as the default rather than failing.
      */
+    /** Panel tone for the flat Material You looks, 0..100. */
+    public int getMaterialYouPanelTone() {
+        int value = SharedPreferenceUtils.getInt(mSharedPreferences,
+            TERMUX_APP.KEY_MATERIAL_YOU_PANEL_TONE,
+            TERMUX_APP.DEFAULT_MATERIAL_YOU_PANEL_TONE);
+        return Math.max(0, Math.min(100, value));
+    }
+
+    public void setMaterialYouPanelTone(int tone) {
+        SharedPreferenceUtils.setInt(mSharedPreferences,
+            TERMUX_APP.KEY_MATERIAL_YOU_PANEL_TONE,
+            Math.max(0, Math.min(100, tone)), false);
+    }
+
     @NonNull
     public String getSurfaceRenderingMode() {
         return knownOrDefault(TERMUX_APP.KEY_SURFACE_RENDERING_MODE,

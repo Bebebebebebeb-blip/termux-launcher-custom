@@ -20,7 +20,7 @@
     <string name="appearance_editor_style_description">Style</string>
     <string name="appearance_editor_style_docked">Docked</string>
     <string name="appearance_editor_style_floating">Floating</string>
-    <!-- The rendering mode switch that stands above the Look slider: glass beside Material You. -->
+    <!-- The rendering mode switch that stands above the Look slider: the two flat Material You looks. -->
     <string name="appearance_editor_rendering_description">Surface</string>
     <string name="appearance_editor_rendering_material_you">Material You Expressive</string>
     <string name="appearance_editor_rendering_hypr_you">Material You Light</string>
@@ -32,7 +32,7 @@
     <string name="appearance_editor_target_dock">Dock</string>
     <string name="appearance_editor_target_keyboard">Keyboard</string>
     <string name="appearance_editor_target_wallpaper">Wallpaper</string>
-    <!-- Row 2's heading at the Custom stop with nothing tapped: the global glass row. -->
+    <!-- Row 2's heading at the Custom stop with nothing tapped: the global surface row. -->
     <string name="appearance_editor_target_all">All surfaces</string>
     <string name="appearance_editor_target_description">Tune %1$s</string>
 
@@ -62,16 +62,16 @@
     <string name="appearance_editor_trail_description">Cursor trail, %1$s</string>
     <string name="appearance_editor_effect_description">Terminal effect, %1$s</string>
     <!-- The global row (layout editor v2): the base values every surface follows. -->
-    <!-- Frost: clear to frosted, how much the glass blurs what is behind it, and its grain with it. -->
-    <string name="appearance_editor_glass">Frost · %1$d%%</string>
+    <!-- Surface treatment: how much grain and tint the flat surfaces carry. -->
+    <string name="appearance_editor_glass">Surface · %1$d%%</string>
     <string name="appearance_editor_opacity">Opacity · %1$d%%</string>
     <string name="appearance_editor_tint">Tint · %1$d%%</string>
     <string name="appearance_editor_tint_name">Tint</string>
-    <!-- While the glass edge is drawn: the coloured light along the glass's edge, from none to bold. -->
+    <!-- While the edge hairline is drawn: its strength, from none to bold. -->
     <string name="appearance_editor_edge">Edge · %1$d%%</string>
-    <!-- How colourful the wallpaper looks through the glass; 1.00× is as it is. -->
+    <!-- How colourful the wallpaper looks; 1.00× is as it is. -->
     <string name="appearance_editor_vibrancy">Vibrancy · %1$s×</string>
-    <!-- The global set's last slider, while the glass edge is drawn: how thick it looks. -->
+    <!-- The global set's last slider, while the edge hairline is drawn: how thick it looks. -->
     <string name="appearance_editor_depth">Depth · %1$d%%</string>
     <!-- The keyboard's door to its theme page in Settings; also that page's title. -->
     <string name="appearance_editor_keyboard_theme">Keyboard theme</string>
@@ -84,7 +84,7 @@
 
     <!-- The doors. -->
     <string name="settings_look_appearance_editor_title">Surface style</string>
-    <string name="settings_look_appearance_editor_summary">Looks, glass, opacity and text contrast, previewed on the home screen</string>
+    <string name="settings_look_appearance_editor_summary">Material You looks, opacity and text contrast, previewed on the home screen</string>
     <!-- The mode pill's first segment: the Looks slider and the tune row. Short on purpose: the pill shares its row with Undo and Done at 360dp. -->
     <string name="appearance_editor_mode_look">Look</string>
     <!-- Tooltip of the eye-off control before any count is known. -->

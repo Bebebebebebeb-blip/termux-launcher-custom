@@ -87,6 +87,8 @@ final class AppearanceEditorPanel {
         void onLookStop(int stop, boolean dragging);
         /** The rendering mode toggle above the Look slider: one of the RENDERING_* segments. */
         default void onRenderingMode(int mode) {}
+        /** Panel tone for the flat Material You looks, 0..100. */
+        default void onPanelTone(int tone) {}
         /** Layout mode's Style toggle. */
         void onStyle(boolean floating);
         /** Layout mode's Corners slider, in dp. */
@@ -160,6 +162,7 @@ final class AppearanceEditorPanel {
 
     private final MaterialButtonToggleGroup mRenderingMode;
     private final Slider mLook;
+    private final Slider mPanelTone;
     private final FrameLayout mLookLabels;
     /** What {@link #styleLookLabels} last applied; -1 until it has run. */
     private int mStyledLookStop = -1;
@@ -253,6 +256,7 @@ final class AppearanceEditorPanel {
         mIconsSlot = root.findViewById(R.id.appearance_editor_icons_slot);
         mRenderingMode = root.findViewById(R.id.appearance_editor_rendering_mode);
         mLook = root.findViewById(R.id.appearance_editor_look);
+        mPanelTone = root.findViewById(R.id.appearance_editor_panel_tone);
         mLookLabels = root.findViewById(R.id.appearance_editor_look_labels);
         mRow2 = root.findViewById(R.id.appearance_editor_row2);
         mRow2Head = root.findViewById(R.id.appearance_editor_row2_head);
@@ -677,6 +681,10 @@ final class AppearanceEditorPanel {
     // and announces, every touch itself.
     @SuppressLint("ClickableViewAccessibility")
     private void bind() {
+        mPanelTone.addOnChangeListener((slider, value, fromUser) -> {
+            if (mRestating || !fromUser || mListener == null) return;
+            mListener.onPanelTone(Math.round(value));
+        });
         mLook.addOnChangeListener((slider, value, fromUser) -> {
             int stop = AppearanceLooks.stopForSliderValue(value);
             styleLookLabels(stop);
@@ -1117,6 +1125,15 @@ final class AppearanceEditorPanel {
             return;
         mRestating = true;
         mRenderingMode.check(id);
+        mRestating = false;
+    }
+
+    /** Restates the panel tone without reporting it (at open, after Undo or Discard). */
+    void setPanelTone(int tone) {
+        float value = Math.max(0f, Math.min(100f, tone));
+        if (mPanelTone.getValue() == value) return;
+        mRestating = true;
+        mPanelTone.setValue(value);
         mRestating = false;
     }
 

@@ -1915,6 +1915,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             return;
         panel.setStop(mStop);
         panel.setRenderingMode(renderingModeSegment(prefs));
+        panel.setPanelTone(prefs.getMaterialYouPanelTone());
         panel.setFloating(mHost.isFloatingDock());
         syncLayoutControls();
         switch (AppearanceLooks.rowFor(mStop, mTarget)) {
@@ -2210,6 +2211,13 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             applyStructuralPreview();
             syncLayoutControls();
             syncDirty();
+        }
+
+        @Override public void onPanelTone(int tone) {
+            TermuxAppSharedPreferences prefs = prefs();
+            if (prefs == null || prefs.getMaterialYouPanelTone() == tone) return;
+            prefs.setMaterialYouPanelTone(tone);
+            mHost.redressChrome();
         }
 
         @Override public void onCorners(int value, boolean dragging) {

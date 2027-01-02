@@ -1,17 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The content of the quick settings shade: the header, the tile grid, the action row, the
-     notifications and Clear. It is chrome, so it is laid out straight and never mirrored — the
-     shell is spatial (AGENTS.md), and only the reading-order sheet plane opts back in.
-     QuickSettingsView builds the tiles into the three rows from one table; the rows themselves
-     exist here so the grid's geometry is in one place and the code only fills it. A merge root:
-     QuickSettingsView inflates into itself, so these land as its own children and no wrapper
-     LinearLayout sits between the plane and its content. -->
+<!-- The content of the quick settings shade. QuickSettingsView fills the tile rows and notification
+     cards; this layout keeps the reading order and spacing together. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Date at the left, who is signed in at the right. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/quick_settings_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:text="@string/quick_settings_title"
+            android:textSize="16sp"
+            android:textColor="?attr/termuxColorOnSurface" />
+
+        <ImageView
+            android:id="@+id/quick_settings_close"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="14dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_symbol_close"
+            android:contentDescription="@string/quick_settings_close"
+            android:clickable="true"
+            android:focusable="true" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
@@ -22,22 +46,18 @@
             android:layout_weight="1"
             android:singleLine="true"
             android:ellipsize="end"
-            android:textSize="13sp"
-            android:textColor="?attr/termuxColorOnSurface" />
+            android:textSize="12sp"
+            android:textColor="?attr/termuxColorOnSurfaceVariant" />
 
         <TextView
-            android:id="@+id/quick_settings_user"
+            android:id="@+id/quick_settings_time"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:singleLine="true"
-            android:ellipsize="end"
-            android:maxWidth="120dp"
-            android:layout_marginStart="8dp"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textColor="?attr/termuxColorOnSurfaceVariant" />
     </LinearLayout>
 
-    <!-- Three rows of two tiles. -->
     <LinearLayout
         android:id="@+id/quick_settings_tiles_1"
         android:layout_width="match_parent"
@@ -59,7 +79,7 @@
         android:layout_marginTop="8dp"
         android:orientation="horizontal" />
 
-    <!-- Edit, power, settings. -->
+    <!-- Edit and power actions. The status-bar settings button is the only shade launcher. -->
     <LinearLayout
         android:id="@+id/quick_settings_actions"
         android:layout_width="match_parent"
@@ -68,7 +88,60 @@
         android:orientation="horizontal"
         android:gravity="center_vertical" />
 
-    <!-- Notifications stack here, newest first; QuickSettingsView owns what fills it. -->
+    <LinearLayout
+        android:id="@+id/quick_settings_volume_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="8dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <ImageView
+                android:id="@+id/quick_settings_volume_icon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_symbol_volume_up"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:id="@+id/quick_settings_volume_label"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:text="@string/quick_settings_media_volume"
+                android:textSize="13sp"
+                android:textColor="?attr/termuxColorOnSurface" />
+
+            <TextView
+                android:id="@+id/quick_settings_volume_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="12sp"
+                android:textColor="?attr/termuxColorOnSurfaceVariant" />
+        </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/quick_settings_volume_slider"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:max="100"
+            android:splitTrack="false"
+            android:contentDescription="@string/quick_settings_media_volume" />
+    </LinearLayout>
+
     <LinearLayout
         android:id="@+id/quick_settings_notifications"
         android:layout_width="match_parent"

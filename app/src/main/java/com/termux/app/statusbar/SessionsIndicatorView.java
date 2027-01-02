@@ -24,7 +24,9 @@ import androidx.core.content.ContextCompat;
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.chrome.HyprYouSurface;
+import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.material.M3;
+import com.termux.app.material.MaterialYouTypography;
 import com.termux.app.terminal.TerminalNamePolicy;
 import com.termux.shared.termux.font.NerdFontSpans;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -187,8 +189,14 @@ public final class SessionsIndicatorView extends LinearLayout {
         int position = sessionNumber(count, mSessionIndex);
         String sessionName = TerminalNamePolicy.normalizeSession(mSessionLabel);
         mShowingSessionNumber = showsSessionNumber(mForceSessionNumber, sessionName);
-        mLabel.setText(mShowingSessionNumber ? Integer.toString(position)
-            : NerdFontSpans.span(getContext(), sessionName));
+        if (expressive()) {
+            // Expressive selected session: number plus name in one asymmetric squircle badge.
+            mLabel.setText(TextUtils.isEmpty(sessionName) ? Integer.toString(position)
+                : position + " " + sessionName);
+        } else {
+            mLabel.setText(mShowingSessionNumber ? Integer.toString(position)
+                : NerdFontSpans.span(getContext(), sessionName));
+        }
         // A named session keeps its fuller spoken form even when the circle wears the number.
         setContentDescription(TextUtils.isEmpty(sessionName)
             ? getResources().getString(
@@ -219,7 +227,7 @@ public final class SessionsIndicatorView extends LinearLayout {
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-        if (!mShowingSessionNumber || getMeasuredHeight() <= 0) return;
+        if (expressive() || !mShowingSessionNumber || getMeasuredHeight() <= 0) return;
         // LinearLayout may issue a second EXACT width pass using the previous collapsed width.
         // Numeric indicators are intentionally height-authoritative so that stale pass cannot
         // turn a 22dp expanded circle into a 20x22dp oval.
@@ -241,6 +249,12 @@ public final class SessionsIndicatorView extends LinearLayout {
      * that fill really leaves; and the accent moves to the 1&nbsp;dp rim, where it still says which
      * place this chip is without being the surface the label has to survive.</p>
      */
+    /** Material You Expressive gives the selected session an asymmetric squircle badge. */
+    private boolean expressive() {
+        return MaterialYouSurface.isExpressive(
+            TermuxAppSharedPreferences.build(getContext(), false));
+    }
+
     /** HyprYou is a rendering mode, not a surface style: read it where the chip is dressed. */
     private boolean hyprYouMode() {
         return HyprYouSurface.isHyprYou(
@@ -248,6 +262,24 @@ public final class SessionsIndicatorView extends LinearLayout {
     }
 
     private void applyColors() {
+        if (expressive()) {
+            // M3 Expressive selected session: primaryContainer asymmetric squircle, Display type,
+            // no rim and no translucency, clearly distinct from the quiet full-pill session chips.
+            float outer = dp(16);
+            float inner = dp(4);
+            GradientDrawable badge = new GradientDrawable();
+            badge.setCornerRadii(new float[] {outer, outer, inner, inner,
+                outer, outer, inner, inner});
+            badge.setColor(M3.primaryContainer(getContext()));
+            setBackground(badge);
+            setPaddingRelative(dp(9), getPaddingTop(), dp(9), getPaddingBottom());
+            mLabel.setTextColor(M3.onPrimaryContainer(getContext()));
+            mLabel.setMaxWidth(dp(120));
+            MaterialYouTypography.apply(mLabel, getContext(),
+                MaterialYouTypography.Role.DISPLAY, 1, true);
+            return;
+        }
+        mLabel.setMaxWidth(dp(88));
         // HyprYou bar: the applet pill is flat MD3 — surfaceContainer under an onSurface
         // label, no rim — the fill the desktop's modules-left applets wear on the bar.
         if (hyprYouMode()) {

@@ -39,7 +39,9 @@ import androidx.core.widget.ImageViewCompat;
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.chrome.HyprYouSurface;
+import com.termux.app.chrome.MaterialYouSurface;
 import com.termux.app.material.M3;
+import com.termux.app.material.MaterialYouTypography;
 import com.termux.app.statusbar.WindowActivityRing;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -1006,6 +1008,12 @@ public final class TerminalWindowBar extends HorizontalScrollView {
      * by identity, and {@code Typeface.create(face, NORMAL)} would mint a second object.
      */
     private Typeface tabTypeface(boolean selected) {
+        if (MaterialYouSurface.isExpressive(
+                TermuxAppSharedPreferences.build(getContext(), false))) {
+            Typeface face = MaterialYouTypography.face(getContext(),
+                MaterialYouTypography.Role.DISPLAY, selected ? 2 : 1);
+            if (face != null) return face;
+        }
         if (hyprYouMode()) return Typeface.create(mTerminalTypeface, Typeface.BOLD);
         return selected ? Typeface.create(mTerminalTypeface, Typeface.BOLD) : mTerminalTypeface;
     }

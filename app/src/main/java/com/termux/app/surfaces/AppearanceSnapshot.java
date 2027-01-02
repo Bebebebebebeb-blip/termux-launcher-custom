@@ -37,6 +37,7 @@ final class AppearanceSnapshot {
     private final int mIntensity;
     /** Glass beside Material You; in the snapshot so a switch the editor makes can be undone. */
     private final String mRenderingMode;
+    private final int mPanelTone;
     private final String mDockStyle;
     private final boolean mBorder;
     private final int mTerminalRadius;
@@ -91,6 +92,7 @@ final class AppearanceSnapshot {
         mMaterial = prefs.getSurfaceMaterial();
         mIntensity = prefs.getSurfaceMaterialIntensity();
         mRenderingMode = prefs.getSurfaceRenderingMode();
+        mPanelTone = prefs.getMaterialYouPanelTone();
         mDockStyle = prefs.getAppLauncherDockStyle();
         mBorder = prefs.isTerminalBorderEnabled();
         mTerminalRadius = prefs.getTerminalCornerRadius();
@@ -150,6 +152,7 @@ final class AppearanceSnapshot {
         prefs.setSurfaceMaterial(mMaterial);
         prefs.setSurfaceMaterialIntensity(mIntensity);
         prefs.setSurfaceRenderingMode(mRenderingMode);
+        prefs.setMaterialYouPanelTone(mPanelTone);
         prefs.setAppLauncherDockStyle(mDockStyle);
         prefs.setTerminalBorderEnabled(mBorder);
         prefs.setTerminalCornerRadius(mTerminalRadius);
@@ -193,7 +196,7 @@ final class AppearanceSnapshot {
         out.append('|');
         for (int value : mRaws) out.append(value).append(',');
         return out.append('|').append(mMaterial).append('|').append(mIntensity)
-            .append('|').append(mRenderingMode)
+            .append('|').append(mRenderingMode).append('|').append(mPanelTone)
             .append('|').append(mDockStyle).append('|').append(mBorder)
             .append('|').append(mTerminalRadius).append('|').append(mPaneGap)
             .append('|').append(mWallpaperTerminalOpacity)

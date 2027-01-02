@@ -61,7 +61,7 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
     private static final String NOTIFICATION_LISTENER_SETTINGS_ACTION =
         "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS";
     private static final String NOTIFICATION_LISTENER_HINT =
-        "Enable notification access for Termux Launcher so notification history can be recorded.";
+        "Enable notification access for TermYou so notification history can be recorded.";
 
     /**
      * How long a burst of posts and removals is gathered before the pinned cards are rebuilt

@@ -2431,7 +2431,7 @@ public class LauncherCtlApiServer {
             "TOKEN_FILE=\"$LAUNCHERCTL_DIR/token\"\n" +
             "ENDPOINT_FILE=\"$LAUNCHERCTL_DIR/endpoint\"\n" +
             "if [ ! -r \"$TOKEN_FILE\" ] || [ ! -r \"$ENDPOINT_FILE\" ]; then\n" +
-            "  echo \"tai: missing $TOKEN_FILE or $ENDPOINT_FILE; start Termux Launcher first\" >&2\n" +
+            "  echo \"tai: missing $TOKEN_FILE or $ENDPOINT_FILE; start TermYou first\" >&2\n" +
             "  exit 1\n" +
             "fi\n" +
             "TOKEN=$(cat \"$TOKEN_FILE\")\n" +
@@ -2980,7 +2980,7 @@ public class LauncherCtlApiServer {
             "set -eu\n" +
             "print_help() {\n" +
             "  cat <<'EOF'\n" +
-            "launcherctl - Termux Launcher shell companion\n" +
+            "launcherctl - TermYou shell companion\n" +
             "\n" +
             "Usage:\n" +
             "  launcherctl launch <app name, package, or activity>\n" +
@@ -3284,7 +3284,7 @@ public class LauncherCtlApiServer {
             "ENDPOINT_FILE=\"$LAUNCHERCTL_DIR/endpoint\"\n" +
             "need_server() {\n" +
             "  if [ ! -r \"$TOKEN_FILE\" ] || [ ! -r \"$ENDPOINT_FILE\" ]; then\n" +
-            "    echo \"launcherctl: missing $TOKEN_FILE or $ENDPOINT_FILE; start Termux Launcher first\" >&2\n" +
+            "    echo \"launcherctl: missing $TOKEN_FILE or $ENDPOINT_FILE; start TermYou first\" >&2\n" +
             "    exit 1\n" +
             "  fi\n" +
             "  TOKEN=$(cat \"$TOKEN_FILE\")\n" +
