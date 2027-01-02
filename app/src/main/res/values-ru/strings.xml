@@ -3504,7 +3504,7 @@
     <string name="termux_x11_start_failed_help">Запуск и поддержка</string>
     <string name="termux_x11_stop_display">Остановить дисплей</string>
     <string name="wallpaper_picker_back">Назад</string>
-    <string name="wallpaper_picker_glass_hint">Задайте обои здесь, чтобы увидеть их за домашним экраном.</string>
+    <string name="wallpaper_picker_glass_hint">Задайте здесь обои для главного экрана.</string>
     <string name="wallpaper_picker_icon_pack">Пакет значков</string>
     <string name="wallpaper_picker_icon_pack_global">Системный</string>
     <string name="wallpaper_picker_icon_pack_system">Системные значки</string>
