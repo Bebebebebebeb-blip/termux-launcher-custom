@@ -1666,9 +1666,9 @@ public final class PaneWallLayout extends ViewGroup {
     private void engageSink(@NonNull BorderDrag.Border border) {
         // TermYou: no sink or spring-back under a held border — the page stays flat and still.
         return;
-        View page = mPageViews.get(mCurrent);
-        if (page == null || page.getWidth() <= 0 || page.getHeight() <= 0) return;
-        // The page the last drag left, still rising, lands at rest before this one goes down.
+    }
+
+    // The page the last drag left, still rising, lands at rest before this one goes down.
         if (mSinkPage != null && mSinkPage != page) finishSink();
         if (mSinkPage == null) {
             mSinkPage = page;
