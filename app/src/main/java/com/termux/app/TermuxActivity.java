@@ -15269,7 +15269,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** True when this layout moved the dock. Package-visible for the arrangement tests. */
     boolean applyDockLayout(@NonNull DockLayout layout) {
-        boolean moved = updateViewHeight(R.id.apps_bar_viewpager, layout.appsBarHeightPx);
+        int appsBarHeightPx = layout.appsBarHeightPx;
+        if (mPreferences != null && com.termux.app.chrome.MaterialYouSurface.isExpressive(mPreferences)) {
+            // TermYou Expressive dock follows the approved 74dp mockup dock band, not the legacy
+            // glass or desktop plank proportions. Light keeps the normal layout unchanged.
+            appsBarHeightPx = Math.round(74f * getResources().getDisplayMetrics().density);
+        }
+        boolean moved = updateViewHeight(R.id.apps_bar_viewpager, appsBarHeightPx);
         moved |= updateViewHeight(R.id.apps_bar_indicator_band, layout.indicatorBandHeightPx);
         moved |= updateViewHeight(R.id.apps_bar_az_row, layout.azRowHeightPx);
         // The dock's chin is the dock's row's; a bar standing elsewhere carries the one its own
